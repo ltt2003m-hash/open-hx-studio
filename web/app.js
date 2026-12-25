@@ -283,6 +283,7 @@ function fallbackCopy(text) {
   ta.style.position = "fixed";
   ta.style.opacity = "0";
   document.body.appendChild(ta);
+  ta.focus({ preventScroll: true });
   ta.select();
   let ok = false;
   try {
@@ -1121,13 +1122,10 @@ function bindRfqLoop() {
     showToast(lang === "zh" ? "已复制中英双语采购技术清单，可直接粘贴发给供应商或微信。" : "Bilingual buyer specification sheet copied to clipboard.");
   });
 
-  $("btnHandoffWxjnhr").addEventListener("click", async () => {
+  $("btnHandoffWxjnhr").addEventListener("click", () => {
     const payload = buildCalculationPayload();
     const series = $("rfqSeries").value;
-    await copyText(buildBuyerSpecText());
-    recordLocalEvent("portal_handoff", { series, duty_kw: payload.duty_kw });
-    showToast(lang === "zh" ? "参数已复制并正在打开官方报价台..." : "Parameters copied — opening official engineering quote portal...");
-
+    const specTxt = buildBuyerSpecText();
     const params = new URLSearchParams({
       utm_source: "open-hx-studio",
       utm_medium: "web_workbench",
@@ -1137,7 +1135,19 @@ function bindRfqLoop() {
       flange_std: payload.flange_top_match,
       calc_payload: JSON.stringify(payload),
     });
-    window.open(`${OFFICIAL_RFQ_URL}?${params.toString()}`, "_blank", "noopener");
+    const targetUrl = `${OFFICIAL_RFQ_URL}?${params.toString()}`;
+
+    // Copy synchronously before window.open while the page still has focus,
+    // and call window.open synchronously inside the click handler (no await)
+    // so Chromium's popup blocker preserves user activation.
+    const copiedSync = fallbackCopy(specTxt);
+    window.open(targetUrl, "_blank", "noopener");
+    if (!copiedSync && navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(specTxt).catch(() => {});
+    }
+
+    recordLocalEvent("portal_handoff", { series, duty_kw: payload.duty_kw });
+    showToast(lang === "zh" ? "参数已复制并正在打开官方报价台..." : "Parameters copied — opening official engineering quote portal...");
   });
 }
 

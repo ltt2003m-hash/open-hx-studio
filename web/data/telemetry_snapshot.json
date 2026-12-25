@@ -1,12 +1,12 @@
 {
   "repo": "ltt2003m-hash/open-hx-studio",
-  "updated_at": "2026-12-25T10:50:00Z",
-  "stars": 1,
+  "updated_at": "2026-12-25T10:54:53Z",
+  "stars": 0,
   "forks": 0,
-  "watchers": 1,
+  "watchers": 0,
   "open_issues": 0,
   "release_downloads": 0,
-  "latest_release": "studio-2026-12-25",
+  "latest_release": "none",
   "inquiry_endpoints": {
     "source": "open-hx-studio",
     "medium": "web_workbench",

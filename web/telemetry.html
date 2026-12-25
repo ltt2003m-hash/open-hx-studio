@@ -136,6 +136,7 @@
 
       let liveRepo = null;
       let liveDownloads = null;
+      let liveLatestRelease = null;
       let degraded = false;
 
       const repoRes = await silentFetchJson(`https://api.github.com/repos/${REPO}`);
@@ -147,6 +148,7 @@
             (acc, rel) => acc + (rel.assets || []).reduce((a, b) => a + (b.download_count || 0), 0),
             0
           );
+          liveLatestRelease = relRes.data[0]?.tag_name || "None published yet";
         } else {
           degraded = true;
         }
@@ -158,6 +160,9 @@
       const forks = liveRepo ? liveRepo.forks_count : (snapshot?.forks ?? 0);
       const downloads = liveDownloads !== null ? liveDownloads : (snapshot?.release_downloads ?? 0);
       const updated = liveRepo ? liveRepo.updated_at : (snapshot?.updated_at ?? "static snapshot");
+      const latestRelease = !degraded
+        ? liveLatestRelease
+        : (snapshot?.latest_release ?? "None published yet");
 
       document.getElementById("statStars").textContent = String(stars);
       document.getElementById("statForks").textContent = String(forks);
@@ -171,7 +176,7 @@
         ["Repository", REPO],
         ["Mode", degraded ? "Static CI Snapshot Fallback" : "Live GitHub Public API"],
         ["Last Updated", updated],
-        ["Latest Release Tag", snapshot?.latest_release || "studio-2026-12-25"],
+        ["Latest Release Tag", latestRelease],
         ["Engineering Desk", "sales@wxjnhr.com"],
       ].map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
 
