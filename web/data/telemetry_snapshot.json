@@ -1,0 +1,17 @@
+{
+  "repo": "ltt2003m-hash/open-hx-studio",
+  "updated_at": "2026-12-25T10:50:00Z",
+  "stars": 1,
+  "forks": 0,
+  "watchers": 1,
+  "open_issues": 0,
+  "release_downloads": 0,
+  "latest_release": "studio-2026-12-25",
+  "rfq_funnel_schema": {
+    "utm_source": "open-hx-studio",
+    "utm_medium": "web_workbench",
+    "utm_campaign": "github_10k_launch",
+    "primary_endpoint": "Web3Forms -> sales@wxjnhr.com",
+    "secondary_handoff": "https://www.wxjnhr.com/geo/quick-rfq-builder.html"
+  }
+}

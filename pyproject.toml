@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-hx-studio"
+version = "1.0.0"
+description = "Deterministic industrial heat-exchanger thermo-hydraulic solver, multi-acid dew point matrix, DN15-DN600 five-standard flange CAD generator, and bare-core weight auditor."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [
+  { name = "MAZELU Heat Exchange Engineering Team", email = "sales@wxjnhr.com" },
+]
+keywords = [
+  "heat-exchanger",
+  "thermal-engineering",
+  "finned-tube",
+  "flange-standards",
+  "dxf",
+  "stl",
+  "iapws-if97",
+  "lmtd",
+  "acid-dew-point",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Manufacturing",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+open-hx = "open_hx.cli:main"
+
+[project.urls]
+Homepage = "https://ltt2003m-hash.github.io/open-hx-studio/"
+Repository = "https://github.com/ltt2003m-hash/open-hx-studio"
+Documentation = "https://www.wxjnhr.com/en/"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+open_hx = ["data/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

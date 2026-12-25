@@ -1,0 +1,19 @@
+name: Engineering Bug Report
+description: Report a calculation discrepancy, flange table mismatch, DXF/STL defect, or UI issue.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the expected vs. actual physics, CAD, or UI behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Parameters (JSON or CLI command)
+      render: bash
+    validations:
+      required: true

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenHX-Studio | Public GitHub Telemetry &amp; Overseas RFQ Funnel Monitor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">HX</div>
+        <div>
+          <div class="brand-title">OpenHX-Studio Telemetry</div>
+          <div class="brand-sub">Public GitHub Growth &amp; Overseas RFQ Funnel · MAZELU Heat Exchange</div>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <a class="btn" href="./index.html">&larr; Back to Engineering Workbench</a>
+        <a class="btn btn-amber" href="https://github.com/ltt2003m-hash/open-hx-studio" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:20px;">
+    <section class="card module-section">
+      <div class="kicker">PUBLIC METRICS &amp; GRACEFUL RATE-LIMIT FALLBACK</div>
+      <h1>GitHub Repository Adoption &amp; Overseas Inquiry Attribution Monitor</h1>
+      <p class="muted" id="telemetrySourceNote">
+        Querying GitHub Public API with automatic silent fallback to pre-baked CI snapshot (<code>./data/telemetry_snapshot.json</code>) on 403/429 rate-limiting.
+      </p>
+
+      <div class="kpi-strip" style="margin-top:16px;">
+        <div class="kpi-box">
+          <div class="kpi-label">GITHUB STARS</div>
+          <div class="kpi-val" id="statStars">--</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">FORKS</div>
+          <div class="kpi-val" id="statForks">--</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">RELEASE DOWNLOADS</div>
+          <div class="kpi-val" id="statDownloads">--</div>
+        </div>
+      </div>
+
+      <div class="split-2" style="margin-top:18px;">
+        <div class="output-panel">
+          <h3>Repository Metadata &amp; Snapshot Status</h3>
+          <table class="data-table">
+            <tbody id="repoMetaBody"></tbody>
+          </table>
+        </div>
+        <div class="output-panel">
+          <h3>Browser RFQ Attribution Funnel (Local Session Ledger)</h3>
+          <p class="muted">Records local Path A (Web3Forms) &amp; Path B (<code>wxjnhr.com</code> UTM handoff) events triggered in this browser.</p>
+          <table class="data-table">
+            <thead>
+              <tr><th>Timestamp</th><th>Channel</th><th>Details</th></tr>
+            </thead>
+            <tbody id="funnelBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <strong>OpenHX-Studio</strong> &middot; Maintained by <strong>MAZELU Heat Exchange</strong> &middot;
+      <code>sales@wxjnhr.com</code> &middot; <a href="https://www.wxjnhr.com/en/" target="_blank" rel="noopener">Official Engineering Portal</a>
+    </div>
+  </footer>
+
+  <script type="module">
+    const REPO = "ltt2003m-hash/open-hx-studio";
+
+    function silentFetchJson(url) {
+      return new Promise((resolve) => {
+        if (typeof Worker === "undefined" || typeof Blob === "undefined") {
+          resolve({ ok: false, data: null });
+          return;
+        }
+        const workerSrc = `
+          self.onmessage = async (ev) => {
+            try {
+              const r = await fetch(ev.data, { headers: { Accept: "application/vnd.github+json" } });
+              if (!r.ok) { self.postMessage({ ok: false, status: r.status, data: null }); return; }
+              const data = await r.json();
+              self.postMessage({ ok: true, status: r.status, data });
+            } catch (_) {
+              self.postMessage({ ok: false, status: 0, data: null });
+            }
+          };
+        `;
+        const blobUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+        const worker = new Worker(blobUrl);
+        const timer = setTimeout(() => {
+          worker.terminate();
+          URL.revokeObjectURL(blobUrl);
+          resolve({ ok: false, data: null });
+        }, 6000);
+        worker.onmessage = (e) => {
+          clearTimeout(timer);
+          worker.terminate();
+          URL.revokeObjectURL(blobUrl);
+          resolve(e.data);
+        };
+        worker.onerror = () => {
+          clearTimeout(timer);
+          worker.terminate();
+          URL.revokeObjectURL(blobUrl);
+          resolve({ ok: false, data: null });
+        };
+        worker.postMessage(url);
+      });
+    }
+
+    async function loadTelemetry() {
+      let snapshot = null;
+      try {
+        const sResp = await fetch("./data/telemetry_snapshot.json", { cache: "no-store" });
+        if (sResp.ok) snapshot = await sResp.json();
+      } catch (_) {}
+
+      let liveRepo = null;
+      let liveDownloads = null;
+      let degraded = false;
+
+      const repoRes = await silentFetchJson(`https://api.github.com/repos/${REPO}`);
+      if (repoRes.ok && repoRes.data) {
+        liveRepo = repoRes.data;
+        const relRes = await silentFetchJson(`https://api.github.com/repos/${REPO}/releases`);
+        if (relRes.ok && Array.isArray(relRes.data)) {
+          liveDownloads = relRes.data.reduce(
+            (acc, rel) => acc + (rel.assets || []).reduce((a, b) => a + (b.download_count || 0), 0),
+            0
+          );
+        } else {
+          degraded = true;
+        }
+      } else {
+        degraded = true;
+      }
+
+      const stars = liveRepo ? liveRepo.stargazers_count : (snapshot?.stars ?? 0);
+      const forks = liveRepo ? liveRepo.forks_count : (snapshot?.forks ?? 0);
+      const downloads = liveDownloads !== null ? liveDownloads : (snapshot?.release_downloads ?? 0);
+      const updated = liveRepo ? liveRepo.updated_at : (snapshot?.updated_at ?? "static snapshot");
+
+      document.getElementById("statStars").textContent = String(stars);
+      document.getElementById("statForks").textContent = String(forks);
+      document.getElementById("statDownloads").textContent = String(downloads);
+
+      document.getElementById("telemetrySourceNote").textContent = degraded
+        ? `GitHub Public API rate-limited or offline — silently displaying verified CI snapshot (${snapshot?.updated_at || "cached"}).`
+        : "Live GitHub Public API metrics active (with CI snapshot fallback ready).";
+
+      document.getElementById("repoMetaBody").innerHTML = [
+        ["Repository", REPO],
+        ["Mode", degraded ? "Static CI Snapshot Fallback" : "Live GitHub Public API"],
+        ["Last Updated", updated],
+        ["Latest Release Tag", snapshot?.latest_release || "studio-2026-12-25"],
+        ["UTM Campaign", "utm_source=open-hx-studio / github_10k_launch"],
+      ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+
+      let events = [];
+      try {
+        events = JSON.parse(localStorage.getItem("open_hx_rfq_events") || "[]");
+      } catch (_) {}
+
+      const funnelBody = document.getElementById("funnelBody");
+      if (events.length === 0) {
+        funnelBody.innerHTML = `<tr><td colspan="3" class="muted">No local RFQ submissions recorded in this browser session yet.</td></tr>`;
+      } else {
+        funnelBody.innerHTML = events.slice(0, 15).map((ev) =>
+          `<tr><td>${ev.ts.slice(0, 19).replace("T", " ")}</td><td>${ev.type}</td><td>${ev.series || "-"} (${ev.ref_id || ev.utm_campaign})</td></tr>`
+        ).join("");
+      }
+    }
+
+    loadTelemetry();
+  </script>
+</body>
+</html>

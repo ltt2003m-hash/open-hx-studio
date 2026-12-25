@@ -1,0 +1,105 @@
+{
+  "materials": [
+    {
+      "key": "Copper",
+      "label": "TP2 Copper",
+      "density_kg_m3": 8960.0,
+      "thermal_k_w_mk": 390.0,
+      "max_temp_c": 220.0,
+      "velocity_min_m_s": 0.6,
+      "velocity_max_m_s": 1.8,
+      "acid_resistance": "Fair in clean steam/water; avoid high-sulfur flue gas and ammonia",
+      "standards": ["GB/T 1527", "ASTM B75"]
+    },
+    {
+      "key": "304",
+      "label": "SUS304 Stainless Steel",
+      "density_kg_m3": 7930.0,
+      "thermal_k_w_mk": 16.2,
+      "max_temp_c": 420.0,
+      "velocity_min_m_s": 0.8,
+      "velocity_max_m_s": 3.0,
+      "acid_resistance": "Good general oxidation; chloride limit <= 50 ppm above 60 C",
+      "standards": ["GB/T 13296", "ASTM A249"]
+    },
+    {
+      "key": "316L",
+      "label": "SUS316L Stainless Steel",
+      "density_kg_m3": 7980.0,
+      "thermal_k_w_mk": 16.3,
+      "max_temp_c": 450.0,
+      "velocity_min_m_s": 0.8,
+      "velocity_max_m_s": 3.5,
+      "acid_resistance": "Enhanced chloride pitting resistance; marginal under condensing H2SO4",
+      "standards": ["GB/T 13296", "ASTM A249"]
+    },
+    {
+      "key": "20#",
+      "label": "20# Carbon Steel",
+      "density_kg_m3": 7850.0,
+      "thermal_k_w_mk": 50.0,
+      "max_temp_c": 380.0,
+      "velocity_min_m_s": 0.8,
+      "velocity_max_m_s": 2.8,
+      "acid_resistance": "Dry clean gas/thermal oil only; severe corrosion below acid dew point",
+      "standards": ["GB/T 8163", "GB/T 3087"]
+    },
+    {
+      "key": "09CrCuSb",
+      "label": "09CrCuSb (ND Steel)",
+      "density_kg_m3": 7850.0,
+      "thermal_k_w_mk": 46.0,
+      "max_temp_c": 400.0,
+      "velocity_min_m_s": 0.8,
+      "velocity_max_m_s": 2.8,
+      "acid_resistance": "Engineered for atmospheric (< 0.1 MPa) H2SO4 flue-gas dew-point service",
+      "standards": ["GB/T 41999", "GB 150.2-2011", "NB/T 47019", "SH/T 3096"]
+    }
+  ],
+  "fin_materials": [
+    {
+      "key": "Aluminum",
+      "label": "Aluminum (1060/1100 Fin)",
+      "density_kg_m3": 2700.0,
+      "thermal_k_w_mk": 205.0
+    },
+    {
+      "key": "Copper",
+      "label": "TP2 Copper Fin",
+      "density_kg_m3": 8960.0,
+      "thermal_k_w_mk": 390.0
+    },
+    {
+      "key": "304",
+      "label": "SUS304 Fin",
+      "density_kg_m3": 7930.0,
+      "thermal_k_w_mk": 16.2
+    },
+    {
+      "key": "316L",
+      "label": "SUS316L Fin",
+      "density_kg_m3": 7980.0,
+      "thermal_k_w_mk": 16.3
+    },
+    {
+      "key": "20#",
+      "label": "20# Carbon Steel Fin",
+      "density_kg_m3": 7850.0,
+      "thermal_k_w_mk": 50.0
+    },
+    {
+      "key": "09CrCuSb",
+      "label": "09CrCuSb ND Steel Fin",
+      "density_kg_m3": 7850.0,
+      "thermal_k_w_mk": 46.0
+    }
+  ],
+  "fin_processes": [
+    { "key": "tension_wound", "label": "Tension-Wound (L/LL/KL)", "contact_r_m2k_w": 9.0e-5, "max_temp_c": 120.0 },
+    { "key": "plate_collar", "label": "Expanded Plate-Collar", "contact_r_m2k_w": 5.5e-5, "max_temp_c": 160.0 },
+    { "key": "g_embedded", "label": "G-Type Embedded Fin", "contact_r_m2k_w": 3.5e-5, "max_temp_c": 350.0 },
+    { "key": "bimetallic_extruded", "label": "Extruded Bimetallic Fin", "contact_r_m2k_w": 2.0e-5, "max_temp_c": 280.0 },
+    { "key": "hf_welded", "label": "HF Helical / H-Type Welded", "contact_r_m2k_w": 0.0, "max_temp_c": 450.0 },
+    { "key": "brazed", "label": "Controlled-Atmosphere Brazed", "contact_r_m2k_w": 0.0, "max_temp_c": 400.0 }
+  ]
+}

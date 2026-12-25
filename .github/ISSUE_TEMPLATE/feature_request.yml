@@ -1,0 +1,12 @@
+name: Engineering Feature Request
+description: Propose a new heat-exchanger correlation, fluid library, flange class, or CAD exporter.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Engineering Basis & Reference Standard
+      description: Cite the peer-reviewed correlation, standard (EN/ANSI/JIS/GOST/HG), or CAD format.
+    validations:
+      required: true

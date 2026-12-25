@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install package & pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run pytest (core + Python/ESM parity <= 1e-6)
+        run: python -m pytest -v
+      - name: Run Node ESM tests
+        run: node --test tests/kernel.test.mjs
+      - name: Verify R12 DXF & Watertight STL CLI outputs
+        run: |
+          open-hx export-coil --format dxf --out /tmp/coil.dxf
+          open-hx export-coil --format stl --out /tmp/coil.stl
+          python -c "from pathlib import Path; from open_hx import validate_r12_dxf, check_stl_watertight; assert validate_r12_dxf(Path('/tmp/coil.dxf').read_text())['valid']; assert check_stl_watertight(Path('/tmp/coil.stl').read_text())['watertight']"

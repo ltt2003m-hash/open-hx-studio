@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use OpenHX-Studio in engineering research or thermal validation, please cite it as below."
+title: "OpenHX-Studio: Deterministic Heat Exchanger Engineering Engine & Web Workbench"
+version: 1.0.0
+date-released: 2026-12-25
+url: "https://github.com/ltt2003m-hash/open-hx-studio"
+authors:
+  - name: "MAZELU Heat Exchange Engineering Team"
+license: MIT
