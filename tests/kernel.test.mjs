@@ -1,80 +1,104 @@
-import { describe, it } from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
   FLANGE_RECORDS,
+  auditCompetingQuotes,
   calcLmtd,
   calcMultiAcidDewPoint,
   checkFlangeCollision,
+  checkRegulatoryScope,
+  chordToPcdMm,
   computeBareCoreWeight,
+  fpiToFinPitchMm,
   matchFlangeCaliper,
   rateFinnedCoil,
   steamPropertiesFromGauge,
 } from "../web/js/hx_kernel.mjs";
 import {
+  checkStlWatertight,
   generateCoilDxf,
   generateCoilScad,
   generateCoilStl,
   generateFlangeDxf,
+  generateFlangeStl,
   validateR12Dxf,
 } from "../web/js/cad_export.mjs";
 
-describe("OpenHX-Studio Browser ESM Kernel", () => {
-  it("covers DN15 through DN600 across 5 flange standards", () => {
-    const dns = new Set(FLANGE_RECORDS.map((r) => r.dn_mm));
-    assert.ok(dns.has(15));
-    assert.ok(dns.has(100));
-    assert.ok(dns.has(600));
-    assert.equal(dns.size, 19);
+test("OpenHX-Studio Browser ESM Kernel", async (t) => {
+  await t.test("covers DN15 through DN600 across 5 flange standards with thickness & DN65 8-hole parity", () => {
+    const dns = [...new Set(FLANGE_RECORDS.map((r) => r.dn_mm))].sort((a, b) => a - b);
+    assert.equal(dns[0], 15);
+    assert.equal(dns[dns.length - 1], 600);
+    assert.equal(dns.length, 19);
+    assert.equal(FLANGE_RECORDS.length, 160);
+    const hg65 = matchFlangeCaliper({ dn_mm: 65, standard: "HG/T 20592-2009", pressure_class: "PN16" })[0];
+    const en65 = matchFlangeCaliper({ dn_mm: 65, standard: "EN 1092-1", pressure_class: "PN16" })[0];
+    assert.equal(hg65.bolt_count, 8);
+    assert.equal(en65.bolt_count, 8);
+    assert.equal(matchFlangeCaliper({ standard: "NO_SUCH_STD" }).length, 0);
   });
 
-  it("identifies GOST 33259 DN100 OD=215mm and flags ANSI collision", () => {
-    const gost = matchFlangeCaliper({ od_mm: 215, pcd_mm: 180, bolt_count: 8, bolt_hole_mm: 18 })[0];
-    assert.equal(gost.standard, "GOST 33259-2015");
-    assert.equal(gost.exact_caliper_match, true);
+  await t.test("identifies GOST 33259 DN100 OD=215mm, ANSI collision, and hole-size mismatch", () => {
+    const hits = matchFlangeCaliper({ od_mm: 215.0, pcd_mm: 180.0, bolt_count: 8, bolt_hole_mm: 18.0 });
+    assert.equal(hits[0].standard, "GOST 33259-2015");
+    assert.equal(hits[0].exact_caliper_match, true);
+    assert.ok(Math.abs(chordToPcdMm(68.88, 8) - 180.0) < 0.1);
 
     const ansi = matchFlangeCaliper({ dn_mm: 100, standard: "ANSI", pressure_class: "Class 150" })[0];
-    const coll = checkFlangeCollision(gost, ansi);
+    const coll = checkFlangeCollision(hits[0], ansi);
     assert.equal(coll.direct_mate, false);
+    assert.ok(coll.status.includes("INCOMPATIBLE"));
+
+    const en125 = matchFlangeCaliper({ dn_mm: 125, standard: "EN 1092-1", pressure_class: "PN16" })[0];
+    const jis125 = matchFlangeCaliper({ dn_mm: 125, standard: "JIS B2220", pressure_class: "10K" })[0];
+    assert.equal(checkFlangeCollision(en125, jis125).status, "BOLT_HOLE_SIZE_MISMATCH");
   });
 
-  it("computes IF97 steam, LMTD, dew point, and bare-core weight", () => {
+  await t.test("enforces Second Law on wet coil, Bowman continuity, dew point, 6m cut-list, and input validation", () => {
     const st = steamPropertiesFromGauge(0.3);
-    assert.ok(st.t_sat_c > 143 && st.t_sat_c < 144.2);
+    assert.ok(st.t_sat_c > 143.0 && st.t_sat_c < 144.2);
 
-    const lmtd = calcLmtd(120, 60, 20, 80, "counterflow");
-    assert.ok(Math.abs(lmtd.lmtd_c - 40.0) < 1e-6);
+    const f1 = calcLmtd(100, 20, 0, 10, "crossflow_unmixed").bowman_f_factor;
+    const f2 = calcLmtd(100, 90, 0, 80, "crossflow_unmixed").bowman_f_factor;
+    assert.ok(Math.abs(f1 - f2) < 1e-4);
 
-    const dp = calcMultiAcidDewPoint(8.0, 10.0, 1.0, 0.0);
-    assert.ok(dp.verhoff_banchero_c > 130 && dp.verhoff_banchero_c < 140);
+    const wetLow = rateFinnedCoil({
+      finned_length_mm: 1200, finned_height_mm: 800, rows: 6, tube_pitch_mm: 38,
+      tube_od_mm: 16, tube_wall_mm: 1.0, tube_material: "Copper", fin_od_mm: 34,
+      fin_pitch_mm: 2.5, fin_thickness_mm: 0.25, fin_material: "Aluminum",
+      fin_bond_method: "plate_collar", airflow_m3_h: 10000, t_air_in_c: 34,
+      rh_air_in_pct: 70, tube_fluid: "chilled_water", t_tube_in_c: 7, liquid_flow_m3_h: 1.0,
+    });
+    assert.ok(wetLow.air_outlet_c > 7 && wetLow.air_outlet_c < 34);
+    assert.ok(wetLow.tube_outlet_c > 7 && wetLow.tube_outlet_c < 34);
 
-    const rated = rateFinnedCoil({ tube_fluid: "saturated_steam", steam_gauge_mpa: 0.3 });
-    assert.ok(rated.total_duty_kw > 50);
+    const dp = calcMultiAcidDewPoint(8.0, 10.0, 1.0, 15.0);
+    assert.ok(dp.verhoff_banchero_c > 130.0 && dp.hcl_dew_point_c !== null);
+    assert.equal(calcMultiAcidDewPoint(8.0, 0.0, 1.0, 15.0).verhoff_banchero_c, null);
+    assert.equal(checkRegulatoryScope({ equipment_type: "statutory_high_pressure_check", design_pressure_mpa: 0.04, market: "EU" }).eligible, false);
 
     const wt = computeBareCoreWeight({
-      finned_length_mm: 1200,
-      finned_height_mm: 800,
-      rows: 4,
-      tube_pitch_mm: 50,
-      tube_od_mm: 21.3,
-      tube_wall_mm: 2.0,
-      tube_material: "304",
-      fin_od_mm: 43,
-      fin_pitch_mm: 3.2,
+      finned_length_mm: 1500, finned_height_mm: 1000, rows: 4, tube_pitch_mm: 50,
+      tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: "316L", fin_od_mm: 43.0, fin_pitch_mm: 3.2,
     });
-    assert.ok(wt.bare_core_mass_kg > 80 && wt.assembly_mass_min_kg > 100);
+    assert.ok(wt.bare_core_mass_kg > 150 && wt.bars_6m_required > 0 && wt.pcs_per_6m_bar === 3);
+    assert.throws(() => fpiToFinPitchMm(0));
+    assert.throws(() => auditCompetingQuotes({ ...wt, finned_length_mm: -100 }, wt));
   });
 
-  it("exports valid AC1009 DXF, STL, and SCAD", () => {
-    const gost = matchFlangeCaliper({ dn_mm: 100, standard: "GOST", pressure_class: "PN16" })[0];
-    const dxf1 = generateFlangeDxf(gost);
-    const dxf2 = generateCoilDxf({ finned_length_mm: 1200, finned_height_mm: 800, rows: 4 });
-    assert.equal(validateR12Dxf(dxf1).valid, true);
-    assert.equal(validateR12Dxf(dxf2).valid, true);
-    const stl = generateCoilStl({ finned_length_mm: 1200, finned_height_mm: 800, rows: 4 });
-    assert.ok(stl.startsWith("solid open_hx_coil"));
-    assert.ok(stl.includes("endsolid open_hx_coil"));
-    const scad = generateCoilScad({ finned_length_mm: 1200, finned_height_mm: 800, rows: 4 }, gost);
-    assert.ok(scad.includes("module coil_assembly()"));
+  await t.test("exports strict AC1009 DXF (with layer 0), bolted 2-manifold STL, and SCAD", () => {
+    const rec = matchFlangeCaliper({ dn_mm: 100, standard: "GOST", pressure_class: "PN16" })[0];
+    const dxf = generateFlangeDxf(rec);
+    assert.equal(validateR12Dxf(dxf).valid, true);
+    const flStl = generateFlangeStl(rec);
+    assert.equal(checkStlWatertight(flStl).watertight, true);
+    assert.ok(checkStlWatertight(flStl).signed_volume_mm3 > 0);
+
+    const spec = { finned_length_mm: 1200, finned_height_mm: 800, rows: 4, tube_pitch_mm: 50, tube_od_mm: 21.3 };
+    assert.equal(validateR12Dxf(generateCoilDxf(spec)).valid, true);
+    const coilStl = generateCoilStl(spec);
+    assert.equal(checkStlWatertight(coilStl).watertight, true);
+    assert.ok(generateCoilScad(spec, rec).includes("flange_thickness"));
   });
 });

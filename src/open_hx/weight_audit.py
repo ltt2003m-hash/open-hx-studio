@@ -1,4 +1,4 @@
-"""Pure-physics bare-core weight calculator and anti-corner-cutting quote auditor.
+"""Pure-physics bare-core weight calculator, 6m stock tube cut-list, and anti-corner-cutting quote auditor.
 
 Strictly excludes all pricing or cost formulas.
 """
@@ -22,6 +22,15 @@ FIN_DENSITIES_KG_M3: Dict[str, float] = {
 }
 
 
+def _pos_float(val: Any, name: str) -> float:
+    if isinstance(val, bool) or val is None:
+        raise ValueError(f"{name} must be a positive finite number.")
+    f = float(val)
+    if not math.isfinite(f) or f <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0 (got {val!r}).")
+    return f
+
+
 def compute_bare_core_weight(
     *,
     finned_length_mm: float,
@@ -37,7 +46,7 @@ def compute_bare_core_weight(
     fin_material: str = "Aluminum",
     fpi: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """Compute theoretical bare-core dry metal weight (kg), header/casing reference weight, and surface area (m2)."""
+    """Compute theoretical bare-core dry metal weight (kg), 6m stock tube cut-list, and surface area (m2)."""
     if tube_material not in TUBE_DENSITIES_KG_M3:
         raise ValueError(f"Unsupported tube_material {tube_material!r}. Allowed: {tuple(TUBE_DENSITIES_KG_M3)}")
     if fin_material not in FIN_DENSITIES_KG_M3:
@@ -45,29 +54,42 @@ def compute_bare_core_weight(
     if isinstance(rows, bool) or not isinstance(rows, int) or rows < 1:
         raise ValueError("rows must be an integer >= 1.")
 
+    fl = _pos_float(finned_length_mm, "finned_length_mm")
+    fh = _pos_float(finned_height_mm, "finned_height_mm")
+    pt = _pos_float(tube_pitch_mm, "tube_pitch_mm")
+    od = _pos_float(tube_od_mm, "tube_od_mm")
+    wt = _pos_float(tube_wall_mm, "tube_wall_mm")
+    fod = _pos_float(fin_od_mm, "fin_od_mm")
+    ft = _pos_float(fin_thickness_mm, "fin_thickness_mm")
+
     if fin_pitch_mm is None:
-        if fpi is None or float(fpi) <= 0.0:
+        if fpi is None:
             raise ValueError("Either fin_pitch_mm > 0 or fpi > 0 is required.")
-        fin_pitch_mm = 25.4 / float(fpi)
+        fpi_val = _pos_float(fpi, "fpi")
+        fp = 25.4 / fpi_val
+    else:
+        fp = _pos_float(fin_pitch_mm, "fin_pitch_mm")
 
-    if finned_length_mm <= 0.0 or finned_height_mm <= 0.0 or tube_pitch_mm <= tube_od_mm:
-        raise ValueError("Invalid coil geometry or tube_pitch_mm <= tube_od_mm.")
-    if tube_wall_mm <= 0.0 or tube_od_mm <= 2.0 * tube_wall_mm:
-        raise ValueError("tube_od_mm must exceed 2 * tube_wall_mm.")
-    if fin_od_mm <= tube_od_mm or fin_pitch_mm <= fin_thickness_mm or fin_thickness_mm <= 0.0:
-        raise ValueError("Invalid fin geometry.")
+    if pt <= od:
+        raise ValueError(f"tube_pitch_mm ({pt}) must exceed tube_od_mm ({od}).")
+    if od <= 2.0 * wt:
+        raise ValueError(f"tube_od_mm ({od}) must exceed 2 * tube_wall_mm ({2.0 * wt}).")
+    if fod <= od:
+        raise ValueError(f"fin_od_mm ({fod}) must exceed tube_od_mm ({od}).")
+    if fp <= ft:
+        raise ValueError(f"fin_pitch_mm ({fp}) must exceed fin_thickness_mm ({ft}).")
 
-    l_m = finned_length_mm / 1000.0
-    h_m = finned_height_mm / 1000.0
-    pt_m = tube_pitch_mm / 1000.0
-    od_m = tube_od_mm / 1000.0
-    wt_m = tube_wall_mm / 1000.0
+    l_m = fl / 1000.0
+    h_m = fh / 1000.0
+    pt_m = pt / 1000.0
+    od_m = od / 1000.0
+    wt_m = wt / 1000.0
     id_m = od_m - 2.0 * wt_m
-    fod_m = fin_od_mm / 1000.0
-    fp_m = fin_pitch_mm / 1000.0
-    ft_m = fin_thickness_mm / 1000.0
+    fod_m = fod / 1000.0
+    fp_m = fp / 1000.0
+    ft_m = ft / 1000.0
 
-    tubes_per_row = max(1, int(math.floor((float(finned_height_mm) + 1e-6) / float(tube_pitch_mm))))
+    tubes_per_row = max(1, int(math.floor((fh + 1e-6) / pt)))
     total_tubes = tubes_per_row * int(rows)
 
     tube_area_per_m = math.pi * od_m
@@ -88,7 +110,20 @@ def compute_bare_core_weight(
     fin_mass_kg = total_tubes * l_m * fins_per_m * fin_ring_area * ft_m * fin_rho
     bare_core_mass_kg = tube_mass_kg + fin_mass_kg
 
-    depth_m = max(0.12, rows * pt_m * 0.866 + 0.08)
+    # Shop-floor 6m stock tube cut-list (with 80 mm tube-sheet/kerf allowance)
+    saw_cut_len_mm = round(fl + 80.0, 1)
+    u_bends_count = max(0, total_tubes - tubes_per_row)
+    exceeds_6m_stock = saw_cut_len_mm > 6000.0
+    if exceeds_6m_stock:
+        pcs_per_6m_bar = 0
+        bars_6m_required = int(math.ceil((total_tubes * saw_cut_len_mm) / 6000.0))
+        offcut_scrap_pct = round(((bars_6m_required * 6000.0 - total_tubes * saw_cut_len_mm) / (bars_6m_required * 6000.0)) * 100.0, 2)
+    else:
+        pcs_per_6m_bar = max(1, int(math.floor(6000.0 / (saw_cut_len_mm + 4.0))))
+        bars_6m_required = int(math.ceil(total_tubes / pcs_per_6m_bar))
+        offcut_scrap_pct = round(((bars_6m_required * 6000.0 - total_tubes * saw_cut_len_mm) / (bars_6m_required * 6000.0)) * 100.0, 2)
+
+    depth_m = max(0.12, rows * pt_m * 0.8660254 + 0.08)
     ubend_allowance_kg = total_tubes * (0.5 * math.pi * pt_m) * tube_vol_per_m * tube_rho
     header_allowance_kg = 2.0 * (h_m + 0.14) * 0.018 * 7900.0 * 0.55
     casing_allowance_kg = 2.0 * (l_m + h_m) * depth_m * 0.0025 * 7900.0
@@ -98,8 +133,8 @@ def compute_bare_core_weight(
     return {
         "tubes_per_row": tubes_per_row,
         "total_tubes": total_tubes,
-        "fin_pitch_mm": round(fin_pitch_mm, 3),
-        "fpi": round(25.4 / fin_pitch_mm, 2),
+        "fin_pitch_mm": round(fp, 3),
+        "fpi": round(25.4 / fp, 2),
         "external_area_m2": round(total_ext_area_m2, 2),
         "tube_outer_area_m2": round(tube_outer_area_m2, 2),
         "finning_ratio": round(finning_ratio, 2),
@@ -108,6 +143,12 @@ def compute_bare_core_weight(
         "bare_core_mass_kg": round(bare_core_mass_kg, 2),
         "assembly_mass_min_kg": round(assembly_min_kg, 2),
         "assembly_mass_max_kg": round(assembly_max_kg, 2),
+        "saw_cut_len_mm": saw_cut_len_mm,
+        "pcs_per_6m_bar": pcs_per_6m_bar,
+        "bars_6m_required": bars_6m_required,
+        "u_bends_count": u_bends_count,
+        "offcut_scrap_pct": max(0.0, offcut_scrap_pct),
+        "exceeds_6m_stock": exceeds_6m_stock,
     }
 
 

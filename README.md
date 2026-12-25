@@ -21,17 +21,18 @@
 
 ---
 
-## Live Interactive Workbench & Telemetry
+## Live Interactive Workbench & Status
 
-- **Zero-Install 3D Web Workbench**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (100% self-hosted Three.js + ESM kernel, zero runtime CDN calls, instant R12 DXF / watertight STL / OpenSCAD / A4 SVG export, seamless `SI <-> IP` unit toggle)
-- **Public Star & Funnel Telemetry**: [https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html](https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html)
+- **Zero-Install 3D Web Workbench (EN / 中文 · 30-Second Buyer Quick-Start)**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (100% self-hosted Three.js + ESM kernel, zero external CDN calls, 5 one-click buyer scenario presets, 4 traffic-light verdicts, instant strict R12 DXF / bolted watertight STL / OpenSCAD / A4 SVG export, full `SI <-> IP` unit toggle)
+- **Repository Status & Local Receipt Ledger**: [https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html](https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html)
 
 ---
 
-## 1-Line Install & Run
+## Quick Install & Run
 
 ```bash
-pip install git+https://github.com/ltt2003m-hash/open-hx-studio.git && open-hx rate --length 1200 --height 800 --rows 4
+pip install git+https://github.com/ltt2003m-hash/open-hx-studio.git
+open-hx rate --length 1200 --height 800 --rows 4
 ```
 
 Or run directly from source (zero third-party Python dependencies):
@@ -55,8 +56,8 @@ PYTHONPATH=src python -m open_hx export-coil --format stl --out coil.stl
 | **Wet-Coil Psychrometrics** | **Buck (1981)** saturation vapor pressure + ASHRAE / GB/T 14294 enthalpy potential | Splits sensible vs. latent duty, condensate rate (`kg/h`), and flags `> 2.6 m/s` carryover |
 | **Steam & Tube-Side** | **IAPWS-IF97 Region 4** $T_{\text{sat}}/P_{\text{sat}}/h_{fg}$, **Gnielinski (1976)** + **Petukhov (1970)** + Idelchik bends | Enforces material-specific tube velocity erosion bounds (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`) |
 | **Multi-Acid Dew Point** | **Verhoff-Banchero (1974)**, **Okkes (1987)**, **ZareNezhad (2009)** $H_2SO_4$ + **Kiang (1981)** $HCl$ | Recommends `09CrCuSb` ND steel vs. `316L` vs. `304` vs. `TP2` copper for `< 0.1 MPa` service |
-| **5-Standard Flange CAD** | `HG/T 20592-2009`, `EN 1092-1`, `ANSI/ASME B16.5`, `JIS B2220`, `GOST 33259-2015` (`DN15–DN600`) | Catches `GOST DN100 OD=215 vs EN 220 mm`, `ANSI 190.5 mm PCD`, chord-to-PCD, bolt-collision SVG |
-| **Weight Audit & CAD** | Pure physics metal densities + **AutoCAD R12 (`AC1009`)** DXF, watertight 2-manifold `.stl`, `.scad`, A4 `.svg` | Flags vendor spec downgrades (`HIGH_RISK_SPEC_DOWNGRADE`) with zero pricing heuristics |
+| **5-Standard Flange CAD** | `HG/T 20592-2009`, `EN 1092-1`, `ANSI/ASME B16.5`, `JIS B2220`, `GOST 33259-2015` (`DN15–DN600`, 160 records w/ thickness & bolt sizes) | Catches `GOST DN100 OD=215 vs EN 220 mm`, `DN65` 8-hole vs legacy 4-hole, `ANSI 190.5 mm PCD`, bolt-hole diameter mismatches, chord-to-PCD |
+| **Weight Audit & CAD** | Pure physics metal densities + 6m stock tube cut-list + strict **AutoCAD R12 (`AC1009`)** DXF (with layer `"0"`), bolted 2-manifold `.stl`, `.scad`, A4 `.svg` | Flags vendor spec downgrades (`HIGH_RISK_SPEC_DOWNGRADE`) with zero pricing heuristics |
 
 ---
 

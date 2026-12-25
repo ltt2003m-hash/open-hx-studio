@@ -1,4 +1,4 @@
-"""Cross-language Golden Parity tests: Python core vs Browser/Node ESM kernel <= 1e-6."""
+"""Cross-language Golden Parity tests: Python core vs Browser/Node ESM kernel <= 1e-6 with strict key parity."""
 
 from __future__ import annotations
 
@@ -13,16 +13,20 @@ from open_hx import (
     calc_multi_acid_dew_point,
     calc_wet_coil_psychrometrics,
     check_flange_collision,
+    check_regulatory_scope,
+    check_stl_watertight,
     chord_to_pcd_mm,
     generate_coil_dxf,
     generate_coil_scad,
     generate_coil_stl,
     generate_flange_dxf,
+    generate_flange_stl,
     load_flange_records,
     match_flange_caliper,
     rate_finned_coil,
     select_corrosion_material,
     steam_properties_from_gauge,
+    validate_r12_dxf,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,22 +43,30 @@ const payload = {json.dumps(cases)};
 const en100 = k.matchFlangeCaliper({{ dn_mm: 100, standard: "EN 1092-1", pressure_class: "PN16" }})[0];
 const ansi100 = k.matchFlangeCaliper({{ dn_mm: 100, standard: "ANSI", pressure_class: "Class 150" }})[0];
 const gost100 = k.matchFlangeCaliper({{ od_mm: 215.0, pcd_mm: 180.0, bolt_count: 8, bolt_hole_mm: 18.0 }})[0];
+const flangeDxf = c.generateFlangeDxf(gost100);
+const flangeStl = c.generateFlangeStl(gost100);
 
 const out = {{
-  flange_count: k.FLANGE_RECORDS.length,
+  flange_records: k.FLANGE_RECORDS,
   steam_03: k.steamPropertiesFromGauge(0.3),
   lmtd_xf: k.calcLmtd(120.0, 60.0, 20.0, 80.0, "crossflow_unmixed"),
   eps_ntu: k.calcEpsilonNtu(1.85, 0.42, "cross_counterflow", 3),
   wet_coil: k.calcWetCoilPsychrometrics(payload.wet_input),
   rated_steam: k.rateFinnedCoil(payload.rated_steam_input),
   rated_wet: k.rateFinnedCoil(payload.rated_wet_input),
+  rated_wet_lowflow: k.rateFinnedCoil(payload.rated_wet_lowflow),
   dew_point: k.calcMultiAcidDewPoint(8.5, 12.0, 1.0, 18.0),
+  dew_point_so3_zero: k.calcMultiAcidDewPoint(8.5, 0.0, 1.0, 18.0),
   corr_mat: k.selectCorrosionMaterial(payload.corr_input),
+  reg_scope: k.checkRegulatoryScope({{ equipment_type: "statutory_high_pressure_check", design_pressure_mpa: 0.04, dn_mm: 100, market: "EU" }}),
   chord_pcd: k.chordToPcdMm(68.88, 8),
   gost_match: gost100,
   collision: k.checkFlangeCollision(en100, ansi100),
   quote_audit: k.auditCompetingQuotes(payload.spec_a, payload.spec_b),
-  flange_dxf: c.generateFlangeDxf(gost100),
+  flange_dxf: flangeDxf,
+  flange_dxf_valid: c.validateR12Dxf(flangeDxf),
+  flange_stl: flangeStl,
+  flange_stl_wt: c.checkStlWatertight(flangeStl),
   coil_dxf: c.generateCoilDxf(payload.spec_a),
   coil_stl: c.generateCoilStl(payload.spec_a),
   coil_scad: c.generateCoilScad(payload.spec_a, gost100),
@@ -75,12 +87,15 @@ def _assert_close(py_val, js_val, path="root", tol=1e-6):
     if isinstance(py_val, bool):
         assert py_val is js_val, f"Bool mismatch at {path}: {py_val} vs {js_val}"
     elif isinstance(py_val, (int, float)):
-        assert isinstance(js_val, (int, float)), f"Type mismatch at {path}: {type(py_val)} vs {type(js_val)}"
+        assert isinstance(js_val, (int, float)) and not isinstance(js_val, bool), f"Type mismatch at {path}: {type(py_val)} vs {type(js_val)}"
         assert abs(float(py_val) - float(js_val)) <= tol, f"Numeric drift at {path}: py={py_val} vs js={js_val}"
     elif isinstance(py_val, dict):
+        assert isinstance(js_val, dict), f"Dict type mismatch at {path}"
+        assert set(py_val.keys()) == set(js_val.keys()), (
+            f"Key set mismatch at {path}: only_py={set(py_val) - set(js_val)}, only_js={set(js_val) - set(py_val)}"
+        )
         for k, v in py_val.items():
-            if k in js_val:
-                _assert_close(v, js_val[k], f"{path}.{k}", tol)
+            _assert_close(v, js_val[k], f"{path}.{k}", tol)
     elif isinstance(py_val, list):
         assert len(py_val) == len(js_val), f"Length mismatch at {path}: {len(py_val)} vs {len(js_val)}"
         for idx, (a, b) in enumerate(zip(py_val, js_val)):
@@ -102,8 +117,9 @@ def test_python_vs_esm_golden_parity():
         tube_od_mm=16.0, tube_wall_mm=1.0, tube_material="Copper", fin_od_mm=34.0, fin_pitch_mm=2.5,
         fin_thickness_mm=0.25, fin_material="Aluminum", fin_bond_method="plate_collar",
         airflow_m3_h=10000.0, t_air_in_c=34.0, rh_air_in_pct=70.0, tube_fluid="chilled_water",
-        t_tube_in_c=7.0, liquid_flow_m3_h=16.0, glycol_wt_pct=15.0,
+        t_tube_in_c=7.0, liquid_flow_m3_h=16.0, glycol_wt_pct=15.0, flow_arrangement="cross_counterflow",
     )
+    rated_wet_lowflow = {**rated_wet_input, "liquid_flow_m3_h": 1.0, "flow_arrangement": "parallelflow"}
     corr_input = dict(h2o_vol_pct=8.5, so3_ppm_vol=12.0, coldest_wall_temp_c=125.0, chloride_ppm=80.0, hcl_ppmv=5.0)
     spec_a = dict(
         finned_length_mm=1500.0, finned_height_mm=1000.0, rows=4, tube_pitch_mm=50.0,
@@ -120,31 +136,46 @@ def test_python_vs_esm_golden_parity():
         "wet_input": wet_input,
         "rated_steam_input": rated_steam_input,
         "rated_wet_input": rated_wet_input,
+        "rated_wet_lowflow": rated_wet_lowflow,
         "corr_input": corr_input,
         "spec_a": spec_a,
         "spec_b": spec_b,
     })
 
+    py_flanges = load_flange_records()
+    assert py_flanges == js_res["flange_records"], "flanges_dn15_dn600_5std.json and web/js/flange_data.mjs drifted!"
+
     en100 = match_flange_caliper(dn_mm=100, standard="EN 1092-1", pressure_class="PN16")[0]
     ansi100 = match_flange_caliper(dn_mm=100, standard="ANSI", pressure_class="Class 150")[0]
     gost100 = match_flange_caliper(od_mm=215.0, pcd_mm=180.0, bolt_count=8, bolt_hole_mm=18.0)[0]
 
-    assert len(load_flange_records()) == js_res["flange_count"]
     _assert_close(steam_properties_from_gauge(0.3), js_res["steam_03"], "steam_03")
     _assert_close(calc_lmtd(120.0, 60.0, 20.0, 80.0, "crossflow_unmixed"), js_res["lmtd_xf"], "lmtd_xf")
     _assert_close(calc_epsilon_ntu(1.85, 0.42, "cross_counterflow", 3), js_res["eps_ntu"], "eps_ntu")
     _assert_close(calc_wet_coil_psychrometrics(**wet_input), js_res["wet_coil"], "wet_coil")
     _assert_close(rate_finned_coil(**rated_steam_input), js_res["rated_steam"], "rated_steam")
     _assert_close(rate_finned_coil(**rated_wet_input), js_res["rated_wet"], "rated_wet")
+    _assert_close(rate_finned_coil(**rated_wet_lowflow), js_res["rated_wet_lowflow"], "rated_wet_lowflow")
     _assert_close(calc_multi_acid_dew_point(8.5, 12.0, 1.0, 18.0), js_res["dew_point"], "dew_point")
+    _assert_close(calc_multi_acid_dew_point(8.5, 0.0, 1.0, 18.0), js_res["dew_point_so3_zero"], "dew_point_so3_zero")
     _assert_close(select_corrosion_material(**corr_input), js_res["corr_mat"], "corr_mat")
+    _assert_close(
+        check_regulatory_scope(equipment_type="statutory_high_pressure_check", design_pressure_mpa=0.04, dn_mm=100, market="EU"),
+        js_res["reg_scope"],
+        "reg_scope",
+    )
     _assert_close(chord_to_pcd_mm(68.88, 8), js_res["chord_pcd"], "chord_pcd")
     _assert_close(gost100, js_res["gost_match"], "gost_match")
     _assert_close(check_flange_collision(en100, ansi100), js_res["collision"], "collision")
     _assert_close(audit_competing_quotes(spec_a, spec_b), js_res["quote_audit"], "quote_audit")
 
-    # Exact CAD output parity
-    assert generate_flange_dxf(gost100) == js_res["flange_dxf"]
+    # Byte-exact CAD output parity
+    py_flange_dxf = generate_flange_dxf(gost100)
+    py_flange_stl = generate_flange_stl(gost100)
+    assert py_flange_dxf == js_res["flange_dxf"]
+    _assert_close(validate_r12_dxf(py_flange_dxf), js_res["flange_dxf_valid"], "flange_dxf_valid")
+    assert py_flange_stl == js_res["flange_stl"]
+    _assert_close(check_stl_watertight(py_flange_stl), js_res["flange_stl_wt"], "flange_stl_wt")
     assert generate_coil_dxf(spec_a) == js_res["coil_dxf"]
     assert generate_coil_stl(spec_a) == js_res["coil_stl"]
     assert generate_coil_scad(spec_a, gost100) == js_res["coil_scad"]

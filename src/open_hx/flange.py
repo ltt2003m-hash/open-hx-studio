@@ -28,7 +28,7 @@ def load_flange_records(data_file: Optional[Path] = None) -> List[Dict[str, Any]
 
 def _ensure_pos_float(val: Any, name: str) -> float:
     if isinstance(val, bool) or val is None:
-        raise ValueError(f"{name} must be a positive number.")
+        raise ValueError(f"{name} must be a positive finite number.")
     f = float(val)
     if not math.isfinite(f) or f <= 0.0:
         raise ValueError(f"{name} must be finite and > 0 (got {val!r}).")
@@ -58,10 +58,12 @@ def _retrofit_trap_alerts(rec: Dict[str, Any]) -> List[str]:
     alerts: List[str] = []
     if std == "GOST 33259-2015" and "PN16" in pcls and dn_mm in (32, 40, 50, 65, 80, 100, 125, 150, 200):
         alerts.append(
-            f"GOST 33259 Row 1 OD ({rec['od_mm']} mm) is 5 mm smaller than EN 1092-1; verify OD with caliper."
+            f"GOST 33259 Row 1 OD ({float(rec['od_mm']):.1f} mm) is 5 mm smaller than EN 1092-1; verify OD with caliper."
         )
     if dn_mm == 65:
-        alerts.append("DN65 exists in 4-hole (legacy/HG/GOST PN16) and 8-hole (EN PN16 / GOST PN25) patterns; count holes.")
+        alerts.append(
+            "DN65 PN16 uses 8 holes in modern EN 1092-1 & HG/T 20592-2009, but 4 holes in legacy HG 20592-97 / JB/T 81 / GOST PN16; count holes physically."
+        )
     if dn_mm == 80 and std == "ANSI/ASME B16.5" and pcls == "Class 150":
         alerts.append("ANSI 3-inch Class 150 uses 4 bolts whereas EN/HG/JIS/GOST DN80 use 8 bolts.")
     if dn_mm == 150 and pcls in ("PN16", "Class 150", "10K", "PN16 (Row 1)"):
@@ -107,22 +109,19 @@ def match_flange_caliper(
 
     candidates = load_flange_records(data_file)
     if dn_mm is not None:
-        filtered = [r for r in candidates if int(r["dn_mm"]) == int(dn_mm)]
-        if filtered:
-            candidates = filtered
+        candidates = [r for r in candidates if int(r["dn_mm"]) == int(dn_mm)]
     if standard:
         s_low = standard.strip().lower()
-        filtered = [
+        candidates = [
             r for r in candidates
             if s_low in str(r["standard"]).lower() or s_low == STANDARD_SLUGS.get(str(r["standard"]), "")
         ]
-        if filtered:
-            candidates = filtered
     if pressure_class:
         p_low = pressure_class.strip().lower()
-        filtered = [r for r in candidates if p_low in str(r["pressure_class"]).lower()]
-        if filtered:
-            candidates = filtered
+        candidates = [r for r in candidates if p_low in str(r["pressure_class"]).lower()]
+
+    if not candidates:
+        return []
 
     scored: List[Dict[str, Any]] = []
     for rec in candidates:
@@ -158,6 +157,8 @@ def match_flange_caliper(
             "pcd_mm": float(rec["pcd_mm"]),
             "bolt_count": int(rec["bolt_count"]),
             "bolt_hole_mm": float(rec["bolt_hole_mm"]),
+            "thickness_mm": float(rec.get("thickness_mm", 20.0)),
+            "bolt_size": str(rec.get("bolt_size", "M16")),
             "deltas": deltas,
             "penalty_score": round(penalty, 3),
             "exact_caliper_match": exact,
@@ -170,15 +171,22 @@ def match_flange_caliper(
 
 
 def check_flange_collision(rec_a: Dict[str, Any], rec_b: Dict[str, Any]) -> Dict[str, Any]:
-    """Compare two flange records for bolt-hole alignment, PCD offset, and physical bolt collision."""
-    od_a, pcd_a, n_a, h_a = float(rec_a["od_mm"]), float(rec_a["pcd_mm"]), int(rec_a["bolt_count"]), float(rec_a["bolt_hole_mm"])
-    od_b, pcd_b, n_b, h_b = float(rec_b["od_mm"]), float(rec_b["pcd_mm"]), int(rec_b["bolt_count"]), float(rec_b["bolt_hole_mm"])
+    """Compare two flange records for bolt-hole alignment, PCD offset, hole-size match, and physical bolt collision."""
+    od_a = _ensure_pos_float(rec_a["od_mm"], "rec_a.od_mm")
+    pcd_a = _ensure_pos_float(rec_a["pcd_mm"], "rec_a.pcd_mm")
+    n_a = _ensure_pos_int(rec_a["bolt_count"], "rec_a.bolt_count", min_val=3)
+    h_a = _ensure_pos_float(rec_a["bolt_hole_mm"], "rec_a.bolt_hole_mm")
+
+    od_b = _ensure_pos_float(rec_b["od_mm"], "rec_b.od_mm")
+    pcd_b = _ensure_pos_float(rec_b["pcd_mm"], "rec_b.pcd_mm")
+    n_b = _ensure_pos_int(rec_b["bolt_count"], "rec_b.bolt_count", min_val=3)
+    h_b = _ensure_pos_float(rec_b["bolt_hole_mm"], "rec_b.bolt_hole_mm")
 
     pcd_delta = round(pcd_b - pcd_a, 2)
     od_delta = round(od_b - od_a, 2)
+    hole_delta = round(h_b - h_a, 2)
     bolt_delta = n_b - n_a
 
-    # Minimum hole-edge clearance between overlapping patterns at standard 0/N angular indexing
     pts_a = [
         (0.5 * pcd_a * math.cos(2.0 * math.pi * (i + 0.5) / n_a), 0.5 * pcd_a * math.sin(2.0 * math.pi * (i + 0.5) / n_a))
         for i in range(n_a)
@@ -189,11 +197,14 @@ def check_flange_collision(rec_a: Dict[str, Any], rec_b: Dict[str, Any]) -> Dict
     ]
 
     min_center_dist = min(math.hypot(ax - bx, ay - by) for ax, ay in pts_a for bx, by in pts_b)
-    # Direct mating requires exact bolt count & PCD within 0.5 mm and hole difference < 2 mm
-    direct_mate = (n_a == n_b) and (abs(pcd_delta) <= 0.5)
-    # Collision risk if bolts are non-mating AND holes overlap or have < 2 mm radial interference
+    same_pattern = (n_a == n_b) and (abs(pcd_delta) <= 0.5)
+    hole_compatible = abs(hole_delta) < 2.0
+    direct_mate = same_pattern and hole_compatible
+
     if direct_mate:
         status = "DIRECT_BOLT_MATCH" if abs(od_delta) < 0.5 else "BOLT_MATCH_OD_DIFF"
+    elif same_pattern and not hole_compatible:
+        status = "BOLT_HOLE_SIZE_MISMATCH"
     elif min_center_dist < 0.5 * (h_a + h_b):
         status = "BOLT_COLLISION_INCOMPATIBLE"
     else:
@@ -204,11 +215,12 @@ def check_flange_collision(rec_a: Dict[str, Any], rec_b: Dict[str, Any]) -> Dict
         "status": status,
         "od_delta_mm": od_delta,
         "pcd_delta_mm": pcd_delta,
+        "hole_delta_mm": hole_delta,
         "bolt_count_delta": bolt_delta,
         "min_hole_center_dist_mm": round(min_center_dist, 2),
         "summary": (
             f"{rec_a['standard']} ({rec_a['pressure_class']}) vs {rec_b['standard']} ({rec_b['pressure_class']}): "
-            f"dOD={od_delta:+.1f} mm, dPCD={pcd_delta:+.1f} mm, bolts {n_a} vs {n_b} -> {status}"
+            f"dOD={od_delta:+.1f} mm, dPCD={pcd_delta:+.1f} mm, dHole={hole_delta:+.1f} mm, bolts {n_a} vs {n_b} -> {status}"
         ),
     }
 

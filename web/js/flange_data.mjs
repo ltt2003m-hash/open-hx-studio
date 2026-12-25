@@ -1,4 +1,4 @@
-// Auto-generated SSOT DN15-DN600 5-standard flange dataset (shared with Python core)
+// Auto-synced from src/open_hx/data/flanges_dn15_dn600_5std.json — do not diverge.
 export const FLANGE_RECORDS = [
   {
     "dn": "DN15",
@@ -11,7 +11,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 65.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm."
+    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm.",
+    "thickness_mm": 14.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN15",
@@ -24,7 +26,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 65.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm."
+    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm.",
+    "thickness_mm": 14.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN15",
@@ -34,10 +38,12 @@ export const FLANGE_RECORDS = [
     "pressure_class": "Class 150",
     "region": "North America / Global Petrochemical",
     "od_mm": 88.9,
-    "pcd_mm": 60.5,
+    "pcd_mm": 60.3,
     "bolt_count": 4,
     "bolt_hole_mm": 15.9,
-    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm."
+    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm.",
+    "thickness_mm": 11.2,
+    "bolt_size": "1/2\""
   },
   {
     "dn": "DN15",
@@ -50,7 +56,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 66.7,
     "bolt_count": 4,
     "bolt_hole_mm": 15.9,
-    "notes": "ANSI Class 300 heavy-wall flange pattern."
+    "notes": "ANSI Class 300 heavy-wall flange pattern.",
+    "thickness_mm": 14.3,
+    "bolt_size": "1/2\""
   },
   {
     "dn": "DN15",
@@ -63,7 +71,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 70.0,
     "bolt_count": 4,
     "bolt_hole_mm": 15.0,
-    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm."
+    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm.",
+    "thickness_mm": 12.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN15",
@@ -76,7 +86,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 70.0,
     "bolt_count": 4,
     "bolt_hole_mm": 15.0,
-    "notes": "JIS 15A 20K shares 10K bolt pattern with thicker flange."
+    "notes": "JIS 15A 20K shares 10K bolt pattern with thicker flange.",
+    "thickness_mm": 14.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN15",
@@ -89,7 +101,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 65.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm."
+    "notes": "EN/HG/GOST share 65 mm PCD; ANSI Class 150 is 60.5 mm and JIS 10K is 70.0 mm.",
+    "thickness_mm": 14.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN15",
@@ -102,7 +116,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 65.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "GOST 33259 Row 1 PN25."
+    "notes": "GOST 33259 Row 1 PN25.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN20",
@@ -115,7 +131,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 75.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm."
+    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN20",
@@ -128,7 +146,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 75.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm."
+    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN20",
@@ -137,11 +157,13 @@ export const FLANGE_RECORDS = [
     "standard": "ANSI/ASME B16.5",
     "pressure_class": "Class 150",
     "region": "North America / Global Petrochemical",
-    "od_mm": 98.6,
+    "od_mm": 98.4,
     "pcd_mm": 69.9,
     "bolt_count": 4,
     "bolt_hole_mm": 15.9,
-    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm."
+    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm.",
+    "thickness_mm": 12.7,
+    "bolt_size": "1/2\""
   },
   {
     "dn": "DN20",
@@ -150,11 +172,13 @@ export const FLANGE_RECORDS = [
     "standard": "ANSI/ASME B16.5",
     "pressure_class": "Class 300",
     "region": "North America / Global Petrochemical",
-    "od_mm": 117.3,
+    "od_mm": 117.5,
     "pcd_mm": 82.6,
     "bolt_count": 4,
     "bolt_hole_mm": 19.1,
-    "notes": "ANSI Class 300 heavy-wall flange pattern."
+    "notes": "ANSI Class 300 heavy-wall flange pattern.",
+    "thickness_mm": 15.9,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN20",
@@ -167,7 +191,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 75.0,
     "bolt_count": 4,
     "bolt_hole_mm": 15.0,
-    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm."
+    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm.",
+    "thickness_mm": 14.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN20",
@@ -180,7 +206,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 75.0,
     "bolt_count": 4,
     "bolt_hole_mm": 15.0,
-    "notes": "JIS 20A 20K shares 10K bolt pattern with thicker flange."
+    "notes": "JIS 20A 20K shares 10K bolt pattern with thicker flange.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN20",
@@ -193,7 +221,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 75.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm."
+    "notes": "EN/HG/GOST/JIS share 75 mm PCD (JIS OD=100 mm vs EN 105 mm); ANSI Class 150 PCD=69.9 mm.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN20",
@@ -206,7 +236,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 75.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "GOST 33259 Row 1 PN25."
+    "notes": "GOST 33259 Row 1 PN25.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN25",
@@ -219,7 +251,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 85.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate."
+    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN25",
@@ -232,7 +266,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 85.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate."
+    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN25",
@@ -245,7 +281,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 79.4,
     "bolt_count": 4,
     "bolt_hole_mm": 15.9,
-    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate."
+    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate.",
+    "thickness_mm": 14.3,
+    "bolt_size": "1/2\""
   },
   {
     "dn": "DN25",
@@ -254,11 +292,13 @@ export const FLANGE_RECORDS = [
     "standard": "ANSI/ASME B16.5",
     "pressure_class": "Class 300",
     "region": "North America / Global Petrochemical",
-    "od_mm": 124.0,
+    "od_mm": 123.8,
     "pcd_mm": 88.9,
     "bolt_count": 4,
     "bolt_hole_mm": 19.1,
-    "notes": "ANSI Class 300 heavy-wall flange pattern."
+    "notes": "ANSI Class 300 heavy-wall flange pattern.",
+    "thickness_mm": 17.5,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN25",
@@ -271,7 +311,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 90.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate."
+    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate.",
+    "thickness_mm": 14.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN25",
@@ -284,7 +326,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 90.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "JIS 25A 20K shares 10K bolt pattern."
+    "notes": "JIS 25A 20K shares 10K bolt pattern.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN25",
@@ -297,7 +341,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 85.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate."
+    "notes": "EN/HG/GOST share 85 mm PCD; ANSI 79.4 mm & JIS 90 mm do NOT mate.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN25",
@@ -310,7 +356,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 85.0,
     "bolt_count": 4,
     "bolt_hole_mm": 14.0,
-    "notes": "GOST 33259 Row 1 PN25."
+    "notes": "GOST 33259 Row 1 PN25.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M12"
   },
   {
     "dn": "DN32",
@@ -323,7 +371,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 100.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes."
+    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN32",
@@ -336,7 +386,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 100.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes."
+    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN32",
@@ -349,7 +401,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 88.9,
     "bolt_count": 4,
     "bolt_hole_mm": 15.9,
-    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes."
+    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes.",
+    "thickness_mm": 15.9,
+    "bolt_size": "1/2\""
   },
   {
     "dn": "DN32",
@@ -362,7 +416,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 98.4,
     "bolt_count": 4,
     "bolt_hole_mm": 19.1,
-    "notes": "ANSI Class 300 heavy-wall flange pattern."
+    "notes": "ANSI Class 300 heavy-wall flange pattern.",
+    "thickness_mm": 19.1,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN32",
@@ -375,7 +431,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 100.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes."
+    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN32",
@@ -388,7 +446,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 100.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "JIS 32A 20K shares 10K bolt pattern."
+    "notes": "JIS 32A 20K shares 10K bolt pattern.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN32",
@@ -401,7 +461,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 100.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes."
+    "notes": "GOST Row 1 OD is 135 mm (5 mm smaller than EN 140 mm); JIS shares 100 mm PCD with 19 mm holes.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN32",
@@ -414,7 +476,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 100.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST 33259 Row 1 PN25 (OD 135 mm)."
+    "notes": "GOST 33259 Row 1 PN25 (OD 135 mm).",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN40",
@@ -427,7 +491,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 110.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD."
+    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN40",
@@ -440,7 +506,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 110.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD."
+    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN40",
@@ -453,7 +521,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 98.4,
     "bolt_count": 4,
     "bolt_hole_mm": 15.9,
-    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD."
+    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD.",
+    "thickness_mm": 17.5,
+    "bolt_size": "1/2\""
   },
   {
     "dn": "DN40",
@@ -462,11 +532,13 @@ export const FLANGE_RECORDS = [
     "standard": "ANSI/ASME B16.5",
     "pressure_class": "Class 300",
     "region": "North America / Global Petrochemical",
-    "od_mm": 155.4,
+    "od_mm": 155.6,
     "pcd_mm": 114.3,
     "bolt_count": 4,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI Class 300 heavy-wall flange pattern."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI Class 300 heavy-wall flange pattern.",
+    "thickness_mm": 20.7,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN40",
@@ -479,7 +551,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 105.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD."
+    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN40",
@@ -492,7 +566,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 105.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "JIS 40A 20K shares 10K bolt pattern."
+    "notes": "JIS 40A 20K shares 10K bolt pattern.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN40",
@@ -505,7 +581,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 110.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD."
+    "notes": "GOST Row 1 OD is 145 mm vs EN 150 mm; JIS 105 mm and ANSI 98.4 mm differ on PCD.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN40",
@@ -518,7 +596,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 110.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST 33259 Row 1 PN25 (OD 145 mm)."
+    "notes": "GOST 33259 Row 1 PN25 (OD 145 mm).",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN50",
@@ -531,7 +611,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 125.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper."
+    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN50",
@@ -544,7 +626,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 125.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper."
+    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN50",
@@ -557,7 +641,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 120.7,
     "bolt_count": 4,
     "bolt_hole_mm": 19.1,
-    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper."
+    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper.",
+    "thickness_mm": 19.1,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN50",
@@ -570,7 +656,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 127.0,
     "bolt_count": 8,
     "bolt_hole_mm": 19.1,
-    "notes": "ANSI 2-inch Class 300 uses 8 bolts vs 4 bolts in Class 150."
+    "notes": "ANSI 2-inch Class 300 uses 8 bolts vs 4 bolts in Class 150.",
+    "thickness_mm": 22.3,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN50",
@@ -583,7 +671,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 120.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper."
+    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper.",
+    "thickness_mm": 16.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN50",
@@ -596,7 +686,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 120.0,
     "bolt_count": 8,
     "bolt_hole_mm": 19.0,
-    "notes": "JIS 50A 20K uses 8 holes vs 4 holes in 10K."
+    "notes": "JIS 50A 20K uses 8 holes vs 4 holes in 10K.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN50",
@@ -609,7 +701,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 125.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper."
+    "notes": "GOST Row 1 OD is 160 mm vs EN 165 mm; ANSI 120.7 mm and JIS 120.0 mm are 0.7 mm apart—verify with caliper.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN50",
@@ -622,7 +716,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 125.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST 33259 Row 1 PN25 (OD 160 mm)."
+    "notes": "GOST 33259 Row 1 PN25 (OD 160 mm).",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN65",
@@ -633,9 +729,11 @@ export const FLANGE_RECORDS = [
     "region": "China (European Metric Series)",
     "od_mm": 185.0,
     "pcd_mm": 145.0,
-    "bolt_count": 4,
+    "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!"
+    "notes": "HG/T 20592-2009 DN65 PN16 steel flange specifies 8 holes (matching EN 1092-1); legacy HG 20592-97 / JB/T 81 / GOST PN16 use 4 holes—ALWAYS count holes physically!",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN65",
@@ -648,7 +746,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 145.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "Modern EN 1092-1 DN65 PN16 specifies 8 holes (older 4 holes); verify hole count. EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!"
+    "notes": "Modern EN 1092-1 DN65 PN16 specifies 8 holes (older 4 holes); verify hole count. EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN65",
@@ -661,7 +761,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 139.7,
     "bolt_count": 4,
     "bolt_hole_mm": 19.1,
-    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!"
+    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!",
+    "thickness_mm": 22.3,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN65",
@@ -673,8 +775,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 190.5,
     "pcd_mm": 149.2,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI 2.5-inch Class 300 uses 8 bolts vs 4 bolts in Class 150."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI 2.5-inch Class 300 uses 8 bolts vs 4 bolts in Class 150.",
+    "thickness_mm": 25.4,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN65",
@@ -687,7 +791,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 140.0,
     "bolt_count": 4,
     "bolt_hole_mm": 19.0,
-    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!"
+    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN65",
@@ -700,7 +806,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 140.0,
     "bolt_count": 8,
     "bolt_hole_mm": 19.0,
-    "notes": "JIS 65A 20K uses 8 holes vs 4 holes in 10K."
+    "notes": "JIS 65A 20K uses 8 holes vs 4 holes in 10K.",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN65",
@@ -713,7 +821,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 145.0,
     "bolt_count": 4,
     "bolt_hole_mm": 18.0,
-    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!"
+    "notes": "EN 1092-1 DN65 PN16 exists in 4-hole (legacy/HG/GOST) and 8-hole (newer EN) patterns—ALWAYS count holes!",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN65",
@@ -726,7 +836,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 145.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST 33259 DN65 PN25 uses 8 holes."
+    "notes": "GOST 33259 DN65 PN25 uses 8 holes.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN80",
@@ -739,7 +851,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 160.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants)."
+    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants).",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN80",
@@ -752,7 +866,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 160.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants)."
+    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants).",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN80",
@@ -765,7 +881,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 152.4,
     "bolt_count": 4,
     "bolt_hole_mm": 19.1,
-    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants)."
+    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants).",
+    "thickness_mm": 23.9,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN80",
@@ -777,8 +895,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 209.6,
     "pcd_mm": 168.3,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI 3-inch Class 300 uses 8 bolts on 168.3 mm PCD."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI 3-inch Class 300 uses 8 bolts on 168.3 mm PCD.",
+    "thickness_mm": 28.6,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN80",
@@ -791,7 +911,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 150.0,
     "bolt_count": 8,
     "bolt_hole_mm": 19.0,
-    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants)."
+    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants).",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN80",
@@ -804,7 +926,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 160.0,
     "bolt_count": 8,
     "bolt_hole_mm": 23.0,
-    "notes": "JIS 80A 20K shares 160 mm PCD with EN PN16 but uses 23 mm holes."
+    "notes": "JIS 80A 20K shares 160 mm PCD with EN PN16 but uses 23 mm holes.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN80",
@@ -817,7 +941,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 160.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants)."
+    "notes": "ANSI 3-inch Class 150 has ONLY 4 bolts vs 8 bolts on EN/HG/JIS/GOST (legacy GOST 12820 DN80 also had 4-hole variants).",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN80",
@@ -830,7 +956,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 160.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "GOST 33259 DN80 PN25 (OD 195 mm)."
+    "notes": "GOST 33259 DN80 PN25 (OD 195 mm).",
+    "thickness_mm": 24.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN100",
@@ -843,7 +971,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 180.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm."
+    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm.",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN100",
@@ -856,7 +986,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 180.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm."
+    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm.",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN100",
@@ -869,7 +1001,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 190.5,
     "bolt_count": 8,
     "bolt_hole_mm": 19.1,
-    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm."
+    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm.",
+    "thickness_mm": 23.9,
+    "bolt_size": "5/8\""
   },
   {
     "dn": "DN100",
@@ -881,8 +1015,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 254.0,
     "pcd_mm": 200.0,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI 4-inch Class 300 PCD=200.0 mm vs Class 150 PCD=190.5 mm."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI 4-inch Class 300 PCD=200.0 mm vs Class 150 PCD=190.5 mm.",
+    "thickness_mm": 31.8,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN100",
@@ -895,7 +1031,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 175.0,
     "bolt_count": 8,
     "bolt_hole_mm": 19.0,
-    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm."
+    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm.",
+    "thickness_mm": 18.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN100",
@@ -908,7 +1046,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 185.0,
     "bolt_count": 8,
     "bolt_hole_mm": 23.0,
-    "notes": "JIS 100A 20K uses OD=225 mm, PCD=185 mm (differs from 10K 210/175 mm)."
+    "notes": "JIS 100A 20K uses OD=225 mm, PCD=185 mm (differs from 10K 210/175 mm).",
+    "thickness_mm": 24.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN100",
@@ -921,7 +1061,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 180.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm."
+    "notes": "Classic retrofit trap: all 5 standards have 8 holes, yet GOST Row 1 OD=215 mm, JIS PCD=175 mm, ANSI PCD=190.5 mm.",
+    "thickness_mm": 20.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN100",
@@ -934,7 +1076,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 190.0,
     "bolt_count": 8,
     "bolt_hole_mm": 22.0,
-    "notes": "GOST 33259 DN100 PN25 jumps to OD=230 mm, PCD=190 mm, 22 mm holes."
+    "notes": "GOST 33259 DN100 PN25 jumps to OD=230 mm, PCD=190 mm, 22 mm holes.",
+    "thickness_mm": 24.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN125",
@@ -947,7 +1091,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 210.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm."
+    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN125",
@@ -960,7 +1106,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 210.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm."
+    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN125",
@@ -972,8 +1120,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 254.0,
     "pcd_mm": 215.9,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm."
+    "bolt_hole_mm": 22.2,
+    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm.",
+    "thickness_mm": 23.9,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN125",
@@ -985,8 +1135,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 279.4,
     "pcd_mm": 235.0,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI Class 300 heavy-wall flange pattern."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI Class 300 heavy-wall flange pattern.",
+    "thickness_mm": 35.0,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN125",
@@ -999,7 +1151,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 210.0,
     "bolt_count": 8,
     "bolt_hole_mm": 23.0,
-    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm."
+    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm.",
+    "thickness_mm": 20.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN125",
@@ -1012,7 +1166,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 225.0,
     "bolt_count": 8,
     "bolt_hole_mm": 25.0,
-    "notes": "JIS 125A 20K uses PCD=225 mm."
+    "notes": "JIS 125A 20K uses PCD=225 mm.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M22"
   },
   {
     "dn": "DN125",
@@ -1025,7 +1181,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 210.0,
     "bolt_count": 8,
     "bolt_hole_mm": 18.0,
-    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm."
+    "notes": "JIS 125A shares 210 mm PCD with EN/HG/GOST but uses larger 23 mm holes (M20 vs M16); GOST OD=245 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M16"
   },
   {
     "dn": "DN125",
@@ -1038,7 +1196,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 220.0,
     "bolt_count": 8,
     "bolt_hole_mm": 26.0,
-    "notes": "GOST 33259 DN125 PN25."
+    "notes": "GOST 33259 DN125 PN25.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN150",
@@ -1051,7 +1211,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 240.0,
     "bolt_count": 8,
     "bolt_hole_mm": 22.0,
-    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm."
+    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN150",
@@ -1064,7 +1226,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 240.0,
     "bolt_count": 8,
     "bolt_hole_mm": 22.0,
-    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm."
+    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN150",
@@ -1076,8 +1240,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 279.4,
     "pcd_mm": 241.3,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm."
+    "bolt_hole_mm": 22.2,
+    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm.",
+    "thickness_mm": 25.4,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN150",
@@ -1089,8 +1255,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 317.5,
     "pcd_mm": 269.9,
     "bolt_count": 12,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI 6-inch Class 300 jumps to 12 bolts."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI 6-inch Class 300 jumps to 12 bolts.",
+    "thickness_mm": 36.6,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN150",
@@ -1103,7 +1271,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 240.0,
     "bolt_count": 8,
     "bolt_hole_mm": 23.0,
-    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm."
+    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN150",
@@ -1116,7 +1286,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 260.0,
     "bolt_count": 12,
     "bolt_hole_mm": 25.0,
-    "notes": "JIS 150A 20K uses 12 bolts vs 8 in 10K."
+    "notes": "JIS 150A 20K uses 12 bolts vs 8 in 10K.",
+    "thickness_mm": 28.0,
+    "bolt_size": "M22"
   },
   {
     "dn": "DN150",
@@ -1129,7 +1301,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 240.0,
     "bolt_count": 8,
     "bolt_hole_mm": 22.0,
-    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm."
+    "notes": "Dangerously close PCDs: EN/HG/GOST/JIS=240 mm vs ANSI=241.3 mm (1.3 mm mismatch); GOST/JIS OD=280 mm vs EN 285 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN150",
@@ -1142,7 +1316,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 250.0,
     "bolt_count": 8,
     "bolt_hole_mm": 26.0,
-    "notes": "GOST 33259 DN150 PN25."
+    "notes": "GOST 33259 DN150 PN25.",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN200",
@@ -1155,7 +1331,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 295.0,
     "bolt_count": 12,
     "bolt_hole_mm": 22.0,
-    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm."
+    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm.",
+    "thickness_mm": 24.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN200",
@@ -1168,7 +1346,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 295.0,
     "bolt_count": 8,
     "bolt_hole_mm": 22.0,
-    "notes": "EN 1092-1 DN200 PN10 has 8 holes whereas PN16 has 12 holes on the same 295 mm PCD."
+    "notes": "EN 1092-1 DN200 PN10 has 8 holes whereas PN16 has 12 holes on the same 295 mm PCD.",
+    "thickness_mm": 24.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN200",
@@ -1181,7 +1361,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 295.0,
     "bolt_count": 12,
     "bolt_hole_mm": 22.0,
-    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm."
+    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm.",
+    "thickness_mm": 24.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN200",
@@ -1193,8 +1375,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 342.9,
     "pcd_mm": 298.5,
     "bolt_count": 8,
-    "bolt_hole_mm": 22.4,
-    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm."
+    "bolt_hole_mm": 22.2,
+    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm.",
+    "thickness_mm": 28.6,
+    "bolt_size": "3/4\""
   },
   {
     "dn": "DN200",
@@ -1207,7 +1391,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 330.2,
     "bolt_count": 12,
     "bolt_hole_mm": 25.4,
-    "notes": "ANSI 8-inch Class 300 uses 12 bolts on 330.2 mm PCD."
+    "notes": "ANSI 8-inch Class 300 uses 12 bolts on 330.2 mm PCD.",
+    "thickness_mm": 41.3,
+    "bolt_size": "7/8\""
   },
   {
     "dn": "DN200",
@@ -1220,7 +1406,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 290.0,
     "bolt_count": 12,
     "bolt_hole_mm": 23.0,
-    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm."
+    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm.",
+    "thickness_mm": 22.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN200",
@@ -1233,7 +1421,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 305.0,
     "bolt_count": 12,
     "bolt_hole_mm": 25.0,
-    "notes": "JIS 200A 20K uses PCD=305 mm."
+    "notes": "JIS 200A 20K uses PCD=305 mm.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M22"
   },
   {
     "dn": "DN200",
@@ -1246,7 +1436,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 295.0,
     "bolt_count": 12,
     "bolt_hole_mm": 22.0,
-    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm."
+    "notes": "ANSI 8-inch Class 150 has 8 holes vs 12 holes on EN/HG/GOST/JIS; GOST Row 1 OD=335 mm vs EN 340 mm.",
+    "thickness_mm": 24.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN200",
@@ -1259,7 +1451,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 310.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "GOST 33259 DN200 PN25."
+    "notes": "GOST 33259 DN200 PN25.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN250",
@@ -1272,7 +1466,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 355.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm."
+    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN250",
@@ -1285,7 +1481,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 350.0,
     "bolt_count": 12,
     "bolt_hole_mm": 22.0,
-    "notes": "EN 1092-1 DN250 PN10 OD=395/PCD=350 vs PN16 OD=405/PCD=355."
+    "notes": "EN 1092-1 DN250 PN10 OD=395/PCD=350 vs PN16 OD=405/PCD=355.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN250",
@@ -1298,7 +1496,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 355.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm."
+    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN250",
@@ -1311,7 +1511,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 362.0,
     "bolt_count": 12,
     "bolt_hole_mm": 25.4,
-    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm."
+    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm.",
+    "thickness_mm": 30.2,
+    "bolt_size": "7/8\""
   },
   {
     "dn": "DN250",
@@ -1324,7 +1526,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 387.4,
     "bolt_count": 16,
     "bolt_hole_mm": 28.6,
-    "notes": "ANSI 10-inch Class 300 jumps to 16 bolts."
+    "notes": "ANSI 10-inch Class 300 jumps to 16 bolts.",
+    "thickness_mm": 47.7,
+    "bolt_size": "1\""
   },
   {
     "dn": "DN250",
@@ -1337,7 +1541,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 355.0,
     "bolt_count": 12,
     "bolt_hole_mm": 25.0,
-    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm."
+    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm.",
+    "thickness_mm": 24.0,
+    "bolt_size": "M22"
   },
   {
     "dn": "DN250",
@@ -1350,7 +1556,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 380.0,
     "bolt_count": 12,
     "bolt_hole_mm": 27.0,
-    "notes": "JIS 250A 20K uses PCD=380 mm."
+    "notes": "JIS 250A 20K uses PCD=380 mm.",
+    "thickness_mm": 34.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN250",
@@ -1363,7 +1571,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 355.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm."
+    "notes": "EN/HG/GOST PN16 PCD is 355 mm (do NOT confuse with PN10 350 mm); ANSI PCD is 362.0 mm.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN250",
@@ -1376,7 +1586,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 370.0,
     "bolt_count": 12,
     "bolt_hole_mm": 30.0,
-    "notes": "GOST 33259 DN250 PN25."
+    "notes": "GOST 33259 DN250 PN25.",
+    "thickness_mm": 32.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN300",
@@ -1389,7 +1601,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 410.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm)."
+    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm).",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN300",
@@ -1402,7 +1616,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 400.0,
     "bolt_count": 12,
     "bolt_hole_mm": 22.0,
-    "notes": "EN 1092-1 DN300 PN10 OD=445/PCD=400 vs PN16 OD=460/PCD=410."
+    "notes": "EN 1092-1 DN300 PN10 OD=445/PCD=400 vs PN16 OD=460/PCD=410.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN300",
@@ -1415,7 +1631,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 410.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm)."
+    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm).",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN300",
@@ -1428,7 +1646,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 431.8,
     "bolt_count": 12,
     "bolt_hole_mm": 25.4,
-    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm)."
+    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm).",
+    "thickness_mm": 31.8,
+    "bolt_size": "7/8\""
   },
   {
     "dn": "DN300",
@@ -1441,7 +1661,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 450.8,
     "bolt_count": 16,
     "bolt_hole_mm": 31.8,
-    "notes": "ANSI 12-inch Class 300 uses 16 bolts on 450.8 mm PCD."
+    "notes": "ANSI 12-inch Class 300 uses 16 bolts on 450.8 mm PCD.",
+    "thickness_mm": 50.8,
+    "bolt_size": "1-1/8\""
   },
   {
     "dn": "DN300",
@@ -1454,7 +1676,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 400.0,
     "bolt_count": 16,
     "bolt_hole_mm": 25.0,
-    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm)."
+    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm).",
+    "thickness_mm": 24.0,
+    "bolt_size": "M22"
   },
   {
     "dn": "DN300",
@@ -1467,7 +1691,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 430.0,
     "bolt_count": 16,
     "bolt_hole_mm": 27.0,
-    "notes": "JIS 300A 20K uses 16 bolts on 430 mm PCD."
+    "notes": "JIS 300A 20K uses 16 bolts on 430 mm PCD.",
+    "thickness_mm": 36.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN300",
@@ -1480,7 +1706,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 410.0,
     "bolt_count": 12,
     "bolt_hole_mm": 26.0,
-    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm)."
+    "notes": "JIS 300A 10K jumps to 16 bolts on 400 mm PCD; EN/HG/GOST PN16 uses 12 bolts on 410 mm PCD (PN10 is 400 mm).",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN300",
@@ -1493,7 +1721,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 430.0,
     "bolt_count": 16,
     "bolt_hole_mm": 30.0,
-    "notes": "GOST 33259 DN300 PN25."
+    "notes": "GOST 33259 DN300 PN25.",
+    "thickness_mm": 34.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN350",
@@ -1506,7 +1736,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 470.0,
     "bolt_count": 16,
     "bolt_hole_mm": 26.0,
-    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD."
+    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN350",
@@ -1519,7 +1751,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 460.0,
     "bolt_count": 16,
     "bolt_hole_mm": 22.0,
-    "notes": "EN 1092-1 DN350 PN10 PCD=460 mm vs PN16 PCD=470 mm."
+    "notes": "EN 1092-1 DN350 PN10 PCD=460 mm vs PN16 PCD=470 mm.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M20"
   },
   {
     "dn": "DN350",
@@ -1532,7 +1766,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 470.0,
     "bolt_count": 16,
     "bolt_hole_mm": 26.0,
-    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD."
+    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN350",
@@ -1545,7 +1781,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 476.3,
     "bolt_count": 12,
     "bolt_hole_mm": 28.6,
-    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD."
+    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD.",
+    "thickness_mm": 35.0,
+    "bolt_size": "1\""
   },
   {
     "dn": "DN350",
@@ -1558,7 +1796,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 514.4,
     "bolt_count": 20,
     "bolt_hole_mm": 31.8,
-    "notes": "ANSI 14-inch Class 300 uses 20 bolts."
+    "notes": "ANSI 14-inch Class 300 uses 20 bolts.",
+    "thickness_mm": 54.0,
+    "bolt_size": "1-1/8\""
   },
   {
     "dn": "DN350",
@@ -1571,7 +1811,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 445.0,
     "bolt_count": 16,
     "bolt_hole_mm": 25.0,
-    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD."
+    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M22"
   },
   {
     "dn": "DN350",
@@ -1584,7 +1826,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 480.0,
     "bolt_count": 16,
     "bolt_hole_mm": 33.0,
-    "notes": "JIS 350A 20K."
+    "notes": "JIS 350A 20K.",
+    "thickness_mm": 42.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN350",
@@ -1597,7 +1841,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 470.0,
     "bolt_count": 16,
     "bolt_hole_mm": 26.0,
-    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD."
+    "notes": "ANSI 14-inch Class 150 uses 12 bolts on 476.3 mm PCD; EN/HG/GOST PN16 use 16 bolts on 470 mm PCD; JIS 350A 10K is 445 mm PCD.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN350",
@@ -1610,7 +1856,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 490.0,
     "bolt_count": 16,
     "bolt_hole_mm": 33.0,
-    "notes": "GOST 33259 DN350 PN25."
+    "notes": "GOST 33259 DN350 PN25.",
+    "thickness_mm": 38.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN400",
@@ -1623,7 +1871,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 525.0,
     "bolt_count": 16,
     "bolt_hole_mm": 30.0,
-    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm."
+    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm.",
+    "thickness_mm": 32.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN400",
@@ -1636,7 +1886,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 515.0,
     "bolt_count": 16,
     "bolt_hole_mm": 26.0,
-    "notes": "EN 1092-1 DN400 PN10 PCD=515 mm vs PN16 PCD=525 mm."
+    "notes": "EN 1092-1 DN400 PN10 PCD=515 mm vs PN16 PCD=525 mm.",
+    "thickness_mm": 26.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN400",
@@ -1649,7 +1901,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 525.0,
     "bolt_count": 16,
     "bolt_hole_mm": 30.0,
-    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm."
+    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm.",
+    "thickness_mm": 32.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN400",
@@ -1662,7 +1916,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 539.8,
     "bolt_count": 16,
     "bolt_hole_mm": 28.6,
-    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm."
+    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm.",
+    "thickness_mm": 36.6,
+    "bolt_size": "1\""
   },
   {
     "dn": "DN400",
@@ -1674,8 +1930,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 647.7,
     "pcd_mm": 571.5,
     "bolt_count": 20,
-    "bolt_hole_mm": 35.1,
-    "notes": "ANSI 16-inch Class 300 uses 20 bolts."
+    "bolt_hole_mm": 34.9,
+    "notes": "ANSI 16-inch Class 300 uses 20 bolts.",
+    "thickness_mm": 57.2,
+    "bolt_size": "1-1/4\""
   },
   {
     "dn": "DN400",
@@ -1688,7 +1946,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 510.0,
     "bolt_count": 16,
     "bolt_hole_mm": 27.0,
-    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm."
+    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm.",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN400",
@@ -1701,7 +1961,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 540.0,
     "bolt_count": 16,
     "bolt_hole_mm": 33.0,
-    "notes": "JIS 400A 20K."
+    "notes": "JIS 400A 20K.",
+    "thickness_mm": 46.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN400",
@@ -1714,7 +1976,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 525.0,
     "bolt_count": 16,
     "bolt_hole_mm": 30.0,
-    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm."
+    "notes": "All 5 standards use 16 bolts at DN400 PN16/150/10K, yet PCD differs: EN/HG/GOST 525 mm, ANSI 539.8 mm, JIS 510 mm.",
+    "thickness_mm": 32.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN400",
@@ -1727,7 +1991,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 550.0,
     "bolt_count": 16,
     "bolt_hole_mm": 36.0,
-    "notes": "GOST 33259 DN400 PN25."
+    "notes": "GOST 33259 DN400 PN25.",
+    "thickness_mm": 40.0,
+    "bolt_size": "M33"
   },
   {
     "dn": "DN450",
@@ -1740,7 +2006,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 585.0,
     "bolt_count": 20,
     "bolt_hole_mm": 30.0,
-    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD."
+    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD.",
+    "thickness_mm": 34.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN450",
@@ -1753,7 +2021,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 565.0,
     "bolt_count": 20,
     "bolt_hole_mm": 26.0,
-    "notes": "EN 1092-1 DN450 PN10 PCD=565 mm vs PN16 PCD=585 mm."
+    "notes": "EN 1092-1 DN450 PN10 PCD=565 mm vs PN16 PCD=585 mm.",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN450",
@@ -1766,7 +2036,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 585.0,
     "bolt_count": 20,
     "bolt_hole_mm": 30.0,
-    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD."
+    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD.",
+    "thickness_mm": 34.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN450",
@@ -1779,7 +2051,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 577.9,
     "bolt_count": 16,
     "bolt_hole_mm": 31.8,
-    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD."
+    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD.",
+    "thickness_mm": 39.7,
+    "bolt_size": "1-1/8\""
   },
   {
     "dn": "DN450",
@@ -1791,8 +2065,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 711.2,
     "pcd_mm": 628.7,
     "bolt_count": 24,
-    "bolt_hole_mm": 35.1,
-    "notes": "ANSI 18-inch Class 300 uses 24 bolts."
+    "bolt_hole_mm": 34.9,
+    "notes": "ANSI 18-inch Class 300 uses 24 bolts.",
+    "thickness_mm": 60.4,
+    "bolt_size": "1-1/4\""
   },
   {
     "dn": "DN450",
@@ -1805,7 +2081,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 565.0,
     "bolt_count": 20,
     "bolt_hole_mm": 27.0,
-    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD."
+    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN450",
@@ -1818,7 +2096,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 605.0,
     "bolt_count": 20,
     "bolt_hole_mm": 33.0,
-    "notes": "JIS 450A 20K."
+    "notes": "JIS 450A 20K.",
+    "thickness_mm": 48.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN450",
@@ -1831,7 +2111,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 585.0,
     "bolt_count": 20,
     "bolt_hole_mm": 30.0,
-    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD."
+    "notes": "ANSI 18-inch Class 150 uses 16 bolts on 577.9 mm PCD; EN/HG/GOST PN16 use 20 bolts on 585 mm PCD; JIS 450A 10K is 565 mm PCD.",
+    "thickness_mm": 34.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN450",
@@ -1844,7 +2126,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 600.0,
     "bolt_count": 20,
     "bolt_hole_mm": 36.0,
-    "notes": "GOST 33259 DN450 PN25."
+    "notes": "GOST 33259 DN450 PN25.",
+    "thickness_mm": 42.0,
+    "bolt_size": "M33"
   },
   {
     "dn": "DN500",
@@ -1857,7 +2141,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 650.0,
     "bolt_count": 20,
     "bolt_hole_mm": 33.0,
-    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm."
+    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm.",
+    "thickness_mm": 36.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN500",
@@ -1870,7 +2156,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 620.0,
     "bolt_count": 20,
     "bolt_hole_mm": 26.0,
-    "notes": "EN 1092-1 DN500 PN10 PCD=620 mm vs PN16 PCD=650 mm."
+    "notes": "EN 1092-1 DN500 PN10 PCD=620 mm vs PN16 PCD=650 mm.",
+    "thickness_mm": 28.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN500",
@@ -1883,7 +2171,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 650.0,
     "bolt_count": 20,
     "bolt_hole_mm": 33.0,
-    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm."
+    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm.",
+    "thickness_mm": 36.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN500",
@@ -1896,7 +2186,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 635.0,
     "bolt_count": 20,
     "bolt_hole_mm": 31.8,
-    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm."
+    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm.",
+    "thickness_mm": 42.9,
+    "bolt_size": "1-1/8\""
   },
   {
     "dn": "DN500",
@@ -1908,8 +2200,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 774.7,
     "pcd_mm": 685.8,
     "bolt_count": 24,
-    "bolt_hole_mm": 35.1,
-    "notes": "ANSI 20-inch Class 300 uses 24 bolts."
+    "bolt_hole_mm": 34.9,
+    "notes": "ANSI 20-inch Class 300 uses 24 bolts.",
+    "thickness_mm": 63.5,
+    "bolt_size": "1-1/4\""
   },
   {
     "dn": "DN500",
@@ -1922,7 +2216,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 620.0,
     "bolt_count": 20,
     "bolt_hole_mm": 27.0,
-    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm."
+    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M24"
   },
   {
     "dn": "DN500",
@@ -1935,7 +2231,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 660.0,
     "bolt_count": 20,
     "bolt_hole_mm": 33.0,
-    "notes": "JIS 500A 20K."
+    "notes": "JIS 500A 20K.",
+    "thickness_mm": 50.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN500",
@@ -1948,7 +2246,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 650.0,
     "bolt_count": 20,
     "bolt_hole_mm": 33.0,
-    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm."
+    "notes": "EN/HG/GOST PN16 PCD=650 mm vs EN PN10 & JIS 10K PCD=620 mm vs ANSI 150 PCD=635 mm.",
+    "thickness_mm": 36.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN500",
@@ -1961,7 +2261,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 660.0,
     "bolt_count": 20,
     "bolt_hole_mm": 36.0,
-    "notes": "GOST 33259 DN500 PN25."
+    "notes": "GOST 33259 DN500 PN25.",
+    "thickness_mm": 44.0,
+    "bolt_size": "M33"
   },
   {
     "dn": "DN600",
@@ -1974,7 +2276,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 770.0,
     "bolt_count": 20,
     "bolt_hole_mm": 36.0,
-    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD."
+    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD.",
+    "thickness_mm": 40.0,
+    "bolt_size": "M33"
   },
   {
     "dn": "DN600",
@@ -1987,7 +2291,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 725.0,
     "bolt_count": 20,
     "bolt_hole_mm": 30.0,
-    "notes": "EN 1092-1 DN600 PN10 PCD=725 mm vs PN16 PCD=770 mm."
+    "notes": "EN 1092-1 DN600 PN10 PCD=725 mm vs PN16 PCD=770 mm.",
+    "thickness_mm": 30.0,
+    "bolt_size": "M27"
   },
   {
     "dn": "DN600",
@@ -2000,7 +2306,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 770.0,
     "bolt_count": 20,
     "bolt_hole_mm": 36.0,
-    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD."
+    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD.",
+    "thickness_mm": 40.0,
+    "bolt_size": "M33"
   },
   {
     "dn": "DN600",
@@ -2012,8 +2320,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 812.8,
     "pcd_mm": 749.3,
     "bolt_count": 20,
-    "bolt_hole_mm": 35.1,
-    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD."
+    "bolt_hole_mm": 34.9,
+    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD.",
+    "thickness_mm": 47.7,
+    "bolt_size": "1-1/4\""
   },
   {
     "dn": "DN600",
@@ -2025,8 +2335,10 @@ export const FLANGE_RECORDS = [
     "od_mm": 914.4,
     "pcd_mm": 812.8,
     "bolt_count": 24,
-    "bolt_hole_mm": 41.1,
-    "notes": "ANSI 24-inch Class 300 uses 24 bolts."
+    "bolt_hole_mm": 41.3,
+    "notes": "ANSI 24-inch Class 300 uses 24 bolts.",
+    "thickness_mm": 69.9,
+    "bolt_size": "1-1/2\""
   },
   {
     "dn": "DN600",
@@ -2039,7 +2351,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 730.0,
     "bolt_count": 24,
     "bolt_hole_mm": 33.0,
-    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD."
+    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD.",
+    "thickness_mm": 32.0,
+    "bolt_size": "M30"
   },
   {
     "dn": "DN600",
@@ -2052,7 +2366,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 770.0,
     "bolt_count": 24,
     "bolt_hole_mm": 39.0,
-    "notes": "JIS 600A 20K."
+    "notes": "JIS 600A 20K.",
+    "thickness_mm": 54.0,
+    "bolt_size": "M36"
   },
   {
     "dn": "DN600",
@@ -2065,7 +2381,9 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 770.0,
     "bolt_count": 20,
     "bolt_hole_mm": 36.0,
-    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD."
+    "notes": "JIS 600A 10K uses 24 bolts on 730 mm PCD; EN/HG/GOST PN16 use 20 bolts on 770 mm PCD; ANSI 24-inch 150 uses 20 bolts on 749.3 mm PCD.",
+    "thickness_mm": 40.0,
+    "bolt_size": "M33"
   },
   {
     "dn": "DN600",
@@ -2078,6 +2396,8 @@ export const FLANGE_RECORDS = [
     "pcd_mm": 770.0,
     "bolt_count": 20,
     "bolt_hole_mm": 39.0,
-    "notes": "GOST 33259 DN600 PN25."
+    "notes": "GOST 33259 DN600 PN25.",
+    "thickness_mm": 48.0,
+    "bolt_size": "M36"
   }
 ];

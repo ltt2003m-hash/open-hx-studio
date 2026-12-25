@@ -7,11 +7,10 @@
   "open_issues": 0,
   "release_downloads": 0,
   "latest_release": "studio-2026-12-25",
-  "rfq_funnel_schema": {
-    "utm_source": "open-hx-studio",
-    "utm_medium": "web_workbench",
-    "utm_campaign": "github_10k_launch",
-    "primary_endpoint": "Web3Forms -> sales@wxjnhr.com",
-    "secondary_handoff": "https://www.wxjnhr.com/geo/quick-rfq-builder.html"
+  "inquiry_endpoints": {
+    "source": "open-hx-studio",
+    "medium": "web_workbench",
+    "primary_contact": "sales@wxjnhr.com",
+    "engineering_portal": "https://www.wxjnhr.com/geo/quick-rfq-builder.html"
   }
 }

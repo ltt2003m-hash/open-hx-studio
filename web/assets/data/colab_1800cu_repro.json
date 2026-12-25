@@ -3,18 +3,19 @@
   "publisher": "MAZELU Heat Exchange",
   "colab_compute_units": 1800,
   "colab_gpu": "NVIDIA L4",
-  "colab_notebook_url": "https://colab.research.google.com/drive/1HVHddH7rAL_EUVZlD3BuxVBp3nGDDtCz",
-  "local_notebook_source": "frontier_acquisition_engine_20261222/colab_1800cu_suite/MAZELU_1800CU_Master_Colab.ipynb",
+  "colab_notebook_url": "https://colab.research.google.com/github/ltt2003m-hash/industrial-heat-exchanger-flange-and-survey-kit/blob/main/colab_suite/MAZELU_1800CU_Master_Colab.ipynb",
   "repro_commands": {
     "dataset_100k": "python track_b_coolprop_thermal_dataset.py --mode colab --rows 100000",
     "parametric_cad_124": "python track_a_parametric_cad_factory.py",
-    "thermalequip_bench_500": "python track_c_thermalequip_bench_eval.py"
+    "thermalequip_bench_500": "python evaluate.py --self-test"
   },
   "thermalequip_bench_500": {
     "dataset_sha256": "16ea200a2729905b25b55f8a3f48c1917dd421dc097c44247556d79e6a9364fa",
     "sample_size": 500,
-    "deterministic_physics_v1_accuracy_pct": 66.0,
-    "deterministic_thermal_calculation_accuracy_pct": 93.33,
+    "deterministic_grounding_overall_pct": 100.0,
+    "deterministic_grounding_track_b_pct": 100.0,
+    "colab_legacy_v1_baseline_pct": 66.0,
+    "colab_legacy_track_b_pct": 93.33,
     "deepseek_chat_baseline_accuracy_pct": 50.4,
     "deepseek_thermal_calculation_accuracy_pct": 41.33
   }

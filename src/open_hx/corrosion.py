@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "materials_5std.json"
 
@@ -24,42 +24,82 @@ def calc_multi_acid_dew_point(
     gas_pressure_atm: float = 1.0,
     hcl_ppmv: float = 0.0,
 ) -> Dict[str, Any]:
-    """Compute H2SO4 dew points (Verhoff-Banchero 1974, Okkes 1987, ZareNezhad 2009) and HCl dew point (Kiang 1981)."""
-    if not (_is_finite_num(h2o_vol_pct) and _is_finite_num(so3_ppm_vol) and _is_finite_num(gas_pressure_atm) and _is_finite_num(hcl_ppmv)):
-        raise ValueError("All dew-point inputs must be finite numbers.")
-    if not (0.0 < h2o_vol_pct < 100.0) or not (0.0 < so3_ppm_vol <= 10000.0) or gas_pressure_atm <= 0.0 or hcl_ppmv < 0.0:
-        raise ValueError("Require 0 < h2o_vol_pct < 100, 0 < so3_ppm_vol <= 10000, gas_pressure_atm > 0, hcl_ppmv >= 0.")
+    """Compute H2SO4 dew points (Verhoff-Banchero 1974, Okkes 1987 [atm], ZareNezhad 2009) and HCl dew point (Kiang 1981).
 
-    p_h2o_atm = (h2o_vol_pct / 100.0) * gas_pressure_atm
-    p_so3_atm = (so3_ppm_vol / 1e6) * gas_pressure_atm
+    Allows so3_ppm_vol == 0.0 for sulfur-free / pure-HCl streams (returns None for H2SO4 correlations).
+    """
+    if not (
+        _is_finite_num(h2o_vol_pct)
+        and _is_finite_num(so3_ppm_vol)
+        and _is_finite_num(gas_pressure_atm)
+        and _is_finite_num(hcl_ppmv)
+    ):
+        raise ValueError("All dew-point inputs must be finite real numbers.")
+    if (
+        not (0.0 < float(h2o_vol_pct) < 100.0)
+        or not (0.0 <= float(so3_ppm_vol) <= 10000.0)
+        or float(gas_pressure_atm) <= 0.0
+        or float(hcl_ppmv) < 0.0
+    ):
+        raise ValueError(
+            "Require 0 < h2o_vol_pct < 100, 0 <= so3_ppm_vol <= 10000, gas_pressure_atm > 0, hcl_ppmv >= 0."
+        )
+
+    h2o = float(h2o_vol_pct)
+    so3 = float(so3_ppm_vol)
+    patm = float(gas_pressure_atm)
+    hcl = float(hcl_ppmv)
+
+    p_h2o_atm = (h2o / 100.0) * patm
     p_h2o_mmhg = p_h2o_atm * 760.0
-    p_so3_mmhg = p_so3_atm * 760.0
     ln_h2o = math.log(p_h2o_mmhg)
-    ln_so3 = math.log(p_so3_mmhg)
-
-    inv_t_k = 2.276 - 0.02943 * ln_h2o - 0.0858 * ln_so3 + 0.0062 * ln_h2o * ln_so3
-    if inv_t_k <= 0.0:
-        raise ValueError("Inputs outside Verhoff-Banchero domain.")
-    t_k = 1000.0 / inv_t_k
-    t_vb_c = t_k - 273.15
-
-    p_h2o_bar = p_h2o_atm * 1.01325
-    p_so3_bar = p_so3_atm * 1.01325
-    t_okkes_c = (
-        203.25
-        + 27.6 * math.log10(p_h2o_bar)
-        + 10.83 * math.log10(p_so3_bar)
-        + 1.06 * (max(1e-6, math.log10(p_so3_bar) + 8.0) ** 2.19)
-    )
-    t_zn_c = 150.0 + 11.664 * ln_so3 + 8.1328 * ln_h2o - 0.383226 * ln_so3 * ln_h2o
 
     pw_kpa = p_h2o_atm * 101.325
     ln_r = math.log(max(1e-9, pw_kpa) / 0.61121)
-    t_water_dp_c = (243.04 * ln_r) / (17.625 - ln_r)
+    denom_w = 17.625 - ln_r
+    if denom_w <= 0.5:
+        raise ValueError("Water vapor partial pressure exceeds Magnus correlation validity bound.")
+    t_water_dp_c = (243.04 * ln_r) / denom_w
+
+    t_vb_c: Optional[float] = None
+    t_vb_k: Optional[float] = None
+    t_okkes_c: Optional[float] = None
+    t_zn_c: Optional[float] = None
+    p_so3_mmhg = 0.0
+
+    if so3 > 0.0:
+        p_so3_atm = (so3 / 1e6) * patm
+        p_so3_mmhg = p_so3_atm * 760.0
+        ln_so3 = math.log(p_so3_mmhg)
+
+        inv_t_k = 2.276 - 0.02943 * ln_h2o - 0.0858 * ln_so3 + 0.0062 * ln_h2o * ln_so3
+        if inv_t_k <= 0.0:
+            raise ValueError("Inputs outside Verhoff-Banchero valid domain.")
+        t_k_raw = 1000.0 / inv_t_k
+        t_vb_raw = t_k_raw - 273.15
+        if t_vb_raw < t_water_dp_c - 0.5:
+            raise ValueError(
+                f"Inputs outside Verhoff-Banchero valid domain (predicted {t_vb_raw:.2f} C below pure water dew point {t_water_dp_c:.2f} C)."
+            )
+        t_vb_val = max(t_water_dp_c, t_vb_raw)
+        t_vb_c = round(t_vb_val, 2)
+        t_vb_k = round(t_vb_val + 273.15, 2)
+
+        # Okkes (1987) original correlation uses partial pressures in atm
+        t_okkes_raw = (
+            203.25
+            + 27.6 * math.log10(p_h2o_atm)
+            + 10.83 * math.log10(p_so3_atm)
+            + 1.06 * (max(1e-6, math.log10(p_so3_atm) + 8.0) ** 2.19)
+        )
+        t_okkes_c = round(max(t_water_dp_c, t_okkes_raw), 2)
+
+        t_zn_raw = 150.0 + 11.664 * ln_so3 + 8.1328 * ln_h2o - 0.383226 * ln_so3 * ln_h2o
+        t_zn_c = round(max(t_water_dp_c, t_zn_raw), 2)
 
     t_hcl_c: Optional[float] = None
-    if hcl_ppmv > 0.0:
-        p_hcl_mmhg = (hcl_ppmv / 1e6) * gas_pressure_atm * 760.0
+    if hcl > 0.0:
+        p_hcl_mmhg = (hcl / 1e6) * patm * 760.0
         ln_hcl = math.log(p_hcl_mmhg)
         inv_t_hcl = 3.7368 - 0.1591 * ln_h2o - 0.0326 * ln_hcl + 0.00269 * ln_h2o * ln_hcl
         if inv_t_hcl <= 0.0:
@@ -67,10 +107,10 @@ def calc_multi_acid_dew_point(
         t_hcl_c = round(max(t_water_dp_c, 1000.0 / inv_t_hcl - 273.15), 2)
 
     return {
-        "verhoff_banchero_c": round(t_vb_c, 2),
-        "verhoff_banchero_k": round(t_k, 2),
-        "okkes_1987_c": round(t_okkes_c, 2),
-        "zarenezhad_2009_c": round(t_zn_c, 2),
+        "verhoff_banchero_c": t_vb_c,
+        "verhoff_banchero_k": t_vb_k,
+        "okkes_1987_c": t_okkes_c,
+        "zarenezhad_2009_c": t_zn_c,
         "water_dew_point_c": round(t_water_dp_c, 2),
         "hcl_dew_point_c": t_hcl_c,
         "p_h2o_mmhg": round(p_h2o_mmhg, 4),
@@ -89,24 +129,48 @@ def select_corrosion_material(
 ) -> Dict[str, Any]:
     """Select optimal whitelist material (TP2 copper, 304, 316L, 20#, 09CrCuSb ND steel) for atmospheric (< 0.1 MPa) duty."""
     if not (_is_finite_num(coldest_wall_temp_c) and _is_finite_num(chloride_ppm) and _is_finite_num(hcl_ppmv)):
-        raise ValueError("coldest_wall_temp_c, chloride_ppm, and hcl_ppmv must be finite numbers.")
-    if chloride_ppm < 0.0 or hcl_ppmv < 0.0:
+        raise ValueError("coldest_wall_temp_c, chloride_ppm, and hcl_ppmv must be finite real numbers.")
+    if float(chloride_ppm) < 0.0 or float(hcl_ppmv) < 0.0:
         raise ValueError("chloride_ppm and hcl_ppmv must be >= 0.")
 
+    twall = float(coldest_wall_temp_c)
+    cl_ppm = float(chloride_ppm)
+    so3 = float(so3_ppm_vol)
+
     dp = calc_multi_acid_dew_point(h2o_vol_pct, so3_ppm_vol, gas_pressure_atm, hcl_ppmv)
-    t_dp = dp["verhoff_banchero_c"]
-    margin = round(coldest_wall_temp_c - t_dp, 2)
+    t_dp_ref = dp["verhoff_banchero_c"] if dp["verhoff_banchero_c"] is not None else dp["water_dew_point_c"]
+    margin = round(twall - t_dp_ref, 2)
     t_hcl = dp["hcl_dew_point_c"]
 
-    if t_hcl is not None and (coldest_wall_temp_c - t_hcl) <= 10.0:
+    if t_hcl is not None and (twall - t_hcl) <= 10.0:
         recommended = "PREHEAT_REQUIRED_HCL_VETO"
         risk_zone = "HCL_CONDENSATION_METALLURGICAL_VETO"
         rationale = (
             f"Condensing HCl risk (T_dp,HCl={t_hcl:.1f} C) attacks 09CrCuSb ND steel, 304, 316L, and TP2 copper. "
             f"Preheat inlet air so wall temperature exceeds {t_hcl + 15.0:.0f} C."
         )
+    elif dp["verhoff_banchero_c"] is None:
+        if margin <= 10.0:
+            recommended = "SUS316L" if cl_ppm > 50.0 else "SUS304 / SUS316L"
+            risk_zone = "WATER_CONDENSATION_ZONE"
+            rationale = (
+                f"Sulfur-free stream near water dew point ({dp['water_dew_point_c']:.1f} C, margin {margin:+.1f} C); "
+                "specify austenitic stainless steel (316L if chloride >50 ppm)."
+            )
+        elif cl_ppm > 50.0:
+            recommended = "SUS316L"
+            risk_zone = "DRY_HIGH_CHLORIDE"
+            rationale = "Sulfur-free dry gas with elevated chlorides (>50 ppm): select SUS316L."
+        elif twall <= 180.0:
+            recommended = "TP2 Copper / SUS304 / 20# Carbon Steel"
+            risk_zone = "CLEAN_DRY_AIR_OR_STEAM"
+            rationale = "Sulfur-free clean stream well above water dew point; TP2 copper, SUS304, or 20# carbon steel suitable."
+        else:
+            recommended = "SUS304 / 20# Carbon Steel"
+            risk_zone = "DRY_FLUE_GAS_ZONE"
+            rationale = "Sulfur-free dry stream above 180 C; SUS304 or 20# carbon steel suitable."
     elif margin <= 20.0:
-        if chloride_ppm > 150.0:
+        if cl_ppm > 150.0:
             recommended = "09CrCuSb (ND Steel)"
             risk_zone = "SEVERE_H2SO4_AND_CHLORIDE"
             rationale = (
@@ -117,11 +181,11 @@ def select_corrosion_material(
             recommended = "09CrCuSb (ND Steel)"
             risk_zone = "CONDENSING_H2SO4_ZONE"
             rationale = (
-                f"Margin ({margin:+.1f} C) is within +20 C of Verhoff-Banchero acid dew point ({t_dp:.1f} C). "
+                f"Margin ({margin:+.1f} C) is within +20 C of Verhoff-Banchero acid dew point ({t_dp_ref:.1f} C). "
                 "09CrCuSb ND steel delivers optimal resistance in < 0.1 MPa flue-gas air preheaters."
             )
     elif margin <= 35.0:
-        if chloride_ppm > 50.0:
+        if cl_ppm > 50.0:
             recommended = "SUS316L"
             risk_zone = "TRANSITION_CHLORIDE_ZONE"
             rationale = "Moderate H2SO4 margin (+20..+35 C) with elevated chlorides (>50 ppm): select SUS316L over 304."
@@ -130,11 +194,11 @@ def select_corrosion_material(
             risk_zone = "TRANSITION_BUFFER_ZONE"
             rationale = "Moderate margin (+20..+35 C) above H2SO4 dew point; 09CrCuSb ND steel or SUS316L recommended."
     else:
-        if chloride_ppm > 50.0:
+        if cl_ppm > 50.0:
             recommended = "SUS316L"
             risk_zone = "DRY_HIGH_CHLORIDE"
             rationale = "Safe dry margin (>+35 C) above acid dew point, with chlorides >50 ppm favoring SUS316L."
-        elif coldest_wall_temp_c <= 180.0 and so3_ppm_vol <= 2.0:
+        elif twall <= 180.0 and so3 <= 2.0:
             recommended = "TP2 Copper / SUS304 / 20# Carbon Steel"
             risk_zone = "CLEAN_DRY_AIR_OR_STEAM"
             rationale = "Low-sulfur clean stream well above acid dew point; TP2 copper, SUS304, or 20# carbon steel suitable."
@@ -161,15 +225,33 @@ def check_regulatory_scope(
     market: str = "EU",
 ) -> Dict[str, Any]:
     """Verify non-statutory < 0.1 MPa / EU-UK PS <= 0.5 bar or <= DN25 SEP scope boundaries."""
+    if not isinstance(equipment_type, str) or not equipment_type.strip():
+        raise ValueError("equipment_type must be a non-empty string.")
+    if not isinstance(market, str) or not market.strip():
+        raise ValueError("market must be a non-empty string.")
+    if not _is_finite_num(design_pressure_mpa) or float(design_pressure_mpa) < 0.0:
+        raise ValueError("design_pressure_mpa must be a finite number >= 0.")
+    if dn_mm is not None:
+        if not _is_finite_num(dn_mm) or float(dn_mm) <= 0.0:
+            raise ValueError("dn_mm must be a finite positive number when provided.")
+        dn_val: Optional[float] = float(dn_mm)
+    else:
+        dn_val = None
+
     eq = equipment_type.strip().lower()
     mkt = market.strip().upper()
     p = float(design_pressure_mpa)
 
-    if eq in ("boiler_economizer", "boiler_pressure_part") or ("boiler" in eq and "non_boiler" not in eq):
+    if (
+        eq in ("boiler_economizer", "boiler_pressure_part", "statutory_high_pressure_check")
+        or ("boiler" in eq and "non_boiler" not in eq)
+        or "statutory" in eq
+        or "high_pressure" in eq
+    ):
         return {
             "eligible": False,
-            "rule_basis": "TSG 11-2020 Statutory Boiler Exclusion",
-            "reason": "Fired boiler pressure parts and pressurized boiler economizers are strictly out of scope.",
+            "rule_basis": "TSG 11-2020 / PED Statutory Exclusion",
+            "reason": "Fired boiler pressure parts and statutory high-pressure vessels are strictly out of non-statutory workshop scope.",
         }
 
     if mkt in ("EU", "UK", "EEA"):
@@ -179,7 +261,7 @@ def check_regulatory_scope(
                 "rule_basis": "EU 2014/68/EU Art. 1(1) / UK PESR 2016: PS <= 0.5 bar exempt",
                 "reason": "Design pressure <= 0.05 MPa (0.5 bar) falls outside PED pressure-equipment conformity; do NOT affix CE/UKCA pressure marks.",
             }
-        if dn_mm is not None and dn_mm <= 25:
+        if dn_val is not None and dn_val <= 25.0:
             return {
                 "eligible": True,
                 "rule_basis": "EU 2014/68/EU Art. 4(3) / UK PESR 2016 Reg. 8: SEP (DN <= 25)",

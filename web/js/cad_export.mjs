@@ -1,7 +1,54 @@
 /**
  * OpenHX-Studio Browser & Node ESM CAD Exporters
- * Deterministic 1:1 parity mirror of src/open_hx/cad_export.py
+ * Deterministic 1:1 byte-exact parity mirror of src/open_hx/cad_export.py
  */
+
+function posFloat(val, name) {
+  if (typeof val === "boolean" || val === null || val === undefined || val === "") {
+    throw new Error(`${name} must be a positive finite number.`);
+  }
+  const f = Number(val);
+  if (!Number.isFinite(f) || f <= 0.0) {
+    throw new Error(`${name} must be finite and > 0 (got ${val}).`);
+  }
+  return f;
+}
+
+function posInt(val, name, minVal = 1) {
+  if (typeof val === "boolean" || val === null || val === undefined || val === "") {
+    throw new Error(`${name} must be an integer >= ${minVal}.`);
+  }
+  const f = Number(val);
+  if (!Number.isFinite(f) || !Number.isInteger(f) || f < minVal) {
+    throw new Error(`${name} must be an integer >= ${minVal} (got ${val}).`);
+  }
+  return f;
+}
+
+function roundPy(num, digits = 0) {
+  const factor = Math.pow(10, digits);
+  const scaled = num * factor;
+  const fl = Math.floor(scaled);
+  const diff = scaled - fl;
+  if (Math.abs(diff - 0.5) < 1e-11) {
+    return ((fl % 2 === 0) ? fl : fl + 1) / factor;
+  }
+  return Math.round(scaled) / factor;
+}
+
+function coilGeom(spec) {
+  const fl = posFloat(spec.finned_length_mm ?? 1200.0, "finned_length_mm");
+  const fh = posFloat(spec.finned_height_mm ?? 800.0, "finned_height_mm");
+  const rows = posInt(spec.rows ?? 4, "rows", 1);
+  const pt = posFloat(spec.tube_pitch_mm ?? 50.0, "tube_pitch_mm");
+  const od = posFloat(spec.tube_od_mm ?? 21.3, "tube_od_mm");
+  const fod = posFloat(spec.fin_od_mm ?? od * 2.02, "fin_od_mm");
+  const fp = posFloat(spec.fin_pitch_mm ?? 3.2, "fin_pitch_mm");
+  if (pt <= od) throw new Error("tube_pitch_mm must exceed tube_od_mm.");
+  const depth = Math.max(120.0, rows * pt * 0.8660254 + 80.0);
+  const headerW = Math.max(70.0, od * 3.0);
+  return { fl, fh, rows, pt, od, fod, fp, depth, headerW };
+}
 
 function dxfHeader(extMinX, extMinY, extMaxX, extMaxY) {
   return [
@@ -26,6 +73,7 @@ function dxfHeader(extMinX, extMinY, extMaxX, extMaxY) {
 }
 
 function dxfTables(layers) {
+  const allLayers = [["0", 7, "CONTINUOUS"], ...layers.filter((x) => x[0] !== "0")];
   const lines = [
     "0", "SECTION",
     "2", "TABLES",
@@ -53,9 +101,9 @@ function dxfTables(layers) {
     "0", "ENDTAB",
     "0", "TABLE",
     "2", "LAYER",
-    "70", String(layers.length),
+    "70", String(allLayers.length),
   ];
-  for (const [name, color, ltype] of layers) {
+  for (const [name, color, ltype] of allLayers) {
     lines.push("0", "LAYER", "2", name, "70", "0", "62", String(color), "6", ltype);
   }
   lines.push("0", "ENDTAB", "0", "ENDSEC");
@@ -91,15 +139,20 @@ function dxfText(layer, x, y, height, content) {
 }
 
 export function generateFlangeDxf(record, boreMm = null) {
-  const dnMm = Number(record.dn_mm);
-  const bore = boreMm !== null && boreMm !== undefined ? Number(boreMm) : dnMm;
-  const od = Number(record.od_mm);
-  const pcd = Number(record.pcd_mm);
-  const boltCount = Number(record.bolt_count);
-  const boltHole = Number(record.bolt_hole_mm);
+  const dnMm = posFloat(record.dn_mm, "dn_mm");
+  const bore = boreMm !== null && boreMm !== undefined ? posFloat(boreMm, "bore_mm") : dnMm;
+  const od = posFloat(record.od_mm, "od_mm");
+  const pcd = posFloat(record.pcd_mm, "pcd_mm");
+  const boltCount = posInt(record.bolt_count, "bolt_count", 3);
+  const boltHole = posFloat(record.bolt_hole_mm, "bolt_hole_mm");
+  if (pcd + boltHole >= od) throw new Error("Invalid flange geometry: pcd_mm + bolt_hole_mm must be < od_mm.");
+  if (bore >= od) throw new Error("Invalid flange geometry: bore_mm must be < od_mm.");
   const std = String(record.standard);
   const pCls = String(record.pressure_class);
-  const halfSpan = od * 0.65;
+  const thk = Number(record.thickness_mm ?? 20.0);
+
+  const txtH = Math.max(3.5, roundPy(od * 0.025, 1));
+  const halfSpan = Math.max(od * 0.65, od * 0.57 + txtH * 3.0);
 
   const lines = [
     ...dxfHeader(-halfSpan, -halfSpan, halfSpan, halfSpan),
@@ -116,8 +169,8 @@ export function generateFlangeDxf(record, boreMm = null) {
     ...dxfCircle("OUTLINE", 0.0, 0.0, od / 2.0),
     ...dxfCircle("BORE", 0.0, 0.0, bore / 2.0),
     ...dxfCircle("PCD", 0.0, 0.0, pcd / 2.0),
-    ...dxfLine("CENTERLINES", -halfSpan * 0.88, 0.0, halfSpan * 0.88, 0.0),
-    ...dxfLine("CENTERLINES", 0.0, -halfSpan * 0.88, 0.0, halfSpan * 0.88),
+    ...dxfLine("CENTERLINES", -od * 0.57, 0.0, od * 0.57, 0.0),
+    ...dxfLine("CENTERLINES", 0.0, -od * 0.57, 0.0, od * 0.57),
   ];
 
   for (let i = 0; i < boltCount; i++) {
@@ -127,31 +180,25 @@ export function generateFlangeDxf(record, boreMm = null) {
     lines.push(...dxfCircle("BOLT_HOLES", bx, by, boltHole / 2.0));
   }
 
-  const txtH = Math.max(3.5, Math.round(od * 0.025 * 10) / 10);
   lines.push(...dxfText("TEXT", -od * 0.52, -od * 0.57, txtH, `${record.dn} ${std} ${pCls}`));
   lines.push(...dxfText(
     "TEXT",
     -od * 0.52,
     -od * 0.57 - txtH * 1.5,
     txtH * 0.85,
-    `OD=${od.toFixed(1)}mm PCD=${pcd.toFixed(1)}mm ${boltCount}x${boltHole.toFixed(1)}mm`
+    `OD=${od.toFixed(1)}mm PCD=${pcd.toFixed(1)}mm ${boltCount}x${boltHole.toFixed(1)}mm THK=${thk.toFixed(1)}mm`
   ));
   lines.push("0", "ENDSEC", "0", "EOF");
   return lines.join("\n") + "\n";
 }
 
 export function generateCoilDxf(spec) {
-  const fl = Number(spec.finned_length_mm ?? 1200.0);
-  const fh = Number(spec.finned_height_mm ?? 800.0);
-  const rows = Number(spec.rows ?? 4);
-  const pt = Number(spec.tube_pitch_mm ?? 50.0);
-  const od = Number(spec.tube_od_mm ?? 21.3);
-  const casingDepth = Math.max(120.0, rows * pt * 0.866 + 80.0);
-  const headerW = Math.max(80.0, od * 3.0);
+  const g = coilGeom(spec);
+  const { fl, fh, rows, pt, od, depth: casingDepth, headerW } = g;
 
   const minX = -headerW - 60.0;
   const minY = -80.0;
-  const maxX = fl + headerW + casingDepth + 120.0;
+  const maxX = fl + headerW + casingDepth + 160.0;
   const maxY = fh + 100.0;
 
   const lines = [
@@ -208,13 +255,47 @@ export function generateCoilDxf(spec) {
 }
 
 export function validateR12Dxf(dxfText) {
-  const lines = dxfText.trimEnd().split(/\r?\n/);
+  const lines = dxfText.replace(/\r?\n$/, "").split(/\r?\n/);
   const errors = [];
-  if (lines.length < 20 || lines[lines.length - 1].trim() !== "EOF") errors.push("Missing EOF.");
-  if (!lines.includes("AC1009")) errors.push("Missing AC1009.");
-  if (dxfText.includes("$INSUNITS")) errors.push("Forbidden $INSUNITS.");
-  if (dxfText.includes("AcDb")) errors.push("Forbidden AcDb.");
-  if (lines.includes("ENDBLK")) errors.push("Forbidden ENDBLK.");
+  if (/[^\x00-\x7F]/.test(dxfText)) errors.push("Non-ASCII bytes detected in R12 DXF.");
+  if (lines.length < 20 || lines.length % 2 !== 0) errors.push("DXF must have an even number of group-code/value lines (>= 20).");
+  if (lines.length < 2 || lines[lines.length - 2].trim() !== "0" || lines[lines.length - 1].trim() !== "EOF") {
+    errors.push("Missing 0/EOF marker at end of DXF.");
+  }
+  if (dxfText.includes("$INSUNITS")) errors.push("Forbidden R2000+ $INSUNITS tag detected.");
+  if (dxfText.includes("AcDb")) errors.push("Forbidden R2000+ AcDb subclass marker detected.");
+  if (dxfText.includes("NaN") || dxfText.includes("Infinity")) errors.push("Non-finite coordinate (NaN/Infinity) detected in DXF.");
+
+  const pairs = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    pairs.push([lines[i].trim(), lines[i + 1].trim()]);
+  }
+  const sections = pairs.filter(([c]) => c === "2").map(([, v]) => v);
+  for (const reqSec of ["HEADER", "TABLES", "BLOCKS", "ENTITIES"]) {
+    if (!sections.includes(reqSec)) errors.push(`Missing required ${reqSec} section.`);
+  }
+  const headerVars = new Set(pairs.filter(([c]) => c === "9").map(([, v]) => v));
+  for (const reqVar of ["$ACADVER", "$MEASUREMENT", "$LUNITS", "$EXTMIN", "$EXTMAX"]) {
+    if (!headerVars.has(reqVar)) errors.push(`Missing required HEADER variable ${reqVar}.`);
+  }
+  if (!pairs.some(([c, v]) => c === "1" && v === "AC1009")) errors.push("Missing $ACADVER AC1009.");
+  if (pairs.some(([c, v]) => c === "0" && v === "ENDBLK")) errors.push("Forbidden orphan ENDBLK in empty BLOCKS section.");
+
+  let inLayer = false;
+  let hasLtype = false;
+  const layerNames = [];
+  for (let i = 0; i < pairs.length; i++) {
+    const [code, val] = pairs[i];
+    if (code === "2" && val === "LTYPE") hasLtype = true;
+    if (code === "2" && val === "LAYER") inLayer = true;
+    else if (inLayer && code === "0" && val === "ENDTAB") inLayer = false;
+    else if (inLayer && code === "0" && val === "LAYER") {
+      if (i + 1 < pairs.length && pairs[i + 1][0] === "2") layerNames.push(pairs[i + 1][1]);
+    }
+  }
+  if (!hasLtype) errors.push("Missing LTYPE table in TABLES section.");
+  if (!layerNames.includes("0")) errors.push("Missing required default layer '0' in LAYER table.");
+
   return { valid: errors.length === 0, errors, line_count: lines.length };
 }
 
@@ -264,15 +345,85 @@ function appendAnnulusTris(tris, rInner, rOuter, z0, z1, segments = 48) {
   }
 }
 
+function appendBoltedFlangeTris(tris, rInner, rOuter, rPcd, rHole, boltCount, z0, z1) {
+  const minChordHalf = rPcd * Math.sin(Math.PI / boltCount);
+  if (!(rInner + 0.5 < rPcd - rHole && rPcd + rHole < rOuter - 0.5 && rHole < minChordHalf - 0.5)) {
+    appendAnnulusTris(tris, rInner, rOuter, z0, z1, 48);
+    return;
+  }
+
+  const sub = 4;
+  const mPts = 4 * sub;
+  const seamAngles = Array.from({ length: boltCount }, (_, k) => 2.0 * Math.PI * k / boltCount);
+  const radialSteps = Array.from({ length: sub + 1 }, (_, s) => rInner + (s / sub) * (rOuter - rInner));
+
+  const pt = (r, ang, z) => [roundPy(r * Math.cos(ang), 4), roundPy(r * Math.sin(ang), 4), roundPy(z, 4)];
+
+  for (let k = 0; k < boltCount; k++) {
+    const kNext = (k + 1) % boltCount;
+    const a0 = seamAngles[k];
+    const a1 = kNext !== 0 ? seamAngles[kNext] : 2.0 * Math.PI;
+    const aMid = 0.5 * (a0 + a1);
+    const hcx = rPcd * Math.cos(aMid);
+    const hcy = rPcd * Math.sin(aMid);
+
+    const oBot = [], oTop = [];
+    for (let s = 0; s < sub; s++) {
+      const ang = s === 0 ? a0 : a0 + (s / sub) * (a1 - a0);
+      oBot.push(pt(rOuter, ang, z0));
+      oTop.push(pt(rOuter, ang, z1));
+    }
+    const angR = seamAngles[kNext];
+    for (let s = sub; s > 0; s--) {
+      oBot.push(pt(radialSteps[s], angR, z0));
+      oTop.push(pt(radialSteps[s], angR, z1));
+    }
+    for (let s = 0; s < sub; s++) {
+      const ang = s === 0 ? angR : a1 - (s / sub) * (a1 - a0);
+      oBot.push(pt(rInner, ang, z0));
+      oTop.push(pt(rInner, ang, z1));
+    }
+    const angL = seamAngles[k];
+    for (let s = 0; s < sub; s++) {
+      oBot.push(pt(radialSteps[s], angL, z0));
+      oTop.push(pt(radialSteps[s], angL, z1));
+    }
+
+    const hBot = [], hTop = [];
+    for (let j = 0; j < mPts; j++) {
+      const phi = aMid + ((j - 2) * 2.0 * Math.PI) / mPts;
+      const hx = roundPy(hcx + rHole * Math.cos(phi), 4);
+      const hy = roundPy(hcy + rHole * Math.sin(phi), 4);
+      hBot.push([hx, hy, roundPy(z0, 4)]);
+      hTop.push([hx, hy, roundPy(z1, 4)]);
+    }
+
+    for (let j = 0; j < mPts; j++) {
+      const jn = (j + 1) % mPts;
+      tris.push([hTop[j], oTop[j], oTop[jn]], [hTop[j], oTop[jn], hTop[jn]]);
+      tris.push([oBot[j], hBot[j], hBot[jn]], [oBot[j], hBot[jn], oBot[jn]]);
+      tris.push([hBot[j], hTop[j], hTop[jn]], [hBot[j], hTop[jn], hBot[jn]]);
+      if ((j >= 0 && j < sub) || (j >= 2 * sub && j < 3 * sub)) {
+        tris.push([oBot[j], oBot[jn], oTop[jn]], [oBot[j], oTop[jn], oTop[j]]);
+      }
+    }
+  }
+}
+
+function fmtZero(val, digits) {
+  const v = Math.abs(val) < 0.5 * Math.pow(10, -digits) ? 0.0 : val;
+  return (v + 0.0).toFixed(digits);
+}
+
 function formatAsciiStl(name, tris) {
   const out = [`solid ${name}`];
   for (const [p1, p2, p3] of tris) {
     const [nx, ny, nz] = triNormal(p1, p2, p3);
-    out.push(`  facet normal ${nx.toFixed(6)} ${ny.toFixed(6)} ${nz.toFixed(6)}`);
+    out.push(`  facet normal ${fmtZero(nx, 6)} ${fmtZero(ny, 6)} ${fmtZero(nz, 6)}`);
     out.push("    outer loop");
-    out.push(`      vertex ${p1[0].toFixed(4)} ${p1[1].toFixed(4)} ${p1[2].toFixed(4)}`);
-    out.push(`      vertex ${p2[0].toFixed(4)} ${p2[1].toFixed(4)} ${p2[2].toFixed(4)}`);
-    out.push(`      vertex ${p3[0].toFixed(4)} ${p3[1].toFixed(4)} ${p3[2].toFixed(4)}`);
+    out.push(`      vertex ${fmtZero(p1[0], 4)} ${fmtZero(p1[1], 4)} ${fmtZero(p1[2], 4)}`);
+    out.push(`      vertex ${fmtZero(p2[0], 4)} ${fmtZero(p2[1], 4)} ${fmtZero(p2[2], 4)}`);
+    out.push(`      vertex ${fmtZero(p3[0], 4)} ${fmtZero(p3[1], 4)} ${fmtZero(p3[2], 4)}`);
     out.push("    endloop");
     out.push("  endfacet");
   }
@@ -280,23 +431,24 @@ function formatAsciiStl(name, tris) {
   return out.join("\n") + "\n";
 }
 
-export function generateFlangeStl(record, thicknessMm = 22.0, boreMm = null) {
-  const dnMm = Number(record.dn_mm);
-  const bore = boreMm !== null && boreMm !== undefined ? Number(boreMm) : dnMm;
-  const od = Number(record.od_mm);
+export function generateFlangeStl(record, thicknessMm = null, boreMm = null) {
+  const dnMm = posFloat(record.dn_mm, "dn_mm");
+  const bore = boreMm !== null && boreMm !== undefined ? posFloat(boreMm, "bore_mm") : dnMm;
+  const od = posFloat(record.od_mm, "od_mm");
+  const pcd = posFloat(record.pcd_mm, "pcd_mm");
+  const boltCount = posInt(record.bolt_count, "bolt_count", 3);
+  const boltHole = posFloat(record.bolt_hole_mm, "bolt_hole_mm");
+  const thk = posFloat(thicknessMm !== null && thicknessMm !== undefined ? thicknessMm : (record.thickness_mm ?? 20.0), "thickness_mm");
+  if (bore >= od) throw new Error("bore_mm must be < od_mm.");
+
   const tris = [];
-  appendAnnulusTris(tris, bore / 2.0, od / 2.0, 0.0, thicknessMm, 48);
+  appendBoltedFlangeTris(tris, bore / 2.0, od / 2.0, pcd / 2.0, boltHole / 2.0, boltCount, 0.0, thk);
   return formatAsciiStl(`flange_${record.dn}`, tris);
 }
 
 export function generateCoilStl(spec) {
-  const fl = Number(spec.finned_length_mm ?? 1200.0);
-  const fh = Number(spec.finned_height_mm ?? 800.0);
-  const rows = Number(spec.rows ?? 4);
-  const pt = Number(spec.tube_pitch_mm ?? 50.0);
-  const od = Number(spec.tube_od_mm ?? 21.3);
-  const depth = Math.max(120.0, rows * pt * 0.866 + 80.0);
-  const hdrW = Math.max(60.0, od * 2.5);
+  const g = coilGeom(spec);
+  const { fl, fh, depth, headerW: hdrW } = g;
   const tris = [];
   appendBoxTris(tris, 0.0, 0.0, 0.0, fl, fh, depth);
   appendBoxTris(tris, -hdrW - 1.0, 10.0, 10.0, -1.0, fh - 10.0, depth - 10.0);
@@ -306,25 +458,78 @@ export function generateCoilStl(spec) {
   return formatAsciiStl("open_hx_coil", tris);
 }
 
+export function checkStlWatertight(stlText) {
+  const verts = [];
+  const fverts = [];
+  for (const line of stlText.split(/\r?\n/)) {
+    const s = line.trim();
+    if (s.startsWith("vertex ")) {
+      const parts = s.split(/\s+/);
+      if (parts.length !== 4) {
+        return { watertight: false, triangles: 0, unmatched_edges: -1, non_manifold_edges: -1, degenerate_faces: -1, signed_volume_mm3: 0.0 };
+      }
+      verts.push(`${parts[1]}|${parts[2]}|${parts[3]}`);
+      fverts.push([Number(parts[1]), Number(parts[2]), Number(parts[3])]);
+    }
+  }
+  if (verts.length === 0 || verts.length % 3 !== 0) {
+    return { watertight: false, triangles: 0, unmatched_edges: -1, non_manifold_edges: -1, degenerate_faces: -1, signed_volume_mm3: 0.0 };
+  }
+
+  const edgeCounts = new Map();
+  let degenerate = 0;
+  let signedVol6 = 0.0;
+
+  for (let i = 0; i < verts.length; i += 3) {
+    const a = verts[i], b = verts[i + 1], c = verts[i + 2];
+    const fa = fverts[i], fb = fverts[i + 1], fc = fverts[i + 2];
+    const ux = fb[0] - fa[0], uy = fb[1] - fa[1], uz = fb[2] - fa[2];
+    const vx = fc[0] - fa[0], vy = fc[1] - fa[1], vz = fc[2] - fa[2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    if (Math.sqrt(cx * cx + cy * cy + cz * cz) < 1e-10) degenerate++;
+    signedVol6 += fa[0] * (fb[1] * fc[2] - fb[2] * fc[1]) - fa[1] * (fb[0] * fc[2] - fb[2] * fc[0]) + fa[2] * (fb[0] * fc[1] - fb[1] * fc[0]);
+
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      const fwd = u < v;
+      const key = fwd ? `${u}>${v}` : `${v}>${u}`;
+      const rec = edgeCounts.get(key) || [0, 0];
+      if (fwd) rec[0]++;
+      else rec[1]++;
+      edgeCounts.set(key, rec);
+    }
+  }
+
+  let unmatched = 0, nonManifold = 0;
+  for (const [pos, neg] of edgeCounts.values()) {
+    if (pos !== neg) unmatched++;
+    if (!(pos === 1 && neg === 1)) nonManifold++;
+  }
+  const vol = signedVol6 / 6.0;
+  return {
+    watertight: unmatched === 0 && nonManifold === 0 && degenerate === 0 && vol > 0.0,
+    triangles: verts.length / 3,
+    unmatched_edges: unmatched,
+    non_manifold_edges: nonManifold,
+    degenerate_faces: degenerate,
+    signed_volume_mm3: roundPy(vol, 2),
+  };
+}
+
 export function generateCoilScad(spec, flangeRecord = null) {
-  const fl = Number(spec.finned_length_mm ?? 1200.0);
-  const fh = Number(spec.finned_height_mm ?? 800.0);
-  const rows = Number(spec.rows ?? 4);
-  const pt = Number(spec.tube_pitch_mm ?? 50.0);
-  const od = Number(spec.tube_od_mm ?? 21.3);
-  const fod = Number(spec.fin_od_mm ?? 43.0);
-  const fp = Number(spec.fin_pitch_mm ?? 3.2);
-  const depth = Math.max(120.0, rows * pt * 0.866 + 80.0);
+  const g = coilGeom(spec);
+  const { fl, fh, rows, pt, od, fod, fp, depth, headerW: hdrW } = g;
   const fOd = flangeRecord ? Number(flangeRecord.od_mm) : 220.0;
   const fPcd = flangeRecord ? Number(flangeRecord.pcd_mm) : 180.0;
   const fDn = flangeRecord ? Number(flangeRecord.dn_mm) : 100.0;
   const fBolts = flangeRecord ? Number(flangeRecord.bolt_count) : 8;
   const fHole = flangeRecord ? Number(flangeRecord.bolt_hole_mm) : 18.0;
+  const fThk = flangeRecord ? Number(flangeRecord.thickness_mm ?? 20.0) : 20.0;
 
   return `// Parametric Finned-Tube Heat Exchanger Assembly - OpenHX-Studio
 finned_length = ${fl.toFixed(1)};
 finned_height = ${fh.toFixed(1)};
 coil_depth = ${depth.toFixed(1)};
+header_width = ${hdrW.toFixed(1)};
 rows = ${rows};
 tube_pitch = ${pt.toFixed(1)};
 tube_od = ${od.toFixed(1)};
@@ -335,25 +540,26 @@ flange_pcd = ${fPcd.toFixed(1)};
 flange_bore = ${fDn.toFixed(1)};
 flange_bolts = ${fBolts};
 flange_hole = ${fHole.toFixed(1)};
+flange_thickness = ${fThk.toFixed(1)};
 
 module flange_ring() {
   difference() {
-    cylinder(h=22, d=flange_od, $fn=48);
-    translate([0,0,-1]) cylinder(h=24, d=flange_bore, $fn=48);
+    cylinder(h=flange_thickness, d=flange_od, $fn=48);
+    translate([0,0,-1]) cylinder(h=flange_thickness+2, d=flange_bore, $fn=48);
     for (i = [0:flange_bolts-1]) {
       ang = (i + 0.5) * 360 / flange_bolts;
       translate([0.5*flange_pcd*cos(ang), 0.5*flange_pcd*sin(ang), -1])
-        cylinder(h=24, d=flange_hole, $fn=24);
+        cylinder(h=flange_thickness+2, d=flange_hole, $fn=24);
     }
   }
 }
 
 module coil_assembly() {
   cube([finned_length, finned_height, coil_depth]);
-  translate([-70, 15, 15]) cube([70, finned_height-30, coil_depth-30]);
-  translate([finned_length, 15, 15]) cube([70, finned_height-30, coil_depth-30]);
-  translate([-70, finned_height*0.75, coil_depth*0.5]) rotate([0,-90,0]) flange_ring();
-  translate([-70, finned_height*0.25, coil_depth*0.5]) rotate([0,-90,0]) flange_ring();
+  translate([-header_width, 10, 10]) cube([header_width, finned_height-20, coil_depth-20]);
+  translate([finned_length, 10, 10]) cube([header_width, finned_height-20, coil_depth-20]);
+  translate([-header_width, finned_height*0.75, coil_depth*0.5]) rotate([0,-90,0]) flange_ring();
+  translate([-header_width, finned_height*0.25, coil_depth*0.5]) rotate([0,-90,0]) flange_ring();
 }
 
 coil_assembly();
@@ -361,11 +567,8 @@ coil_assembly();
 }
 
 export function generateConfirmationSvg(spec, summary = null) {
-  const fl = Number(spec.finned_length_mm ?? 1200.0);
-  const fh = Number(spec.finned_height_mm ?? 800.0);
-  const rows = Number(spec.rows ?? 4);
-  const pt = Number(spec.tube_pitch_mm ?? 50.0);
-  const depth = Math.max(120.0, rows * pt * 0.866 + 80.0);
+  const g = coilGeom(spec);
+  const { fl, fh, rows, pt, od, depth } = g;
   const duty = summary?.total_duty_kw ?? "-";
   const mass = summary?.bare_core_mass_kg ?? "-";
   const flange = summary?.flange_label ?? "EN 1092-1 DN100 PN16";
@@ -390,7 +593,7 @@ export function generateConfirmationSvg(spec, summary = null) {
   <text x="${sx0.toFixed(1)}" y="${(y0 + hPx + 30).toFixed(1)}" font-family="monospace" font-size="14" fill="#0f172a">C (Depth) = ${depth.toFixed(0)} mm (${rows}R)</text>
   <rect x="44" y="610" width="1034" height="135" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>
   <text x="64" y="642" font-family="monospace" font-size="14" fill="#0f172a">Envelope: ${fl.toFixed(0)} x ${fh.toFixed(0)} x ${depth.toFixed(0)} mm | Duty: ${duty} kW | Bare Core Mass: ${mass} kg</text>
-  <text x="64" y="672" font-family="monospace" font-size="14" fill="#0f172a">Nozzle Flange: ${flange} | Tube OD/Pt: ${spec.tube_od_mm ?? 21.3} / ${pt.toFixed(1)} mm</text>
+  <text x="64" y="672" font-family="monospace" font-size="14" fill="#0f172a">Nozzle Flange: ${flange} | Tube OD/Pt: ${od.toFixed(1)} / ${pt.toFixed(1)} mm</text>
   <text x="64" y="704" font-family="monospace" font-size="12" fill="#475569">Fabricated by MAZELU Heat Exchange (sales@wxjnhr.com) - Equipment Engineering &amp; Fabrication Only</text>
 </svg>
 `;
@@ -399,7 +602,7 @@ export function generateConfirmationSvg(spec, summary = null) {
 export function generateDatasheetCsv(flatRows) {
   const esc = (v) => {
     const s = String(v ?? "");
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return ["parameter,value,unit", ...flatRows.map(([p, v, u]) => `${esc(p)},${esc(v)},${esc(u)}`)].join("\n") + "\n";
 }

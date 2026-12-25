@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenHX-Studio | Public GitHub Telemetry &amp; Overseas RFQ Funnel Monitor</title>
+  <title>OpenHX-Studio | Repository Status &amp; Local Engineering Session Ledger</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -12,8 +12,8 @@
       <div class="brand">
         <div class="brand-mark">HX</div>
         <div>
-          <div class="brand-title">OpenHX-Studio Telemetry</div>
-          <div class="brand-sub">Public GitHub Growth &amp; Overseas RFQ Funnel · MAZELU Heat Exchange</div>
+          <div class="brand-title">OpenHX-Studio Status</div>
+          <div class="brand-sub">Repository Metrics &amp; Local Session Log &middot; MAZELU Heat Exchange</div>
         </div>
       </div>
       <div class="controls-bar">
@@ -25,10 +25,10 @@
 
   <main class="container" style="padding-top:20px;">
     <section class="card module-section">
-      <div class="kicker">PUBLIC METRICS &amp; GRACEFUL RATE-LIMIT FALLBACK</div>
-      <h1>GitHub Repository Adoption &amp; Overseas Inquiry Attribution Monitor</h1>
+      <div class="kicker">PUBLIC REPOSITORY METRICS &amp; LOCAL RECEIPT LEDGER</div>
+      <h1>OpenHX-Studio Repository Metrics &amp; Local Inquiry Receipts</h1>
       <p class="muted" id="telemetrySourceNote">
-        Querying GitHub Public API with automatic silent fallback to pre-baked CI snapshot (<code>./data/telemetry_snapshot.json</code>) on 403/429 rate-limiting.
+        Querying GitHub Public API with automatic silent fallback to verified CI snapshot (<code>./data/telemetry_snapshot.json</code>) on rate-limiting.
       </p>
 
       <div class="kpi-strip" style="margin-top:16px;">
@@ -54,11 +54,11 @@
           </table>
         </div>
         <div class="output-panel">
-          <h3>Browser RFQ Attribution Funnel (Local Session Ledger)</h3>
-          <p class="muted">Records local Path A (Web3Forms) &amp; Path B (<code>wxjnhr.com</code> UTM handoff) events triggered in this browser.</p>
+          <h3>Local Browser Inquiry Receipts</h3>
+          <p class="muted">Records engineering inquiries and parameter handoffs saved in this browser's local storage.</p>
           <table class="data-table">
             <thead>
-              <tr><th>Timestamp</th><th>Channel</th><th>Details</th></tr>
+              <tr><th>Timestamp</th><th>Action</th><th>Details</th></tr>
             </thead>
             <tbody id="funnelBody"></tbody>
           </table>
@@ -76,6 +76,15 @@
 
   <script type="module">
     const REPO = "ltt2003m-hash/open-hx-studio";
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     function silentFetchJson(url) {
       return new Promise((resolve) => {
@@ -163,8 +172,8 @@
         ["Mode", degraded ? "Static CI Snapshot Fallback" : "Live GitHub Public API"],
         ["Last Updated", updated],
         ["Latest Release Tag", snapshot?.latest_release || "studio-2026-12-25"],
-        ["UTM Campaign", "utm_source=open-hx-studio / github_10k_launch"],
-      ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+        ["Engineering Desk", "sales@wxjnhr.com"],
+      ].map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
 
       let events = [];
       try {
@@ -173,10 +182,10 @@
 
       const funnelBody = document.getElementById("funnelBody");
       if (events.length === 0) {
-        funnelBody.innerHTML = `<tr><td colspan="3" class="muted">No local RFQ submissions recorded in this browser session yet.</td></tr>`;
+        funnelBody.innerHTML = `<tr><td colspan="3" class="muted">No local engineering inquiries recorded in this browser session yet.</td></tr>`;
       } else {
         funnelBody.innerHTML = events.slice(0, 15).map((ev) =>
-          `<tr><td>${ev.ts.slice(0, 19).replace("T", " ")}</td><td>${ev.type}</td><td>${ev.series || "-"} (${ev.ref_id || ev.utm_campaign})</td></tr>`
+          `<tr><td>${esc((ev.ts || "").slice(0, 19).replace("T", " "))}</td><td>${esc(ev.type)}</td><td>${esc(ev.series || "-")} (${esc(ev.ref_id || ev.source || "web")})</td></tr>`
         ).join("");
       }
     }
