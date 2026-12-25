@@ -23,7 +23,8 @@
         <a class="nav-pill" href="#mod-corrosion">2. Acid &amp; Alloy</a>
         <a class="nav-pill" href="#mod-flange">3. 5-Std Flange</a>
         <a class="nav-pill" href="#mod-cad">4. Weight &amp; CAD</a>
-        <a class="nav-pill" href="#mod-rfq">5. Custom RFQ</a>
+        <a class="nav-pill" href="#mod-showcase">5. 3D, Video &amp; Bench</a>
+        <a class="nav-pill" href="#mod-rfq">6. Custom RFQ</a>
         <a class="nav-pill" href="./telemetry.html">Telemetry</a>
       </nav>
 
@@ -87,6 +88,60 @@
           </div>
         </div>
         <div id="mediaShowcaseSlot" class="media-grid" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- M2 Showcase: 3D GLB + 38 4K Renders + 5 Flow V3 Videos + 100k CoolProp Benchmark -->
+    <section id="mod-showcase" class="card module-section">
+      <div class="kicker">3D SHOWROOM · FLOW V3 VIDEO LAB · COOLPROP 100K BENCHMARK</div>
+      <h2>19 Compressed CAD GLBs, 38 4K Cycles Renders, 5 English Explainer Videos &amp; 1800-CU Dataset</h2>
+      <div class="controls-bar" style="margin-top:12px;" role="tablist" aria-label="Media and Benchmark Tabs">
+        <button type="button" class="nav-pill active" id="tabBtnVideos" data-tab="panelVideos">Flow V3 Video Lab (5)</button>
+        <button type="button" class="nav-pill" id="tabBtnRenders" data-tab="panelRenders">4K Cycles Renders (38)</button>
+        <button type="button" class="nav-pill" id="tabBtnAnchors" data-tab="panelAnchors">Hudai Plant Anchors (10)</button>
+        <button type="button" class="nav-pill" id="tabBtnDataset" data-tab="panelDataset">100k CoolProp &amp; Colab Bench</button>
+      </div>
+
+      <div id="panelVideos" class="showcase-panel" style="margin-top:14px;">
+        <div id="videoLabGrid" class="media-grid"></div>
+      </div>
+
+      <div id="panelRenders" class="showcase-panel" style="display:none; margin-top:14px;">
+        <div id="rendersGalleryGrid" class="media-grid"></div>
+      </div>
+
+      <div id="panelAnchors" class="showcase-panel" style="display:none; margin-top:14px;">
+        <div id="anchorsGalleryGrid" class="media-grid"></div>
+      </div>
+
+      <div id="panelDataset" class="showcase-panel" style="display:none; margin-top:14px;">
+        <div class="split-2">
+          <div class="output-panel">
+            <h3>100,000-Row CoolProp Physics Dataset &amp; 1800-CU Reproducibility</h3>
+            <table class="data-table">
+              <tbody id="datasetSummaryBody"></tbody>
+            </table>
+            <div class="export-bar">
+              <a class="btn btn-primary" href="./assets/data/coolprop_sample_500.csv" download>Download 500-Row Sample (.CSV)</a>
+              <a class="btn" href="./assets/data/coolprop_100k_summary.json" download>Download 100K Summary (.JSON)</a>
+              <a class="btn btn-amber" href="https://colab.research.google.com/github/ltt2003m-hash/industrial-heat-exchanger-flange-and-survey-kit/blob/main/colab_suite/MAZELU_1800CU_Master_Colab.ipynb" target="_blank" rel="noopener">Open 1800-CU Colab</a>
+            </div>
+          </div>
+          <div class="output-panel">
+            <h3>ThermalEquip-Bench (500-Item Anti-Hallucination) &amp; Sample Rows</h3>
+            <table class="data-table">
+              <tbody id="benchSummaryBody"></tbody>
+            </table>
+            <div style="margin-top:10px; max-height:220px; overflow:auto;">
+              <table class="data-table">
+                <thead>
+                  <tr><th>ID</th><th>Alloy</th><th>P(MPa.g)</th><th>Duty(kW/m2)</th><th>H2SO4 DP(C)</th></tr>
+                </thead>
+                <tbody id="datasetSampleBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 

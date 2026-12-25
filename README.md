@@ -11,7 +11,13 @@
 
 [English](README.md) · [简体中文](docs/i18n/README.zh-CN.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Русский](docs/i18n/README.ru.md) · [日本語](docs/i18n/README.ja.md)
 
-<!-- M2_DEMO_MEDIA_SLOT -->
+<p align="center">
+  <a href="https://ltt2003m-hash.github.io/open-hx-studio/">
+    <img src="web/assets/demo/open_hx_studio_demo.gif" alt="OpenHX-Studio 3D Coil, Five-Standard Flange Clash and Thermal Solver Demo" width="760" />
+  </a>
+  <br />
+  <sub>Interactive 3D Coil Inspection, DN15&ndash;DN600 Flange Clash Overlay &amp; Real-Time R12 DXF/STL Export &middot; <a href="https://ltt2003m-hash.github.io/open-hx-studio/assets/demo/open_hx_studio_demo.webm">Watch VP9 WebM Demo</a></sub>
+</p>
 
 ---
 

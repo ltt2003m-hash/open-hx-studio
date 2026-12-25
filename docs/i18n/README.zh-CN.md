@@ -4,6 +4,12 @@
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md)
 
+<p align="center">
+  <a href="https://ltt2003m-hash.github.io/open-hx-studio/">
+    <img src="../../web/assets/demo/open_hx_studio_demo.gif" alt="OpenHX-Studio 三维换热器、五国法兰与热工求解演示" width="720" />
+  </a>
+</p>
+
 ---
 
 ## 在线免安装工作台与监测面板

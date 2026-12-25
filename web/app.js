@@ -827,31 +827,158 @@ async function loadM2AssetManifest() {
     if (!resp.ok) return;
     const manifest = await resp.json();
     const sel = $("glbAssetSelect");
+    const glbMap = new Map();
     if (Array.isArray(manifest.models) && manifest.models.length > 0) {
       manifest.models.forEach((m) => {
         const opt = document.createElement("option");
         opt.value = m.path;
         opt.textContent = m.label || m.name;
         sel.appendChild(opt);
+        glbMap.set(m.name, m.path);
       });
     }
-    const slot = $("mediaShowcaseSlot");
-    const items = [];
-    if (Array.isArray(manifest.videos)) {
-      manifest.videos.forEach((v) => {
-        items.push(`<div class="media-card"><video controls preload="metadata" poster="${v.poster || ""}"><source src="${v.path}" type="video/mp4" /></video><div class="muted" style="margin-top:6px;">${v.title || v.path}</div></div>`);
+
+    // 1. Flow V3 Video Lab (5 English 720p MP4 + WebP poster + VTT subtitles + WebM demo)
+    const videoGrid = $("videoLabGrid");
+    if (videoGrid && Array.isArray(manifest.videos) && manifest.videos.length > 0) {
+      const cards = manifest.videos.map((v) => {
+        const vttTrack = v.vtt
+          ? `<track kind="subtitles" src="${v.vtt}" srclang="en" label="English" default />`
+          : "";
+        const srtLink = v.srt
+          ? `<a class="stage-btn" href="${v.srt}" download>SRT</a>`
+          : "";
+        return `
+          <div class="media-card">
+            <video controls preload="metadata" poster="${v.poster || ""}" crossorigin="anonymous">
+              <source src="${v.path}" type="video/mp4" />
+              ${vttTrack}
+            </video>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px;">
+              <div class="muted" style="font-size:12px;"><strong>${v.episode || ""}</strong> &middot; ${v.title || v.path}</div>
+              ${srtLink}
+            </div>
+          </div>
+        `;
+      });
+      if (manifest.demo_webm) {
+        cards.unshift(`
+          <div class="media-card">
+            <video controls muted loop playsinline preload="metadata" poster="${manifest.renders?.[0]?.path || ""}">
+              <source src="${manifest.demo_webm}" type="video/webm" />
+            </video>
+            <div class="muted" style="margin-top:8px; font-size:12px;"><strong>REEL</strong> &middot; OpenHX-Studio 3D &amp; Thermal Demo (VP9 WebM)</div>
+          </div>
+        `);
+      }
+      videoGrid.innerHTML = cards.join("");
+    }
+
+    // 2. 38 4K Cycles Renders Gallery (click to load matching 3D GLB in WebGL Stage)
+    const rendersGrid = $("rendersGalleryGrid");
+    if (rendersGrid && Array.isArray(manifest.renders) && manifest.renders.length > 0) {
+      rendersGrid.innerHTML = manifest.renders.map((r) => {
+        const fname = r.path.split("/").pop() || "";
+        const baseModel = fname.replace(/_(hero34|macro)_4k\.webp$/, "");
+        const glbPath = glbMap.get(baseModel) || "";
+        const btnHtml = glbPath
+          ? `<button type="button" class="stage-btn btn-load-glb" data-glb="${glbPath}" style="margin-top:6px;">Load 3D GLB</button>`
+          : "";
+        return `
+          <div class="media-card">
+            <img src="${r.path}" alt="${r.alt || "MAZELU Heat Exchange 3D render"}" loading="lazy" />
+            <div class="muted" style="margin-top:6px; font-size:11px;">${r.title || fname}</div>
+            ${btnHtml}
+          </div>
+        `;
+      }).join("");
+      rendersGrid.querySelectorAll(".btn-load-glb").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sel.value = btn.dataset.glb;
+          sel.dispatchEvent(new Event("change"));
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
       });
     }
-    if (Array.isArray(manifest.renders)) {
-      manifest.renders.slice(0, 4).forEach((r) => {
-        items.push(`<div class="media-card"><img src="${r.path}" alt="${r.alt || "MAZELU Heat Exchange 3D render"}" loading="lazy" /><div class="muted" style="margin-top:6px;">${r.title || ""}</div></div>`);
-      });
+
+    // 3. 10 Hudai Workshop Anchors + 4 Community Visuals
+    const anchorsGrid = $("anchorsGalleryGrid");
+    if (anchorsGrid) {
+      const combined = [...(manifest.anchors || []), ...(manifest.community || [])];
+      anchorsGrid.innerHTML = combined.map((a) => `
+        <div class="media-card">
+          <img src="${a.path}" alt="${a.alt || "MAZELU Heat Exchange Wuxi Hudai workshop"}" loading="lazy" />
+          <div class="muted" style="margin-top:6px; font-size:11px;">${a.title || ""}</div>
+        </div>
+      `).join("");
     }
-    if (items.length > 0) {
-      slot.innerHTML = items.join("");
-      slot.style.display = "grid";
+
+    // 4. 100K CoolProp Dataset & ThermalEquip-Bench Summary
+    await loadDatasetAndBenchmark(manifest.dataset || {});
+  } catch (_) {}
+}
+
+async function loadDatasetAndBenchmark(datasetPaths) {
+  try {
+    if (datasetPaths["coolprop_100k_summary.json"]) {
+      const sResp = await fetch(datasetPaths["coolprop_100k_summary.json"], { cache: "no-store" });
+      if (sResp.ok) {
+        const s = await sResp.json();
+        const nr = s.numeric_ranges || {};
+        $("datasetSummaryBody").innerHTML = [
+          ["Dataset", s.dataset_name],
+          ["Rows / Sample", `${Number(s.total_rows).toLocaleString()} total (${s.sample_rows} in preview CSV)`],
+          ["Scope", s.regulatory_scope],
+          ["Steam Range (MPa.g)", `${nr.steam_pressure_mpa_g?.min} .. ${nr.steam_pressure_mpa_g?.max} MPa (${nr.steam_sat_temp_c?.min} .. ${nr.steam_sat_temp_c?.max} C)`],
+          ["Heat Duty (kW/m2)", `${nr.heat_duty_kw_per_m2_face?.min} .. ${nr.heat_duty_kw_per_m2_face?.max} (mean ${nr.heat_duty_kw_per_m2_face?.mean})`],
+          ["H2SO4 Dew Point (C)", `${nr.sulfuric_acid_dew_point_c?.min} .. ${nr.sulfuric_acid_dew_point_c?.max} (mean ${nr.sulfuric_acid_dew_point_c?.mean})`],
+        ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+      }
+    }
+    if (datasetPaths["colab_1800cu_repro.json"]) {
+      const cResp = await fetch(datasetPaths["colab_1800cu_repro.json"], { cache: "no-store" });
+      if (cResp.ok) {
+        const c = await cResp.json();
+        const tb = c.thermalequip_bench_500 || {};
+        $("benchSummaryBody").innerHTML = [
+          ["Compute Target", `${c.colab_gpu} (${c.colab_compute_units} CU)`],
+          ["Benchmark Size", `${tb.sample_size} deterministic items (SHA-256 locked)`],
+          ["DeepSeek-Chat Zero-Shot", `${tb.deepseek_chat_baseline_accuracy_pct}% overall (${tb.deepseek_thermal_calculation_accuracy_pct}% Track B)`],
+          ["Deterministic Thermal Baseline", `${tb.deterministic_thermal_calculation_accuracy_pct}% Track B (${tb.deterministic_physics_v1_accuracy_pct}% v1)`],
+        ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("");
+      }
+    }
+    if (datasetPaths["coolprop_sample_500.csv"]) {
+      const csvResp = await fetch(datasetPaths["coolprop_sample_500.csv"], { cache: "no-store" });
+      if (csvResp.ok) {
+        const lines = (await csvResp.text()).trim().split(/\r?\n/);
+        const headers = lines[0].split(",");
+        const idxId = headers.indexOf("sample_id");
+        const idxAlloy = headers.indexOf("tube_alloy");
+        const idxP = headers.indexOf("steam_pressure_mpa_g");
+        const idxQ = headers.indexOf("heat_duty_kw_per_m2_face");
+        const idxDp = headers.indexOf("sulfuric_acid_dew_point_c");
+        $("datasetSampleBody").innerHTML = lines.slice(1, 21).map((line) => {
+          const cols = line.split(",");
+          return `<tr><td>${cols[idxId]}</td><td>${cols[idxAlloy]}</td><td>${cols[idxP]}</td><td>${cols[idxQ]}</td><td>${cols[idxDp]}</td></tr>`;
+        }).join("");
+      }
     }
   } catch (_) {}
+}
+
+function bindShowcaseTabs() {
+  const buttons = document.querySelectorAll("[data-tab]");
+  const panels = document.querySelectorAll(".showcase-panel");
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      buttons.forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      panels.forEach((p) => {
+        p.style.display = p.id === btn.dataset.tab ? "" : "none";
+      });
+    });
+  });
 }
 
 function bindStageControls() {
@@ -919,6 +1046,7 @@ document.addEventListener("DOMContentLoaded", () => {
   bindStageControls();
   bindExports();
   bindRfqLoop();
+  bindShowcaseTabs();
 
   $("btnUnitSI").onclick = () => switchUnitSystem("SI");
   $("btnUnitIP").onclick = () => switchUnitSystem("IP");

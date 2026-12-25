@@ -4,6 +4,12 @@
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md)
 
+<p align="center">
+  <a href="https://ltt2003m-hash.github.io/open-hx-studio/">
+    <img src="../../web/assets/demo/open_hx_studio_demo.gif" alt="OpenHX-Studio 3D-Wärmeübertrager- und Flansch-Demo" width="720" />
+  </a>
+</p>
+
 ---
 
 ## Live-Workbench & Schnellstart

@@ -1,9 +1,461 @@
 {
-  "schema_version": "1.0.0",
-  "status": "awaiting_m2_integration",
-  "demo_gif": null,
-  "demo_webm": null,
-  "models": [],
-  "renders": [],
-  "videos": []
+  "schema_version": "2026.12.25",
+  "status": "integrated",
+  "total_assets": 96,
+  "total_mb": 28.61,
+  "demo_gif": "./assets/demo/open_hx_studio_demo.gif",
+  "demo_webm": "./assets/demo/open_hx_studio_demo.webm",
+  "models": [
+    {
+      "name": "mzl-acc_official_3d",
+      "label": "SERIES ACC",
+      "path": "./assets/models/mzl-acc_official_3d.glb",
+      "mb": 0.4319,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-bcp_official_3d",
+      "label": "SERIES BCP",
+      "path": "./assets/models/mzl-bcp_official_3d.glb",
+      "mb": 0.4334,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-cnd_official_3d",
+      "label": "SERIES CND",
+      "path": "./assets/models/mzl-cnd_official_3d.glb",
+      "mb": 0.4339,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-cuh_official_3d",
+      "label": "SERIES CUH",
+      "path": "./assets/models/mzl-cuh_official_3d.glb",
+      "mb": 0.4239,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-eco_official_3d",
+      "label": "SERIES ECO",
+      "path": "./assets/models/mzl-eco_official_3d.glb",
+      "mb": 0.4326,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-evp_official_3d",
+      "label": "SERIES EVP",
+      "path": "./assets/models/mzl-evp_official_3d.glb",
+      "mb": 0.4342,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-fgc_official_3d",
+      "label": "SERIES FGC",
+      "path": "./assets/models/mzl-fgc_official_3d.glb",
+      "mb": 0.4367,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-h2e_official_3d",
+      "label": "SERIES H2E",
+      "path": "./assets/models/mzl-h2e_official_3d.glb",
+      "mb": 0.4352,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-pve_official_3d",
+      "label": "SERIES PVE",
+      "path": "./assets/models/mzl-pve_official_3d.glb",
+      "mb": 0.4313,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-rxv_official_3d",
+      "label": "SERIES RXV",
+      "path": "./assets/models/mzl-rxv_official_3d.glb",
+      "mb": 0.435,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-sac_official_3d",
+      "label": "SERIES SAC",
+      "path": "./assets/models/mzl-sac_official_3d.glb",
+      "mb": 0.4306,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-sphe_official_3d",
+      "label": "SERIES SPHE",
+      "path": "./assets/models/mzl-sphe_official_3d.glb",
+      "mb": 0.4359,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-srh_official_3d",
+      "label": "SERIES SRH",
+      "path": "./assets/models/mzl-srh_official_3d.glb",
+      "mb": 0.4352,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-stc_official_3d",
+      "label": "SERIES STC",
+      "path": "./assets/models/mzl-stc_official_3d.glb",
+      "mb": 0.4357,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-toh_official_3d",
+      "label": "SERIES TOH",
+      "path": "./assets/models/mzl-toh_official_3d.glb",
+      "mb": 0.4343,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl-whr_official_3d",
+      "label": "SERIES WHR",
+      "path": "./assets/models/mzl-whr_official_3d.glb",
+      "mb": 0.4357,
+      "tier": "official16_simplified"
+    },
+    {
+      "name": "mzl_cad_anticheat_08vs035_coil",
+      "label": "CAD ANTICHEAT_08VS035_COIL",
+      "path": "./assets/models/mzl_cad_anticheat_08vs035_coil.glb",
+      "mb": 0.0807,
+      "tier": "cad_precision"
+    },
+    {
+      "name": "mzl_cad_dn100_5std_flange_bench",
+      "label": "CAD DN100_5STD_FLANGE_BENCH",
+      "path": "./assets/models/mzl_cad_dn100_5std_flange_bench.glb",
+      "mb": 0.6151,
+      "tier": "cad_precision"
+    },
+    {
+      "name": "mzl_cad_dn100_clash_ansi_vs_jis",
+      "label": "CAD DN100_CLASH_ANSI_VS_JIS",
+      "path": "./assets/models/mzl_cad_dn100_clash_ansi_vs_jis.glb",
+      "mb": 0.2919,
+      "tier": "cad_precision"
+    }
+  ],
+  "renders": [
+    {
+      "path": "./assets/renders/mzl-acc_official_3d_hero34_4k.webp",
+      "title": "MZL-ACC HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-acc_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-acc_official_3d_macro_4k.webp",
+      "title": "MZL-ACC MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-acc_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-bcp_official_3d_hero34_4k.webp",
+      "title": "MZL-BCP HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-bcp_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-bcp_official_3d_macro_4k.webp",
+      "title": "MZL-BCP MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-bcp_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-cnd_official_3d_hero34_4k.webp",
+      "title": "MZL-CND HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-cnd_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-cnd_official_3d_macro_4k.webp",
+      "title": "MZL-CND MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-cnd_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-cuh_official_3d_hero34_4k.webp",
+      "title": "MZL-CUH HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-cuh_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-cuh_official_3d_macro_4k.webp",
+      "title": "MZL-CUH MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-cuh_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-eco_official_3d_hero34_4k.webp",
+      "title": "MZL-ECO HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-eco_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-eco_official_3d_macro_4k.webp",
+      "title": "MZL-ECO MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-eco_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-evp_official_3d_hero34_4k.webp",
+      "title": "MZL-EVP HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-evp_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-evp_official_3d_macro_4k.webp",
+      "title": "MZL-EVP MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-evp_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-fgc_official_3d_hero34_4k.webp",
+      "title": "MZL-FGC HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-fgc_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-fgc_official_3d_macro_4k.webp",
+      "title": "MZL-FGC MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-fgc_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-h2e_official_3d_hero34_4k.webp",
+      "title": "MZL-H2E HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-h2e_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-h2e_official_3d_macro_4k.webp",
+      "title": "MZL-H2E MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-h2e_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-pve_official_3d_hero34_4k.webp",
+      "title": "MZL-PVE HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-pve_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-pve_official_3d_macro_4k.webp",
+      "title": "MZL-PVE MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-pve_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-rxv_official_3d_hero34_4k.webp",
+      "title": "MZL-RXV HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-rxv_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-rxv_official_3d_macro_4k.webp",
+      "title": "MZL-RXV MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-rxv_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-sac_official_3d_hero34_4k.webp",
+      "title": "MZL-SAC HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-sac_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-sac_official_3d_macro_4k.webp",
+      "title": "MZL-SAC MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-sac_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-sphe_official_3d_hero34_4k.webp",
+      "title": "MZL-SPHE HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-sphe_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-sphe_official_3d_macro_4k.webp",
+      "title": "MZL-SPHE MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-sphe_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-srh_official_3d_hero34_4k.webp",
+      "title": "MZL-SRH HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-srh_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-srh_official_3d_macro_4k.webp",
+      "title": "MZL-SRH MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-srh_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-stc_official_3d_hero34_4k.webp",
+      "title": "MZL-STC HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-stc_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-stc_official_3d_macro_4k.webp",
+      "title": "MZL-STC MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-stc_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-toh_official_3d_hero34_4k.webp",
+      "title": "MZL-TOH HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-toh_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-toh_official_3d_macro_4k.webp",
+      "title": "MZL-TOH MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-toh_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-whr_official_3d_hero34_4k.webp",
+      "title": "MZL-WHR HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-whr_official_3d_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl-whr_official_3d_macro_4k.webp",
+      "title": "MZL-WHR MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl-whr_official_3d_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl_cad_anticheat_08vs035_coil_hero34_4k.webp",
+      "title": "MZL CAD ANTICHEAT 08VS035 COIL HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl_cad_anticheat_08vs035_coil_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl_cad_anticheat_08vs035_coil_macro_4k.webp",
+      "title": "MZL CAD ANTICHEAT 08VS035 COIL MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl_cad_anticheat_08vs035_coil_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl_cad_dn100_5std_flange_bench_hero34_4k.webp",
+      "title": "MZL CAD DN100 5STD FLANGE BENCH HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl_cad_dn100_5std_flange_bench_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl_cad_dn100_5std_flange_bench_macro_4k.webp",
+      "title": "MZL CAD DN100 5STD FLANGE BENCH MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl_cad_dn100_5std_flange_bench_macro_4k"
+    },
+    {
+      "path": "./assets/renders/mzl_cad_dn100_clash_ansi_vs_jis_hero34_4k.webp",
+      "title": "MZL CAD DN100 CLASH ANSI VS JIS HERO34 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl_cad_dn100_clash_ansi_vs_jis_hero34_4k"
+    },
+    {
+      "path": "./assets/renders/mzl_cad_dn100_clash_ansi_vs_jis_macro_4k.webp",
+      "title": "MZL CAD DN100 CLASH ANSI VS JIS MACRO 4K",
+      "alt": "MAZELU Heat Exchange 4K render - mzl_cad_dn100_clash_ansi_vs_jis_macro_4k"
+    }
+  ],
+  "anchors": [
+    {
+      "path": "./assets/anchors/01_hudai_aerial_base.webp",
+      "title": "01 hudai aerial base",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 01_hudai_aerial_base"
+    },
+    {
+      "path": "./assets/anchors/02_surface_cooler_abc_origin.webp",
+      "title": "02 surface cooler abc origin",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 02_surface_cooler_abc_origin"
+    },
+    {
+      "path": "./assets/anchors/03_fin_press_6_14_fpi.webp",
+      "title": "03 fin press 6 14 fpi",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 03_fin_press_6_14_fpi"
+    },
+    {
+      "path": "./assets/anchors/04_tube_welding_dn100_flange.webp",
+      "title": "04 tube welding dn100 flange",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 04_tube_welding_dn100_flange"
+    },
+    {
+      "path": "./assets/anchors/05_flue_gas_nd_steel_drawer.webp",
+      "title": "05 flue gas nd steel drawer",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 05_flue_gas_nd_steel_drawer"
+    },
+    {
+      "path": "./assets/anchors/06_spiral_rolling_finned_tube.webp",
+      "title": "06 spiral rolling finned tube",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 06_spiral_rolling_finned_tube"
+    },
+    {
+      "path": "./assets/anchors/07_tube_expanding_tubesheet.webp",
+      "title": "07 tube expanding tubesheet",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 07_tube_expanding_tubesheet"
+    },
+    {
+      "path": "./assets/anchors/08_steam_heater_bundle.webp",
+      "title": "08 steam heater bundle",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 08_steam_heater_bundle"
+    },
+    {
+      "path": "./assets/anchors/09_shell_tube_core.webp",
+      "title": "09 shell tube core",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 09_shell_tube_core"
+    },
+    {
+      "path": "./assets/anchors/10_hudai_workshop_crating.webp",
+      "title": "10 hudai workshop crating",
+      "alt": "MAZELU Heat Exchange Wuxi Hudai workshop - 10_hudai_workshop_crating"
+    }
+  ],
+  "community": [
+    {
+      "path": "./assets/community/hn_02_flange_5std_clash.webp",
+      "title": "hn 02 flange 5std clash",
+      "alt": "MAZELU Heat Exchange technical visual - hn_02_flange_5std_clash"
+    },
+    {
+      "path": "./assets/community/linkedin_04_acid_dewpoint_nd.webp",
+      "title": "linkedin 04 acid dewpoint nd",
+      "alt": "MAZELU Heat Exchange technical visual - linkedin_04_acid_dewpoint_nd"
+    },
+    {
+      "path": "./assets/community/ph_01_open_hx_studio_hero.webp",
+      "title": "ph 01 open hx studio hero",
+      "alt": "MAZELU Heat Exchange technical visual - ph_01_open_hx_studio_hero"
+    },
+    {
+      "path": "./assets/community/reddit_03_coil_xray_audit.webp",
+      "title": "reddit 03 coil xray audit",
+      "alt": "MAZELU Heat Exchange technical visual - reddit_03_coil_xray_audit"
+    }
+  ],
+  "videos": [
+    {
+      "episode": "EP01",
+      "path": "./assets/videos/ep01_acid_rain_drawer.mp4",
+      "title": "Boiler Flue Gas Invisible Acid Rain & 09CrCuSb Drawer Coil",
+      "mb": 2.6717,
+      "poster": "./assets/videos/ep01_acid_rain_drawer_poster.webp",
+      "vtt": "./assets/videos/ep01_acid_rain_drawer.vtt",
+      "srt": "./assets/videos/ep01_acid_rain_drawer.srt"
+    },
+    {
+      "episode": "EP02",
+      "path": "./assets/videos/ep02_dn100_flange_clash.mp4",
+      "title": "DN100 Five-Standard Flange Clash (EN/ANSI/JIS/GOST/HG)",
+      "mb": 2.6893,
+      "poster": "./assets/videos/ep02_dn100_flange_clash_poster.webp",
+      "vtt": "./assets/videos/ep02_dn100_flange_clash.vtt",
+      "srt": "./assets/videos/ep02_dn100_flange_clash.srt"
+    },
+    {
+      "episode": "EP03",
+      "path": "./assets/videos/ep03_quote_weight_xray.mp4",
+      "title": "35% Cheaper Coil Quote: Scale & X-Ray Bare-Core Audit",
+      "mb": 2.6175,
+      "poster": "./assets/videos/ep03_quote_weight_xray_poster.webp",
+      "vtt": "./assets/videos/ep03_quote_weight_xray.vtt",
+      "srt": "./assets/videos/ep03_quote_weight_xray.srt"
+    },
+    {
+      "episode": "EP04",
+      "path": "./assets/videos/ep04_lint_clogging_6fpi.mp4",
+      "title": "Dryer Coil Lint Clogging & Wide 6-FPI Stainless Solution",
+      "mb": 2.622,
+      "poster": "./assets/videos/ep04_lint_clogging_6fpi_poster.webp",
+      "vtt": "./assets/videos/ep04_lint_clogging_6fpi.vtt",
+      "srt": "./assets/videos/ep04_lint_clogging_6fpi.srt"
+    },
+    {
+      "episode": "EP05",
+      "path": "./assets/videos/ep05_tight_plant_split_coil.mp4",
+      "title": "Tight Plant Room 3m AHU Modular Split Coil Retrofit",
+      "mb": 2.708,
+      "poster": "./assets/videos/ep05_tight_plant_split_coil_poster.webp",
+      "vtt": "./assets/videos/ep05_tight_plant_split_coil.vtt",
+      "srt": "./assets/videos/ep05_tight_plant_split_coil.srt"
+    }
+  ],
+  "dataset": {
+    "colab_1800cu_repro.json": "./assets/data/colab_1800cu_repro.json",
+    "coolprop_100k_summary.json": "./assets/data/coolprop_100k_summary.json",
+    "coolprop_sample_500.csv": "./assets/data/coolprop_sample_500.csv"
+  }
 }
