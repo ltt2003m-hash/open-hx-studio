@@ -349,7 +349,8 @@ def test_web_assets_manifest_and_public_boundary_hygiene():
     # Verify coolprop_100k_summary.json integrity against coolprop_sample_500.csv
     import hashlib
     summary = json.loads((ROOT / "web" / "assets" / "data" / "coolprop_100k_summary.json").read_text(encoding="utf-8"))
-    csv_sha = hashlib.sha256((ROOT / "web" / "assets" / "data" / "coolprop_sample_500.csv").read_bytes()).hexdigest()
+    csv_bytes = (ROOT / "web" / "assets" / "data" / "coolprop_sample_500.csv").read_bytes().replace(b"\r\n", b"\n")
+    csv_sha = hashlib.sha256(csv_bytes).hexdigest()
     assert summary["source_csv_sha256"] == csv_sha
     assert set(summary["tube_alloy_distribution"].keys()) == {"Copper", "304", "316L", "20#", "09CrCuSb"}
     assert set(summary["fin_material_distribution"].keys()).issubset({"Copper", "304", "316L", "20#", "09CrCuSb"})
