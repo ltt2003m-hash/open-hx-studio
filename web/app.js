@@ -104,12 +104,12 @@ EXP-02,15000,20,174.0,88.0
 EXP-03,18000,25,190.0,124.0
 EXP-04,22000,30,208.0,180.0`,
   coil_11col_fouled: `case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg
-COIL-FOUL-01,coil,18.0,15000,85.0,76.5,20.0,55.2,175.8,0.145,142.0
-COIL-THIN-02,coil,18.0,15000,85.0,74.2,20.0,62.4,212.5,0.118,118.0`,
+COIL-FOUL-01,coil,18.0,15000,85.0,80.95,20.0,36.3,82.5,0.145,145.5
+COIL-THIN-02,coil,18.0,15000,85.0,81.26,20.0,35.1,76.0,0.118,128.0`,
   ael_specimen: `case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg,theoretical_mass_kg
-SPECIMEN-AEL800,ael,48.0,65.0,95.0,71.0,28.0,45.8,1318.5,24.5,2845.0,2860.0`,
+SPECIMEN-AEL800,ael,48.0,65.0,95.0,71.0,28.0,45.2,1294.0,24.5,2845.0,2860.0`,
   preheater_nd: `case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg,theoretical_mass_kg
-PRE-ND-01,preheater,16000,14500,260.0,158.0,25.0,137.0,564.0,1.85,1820.0,1800.0`,
+PRE-ND-01,preheater,26000,14500,260.0,158.0,25.0,131.5,510.0,1.85,1820.0,1800.0`,
 };
 
 const MATERIAL_SELECT_IDS = [
@@ -137,58 +137,62 @@ function escapeHtml(str) {
 // === 全量中英双语字典 ===
 const I18N = {
   en: {
-    brand_sub: "Deterministic Thermal, STEP B-Rep & Workshop Engine · Zero-CDN",
-    nav_1: "1. Sizing",
-    nav_3: "2. 5-Std Flange",
-    nav_4: "3. Weight Audit",
-    nav_rnd: "4. R&D Sweep",
-    nav_ws: "5. Workshop Pack",
-    nav_5: "6. 3D CAD & Benchmarks",
-    nav_6: "7. Custom RFQ",
+    brand_sub: "Thermal, AP214 STEP & Workshop Engine",
+    nav_1: "Sizing",
+    nav_3: "Flanges",
+    nav_4: "Weight Audit",
+    nav_rnd: "R&D Sweep",
+    nav_ws: "Workshop",
+    nav_5: "CAD & Bench",
+    nav_6: "RFQ",
     nav_status: "Status",
     btn_quote: "Export Spec",
-    hero_kicker: "PYTHON + BROWSER ESM KERNEL (PARITY <= 1E-6) · ZERO EXTERNAL CDN",
-    hero_title: "Industrial Heat-Exchanger Physics, True 3D AP214 STEP & Workshop Manufacturing Workbench",
-    hero_desc: "100% browser-side deterministic engineering with zero CAD software required. Integrates Bell-Delaware, Gnielinski/Colebrook, Briggs-Young/Gray-Webb, TEMA vibration, ASME/GB thin-wall pre-check, 5-standard flange caliper matching, AP214 STEP / R12 DXF / watertight STL, 6m nesting, WPS, and CNC G-Code.",
-    kpi_duty: "THERMAL DUTY",
-    kpi_mass: "BARE CORE MASS",
-    kpi_flange: "FLANGE / ALLOY",
-    btn_dl_step: "Download 3D .STEP (AP214)",
+    btn_history: "History",
+    hist_title: "Local Project History",
+    hist_sub: "Saved locally in SQLite (desktop) or browser storage (web).",
+    hist_lbl_title: "Project Title",
+    btn_save_hist: "Save Current Project",
+    btn_choose_dir: "Output Folder",
+    btn_open_dir: "Open Folder",
+    btn_close: "Close",
+    hero_title: "Heat-Exchanger Physics, AP214 STEP & Workshop CAD",
+    hero_desc: "Pure-browser deterministic sizing, 5-standard flange caliper verification, bare-core mass audit, and production AP214 STEP / R12 DXF / CNC exports.",
+    kpi_duty: "Thermal Duty",
+    kpi_mass: "Bare Core Mass",
+    kpi_flange: "Flange / Alloy",
+    btn_dl_step: "Download .STEP (AP214)",
     btn_dl_dxf: "Download R12 .DXF",
-    btn_dl_stl: "Download 3D .STL",
+    btn_dl_stl: "Download .STL",
     btn_dl_svg: "A4 Sign-Off .SVG",
-    persona_kicker: "3 SEAMLESS WORKBENCH PERSONAS · SHARED LIVE STATE",
-    persona_sub: "Switch cleanly between Buyer Quick-Start, R&D Physics Sweep, and Workshop CAM/STEP Pack without losing parameters.",
-    p_proc_title: "1. Procurement Quick-Start",
-    p_proc_sub: "5 Presets · Traffic Lights · Flange & Weight Audit",
-    p_rnd_title: "2. R&D Physics Sweep",
-    p_rnd_sub: "Bell-Delaware · TEMA FIV · ASME/GB · Sweep & Exp",
-    p_ws_title: "3. Workshop Manufacturing",
-    p_ws_sub: "AP214 STEP · 6m Nesting · ER309L WPS · CNC .nc",
-    qs_kicker: "30-SECOND BUYER QUICK-START · 5-ALLOY SSOT LIBRARY & STRICT 5-ALLOY SHOP MODE",
-    qs_title: "Click a Common Scenario to Auto-Fill Verified Parameters & Read Plain-Language Verdicts",
-    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or handoff to MAZELU Heat Exchange RFQ Builder.",
-    btn_shop_mode_off: "5-Alloy SSOT (Shop Mode: OFF)",
-    btn_shop_mode_on: "Strict 5-Alloy Shop Mode: ON",
+    persona_sub: "Switch cleanly between Buyer Quick-Start, R&D Physics Sweep, and Workshop CAM/STEP Pack with shared live parameters.",
+    p_proc_title: "Procurement Quick-Start",
+    p_proc_sub: "Presets, Verdicts, Flange & Weight Audit",
+    p_rnd_title: "R&D Physics & Calibrator",
+    p_rnd_sub: "Bell-Delaware, TEMA FIV, ASME/GB & Bench CSV",
+    p_ws_title: "Workshop Manufacturing",
+    p_ws_sub: "AP214 STEP, Nesting, Skip-Weld, CNC & Weighbridge",
+    qs_title: "Scenario Presets & Engineering Verdicts",
+    qs_desc: "Select a typical scenario or enter tape-measure A×B dimensions and caliper flange measurements to verify duty, corrosion scope, flange bolt fit, and competing-quote metal mass.",
+    btn_shop_mode_off: "5-Alloy SSOT: OFF",
+    btn_shop_mode_on: "Shop 5-Alloy: ON",
     btn_shop_bar_off: "Enable Strict 5-Alloy Shop Mode",
     btn_shop_bar_on: "Unlock Standard 5-Alloy View",
     shop_mode_desc_off: "Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) & corrosion limits.",
     shop_mode_desc_on: "Strict 5-Alloy Shop Mode ACTIVE: locked to Copper, 304, 316L, 20#, 09CrCuSb; non-whitelist alloys are blocked.",
     btn_probe_shop: "Test Non-5 Alloy Gate",
-    mat_lib_h3: "5-Alloy SSOT Industrial Library · Temperature-Dependent k(T), E(T), alpha(T), S(T) & Corrosion Limits",
+    mat_lib_h3: "5-Alloy SSOT Industrial Library (k(T), E(T), alpha(T), S(T))",
     mat_lib_sub: "Click any alloy row to apply as tube material or probe Strict 5-Alloy Shop Mode compliance.",
     lbl_mat_temp: "Eval T (C)",
-    preset_steam: "1. Industrial Dryer Steam Heater (304 / 304)",
-    preset_ahu: "2. Commercial AHU Wet Cooling Coil (Copper / Copper)",
-    preset_nd: "3. Kiln / Industrial Flue-Gas ND Steel Preheater (09CrCuSb, <0.1 MPa)",
-    preset_flange: "4. Check Old DN100 GOST vs EN/ANSI Flange",
-    preset_audit: "5. Audit Two Competing Vendor Quotes (Anti-Downgrade)",
-    vc_h1: "1. THERMAL & VELOCITY",
-    vc_h2: "2. CORROSION & SCOPE",
-    vc_h3: "3. FLANGE FIT CHECK",
-    vc_h4: "4. QUOTE WEIGHT AUDIT",
-    m1_kicker: "MODULE 01 · THERMO-HYDRAULIC SOLVER",
-    m1_title: "Air-Side Wang (2000) / Briggs-Young / Gray-Webb, Tube-Side Gnielinski / Colebrook & IAPWS-IF97",
+    preset_steam: "Industrial Dryer Steam Heater (304 / 304)",
+    preset_ahu: "Commercial AHU Wet Cooling Coil (Copper / Copper)",
+    preset_nd: "Kiln Flue-Gas ND Steel Preheater (09CrCuSb, <0.1 MPa)",
+    preset_flange: "DN100 GOST vs EN/ANSI Flange Check",
+    preset_audit: "Audit Competing Vendor Quotes",
+    vc_h1: "Thermal & Velocity",
+    vc_h2: "Corrosion & Scope",
+    vc_h3: "Flange Fit Check",
+    vc_h4: "Quote Weight Audit",
+    m1_title: "Thermo-Hydraulic Sizing & 5-Alloy Material Matrix",
     m1_out: "Thermo-Hydraulic Outputs",
     lbl_fluid_mode: "Heating / Cooling Medium",
     lbl_flow_arr: "Flow Arrangement (LMTD / F)",
@@ -203,8 +207,7 @@ const I18N = {
     lbl_coil_eq: "Equipment Gate (<100 kPa)",
     lbl_fric_model: "Tube Friction Model",
     lbl_glycol: "Glycol Concentration (wt%)",
-    m2_kicker: "MODULE 02 · MULTI-ACID DEW POINT & METALLURGY",
-    m2_title: "Verhoff-Banchero / Okkes / ZareNezhad H2SO4 + Kiang HCl & Atmospheric Scope Guard",
+    m2_title: "Multi-Acid Dew Point & Atmospheric Scope Guard",
     m2_out: "Dew-Point & Material Matrix",
     lbl_h2o: "Flue Gas H2O (vol%)",
     lbl_so3: "SO3 Concentration (ppmv, 0=Sulfur-Free)",
@@ -213,8 +216,7 @@ const I18N = {
     lbl_scope_dn: "Nozzle Nominal DN (Scope Check)",
     lbl_market: "Target Regulatory Market",
     lbl_equip: "Equipment Type",
-    m3_kicker: "MODULE 03 · DN15–DN600 FIVE-STANDARD FLANGE INTERCHANGEABILITY",
-    m3_title: "Caliper Reverse-Lookup (HG/T, EN, ANSI, JIS, GOST 33259) & Bolt-Collision Overlay",
+    m3_title: "Five-Standard Flange Caliper Lookup & Bolt-Collision Overlay",
     m3_out: "Top Caliper Matches & Collision Audit",
     lbl_fl_dn: "Filter Nominal DN",
     hint_od: "Outer flange rim diameter (clear to ignore)",
@@ -226,8 +228,7 @@ const I18N = {
     btn_fl_dxf: "Download Flange R12 .DXF",
     btn_fl_stl: "Download Bolted Flange .STL",
     btn_fl_nc: "Download Flange CNC .NC",
-    m4_kicker: "MODULE 04 · BARE-CORE WEIGHT AUDIT, 6M CUT-LIST & CAD EXPORTS",
-    m4_title: "Pure-Physics Net Metal Mass Audit (Zero Pricing Formulas) & Quote Parity Checker",
+    m4_title: "Bare-Core Weight Audit & Quote Parity Checker",
     m4_sub: "Quote B (Competing Vendor Spec) Comparison",
     m4_out: "Quote A (Current Model) vs Quote B Weight Audit",
     lbl_qb_rows: "Quote B Rows",
@@ -238,9 +239,8 @@ const I18N = {
     exp_scad: "Parametric .SCAD",
     exp_svg: "A4 Sign-Off .SVG",
     // R&D Persona
-    rnd_kicker: "R&D ENGINE · FIRST-PRINCIPLES SHELL/TUBE/VIBRATION/THIN-WALL & SENSITIVITY SWEEP",
-    rnd_title: "Bell-Delaware Shell-Side, TEMA/Connors FIV, ASME VIII-1 / GB/T 150 Pre-Check & Experimental Parity",
-    bd_h3: "1. Bell-Delaware Shell-Side Solver (Taborek 5-Regime)",
+    rnd_title: "Bell-Delaware Shell-Side, TEMA FIV, ASME/GB Pre-Check & Bench Calibrator",
+    bd_h3: "Bell-Delaware Shell-Side Solver (Taborek 5-Regime)",
     bd_di: "Shell ID Di (mm)",
     bd_od: "Tube OD (mm)",
     bd_pt: "Tube Pitch (mm)",
@@ -255,7 +255,7 @@ const I18N = {
     bd_mu: "Viscosity (Pa-s)",
     bd_k: "Thermal Cond. k (W/mK)",
     btn_run_bd: "Run Bell-Delaware Solver",
-    vib_h3: "2. TEMA / Connors Tube Vibration & Vortex-Shedding",
+    vib_h3: "TEMA / Connors Tube Vibration & Vortex-Shedding",
     vib_od: "Tube OD (mm)",
     vib_wt: "Tube Wall (mm)",
     vib_pt: "Tube Pitch (mm)",
@@ -267,8 +267,8 @@ const I18N = {
     vib_win: "Baffle Window (2×Lbc)",
     vib_win_chk: "Evaluate Window Span",
     btn_run_vib: "Check Connors FIV & Vortex",
-    pw_h3: "3. ASME Sec VIII Div.1 / GB/T 150 Thin-Wall Pressure Pre-Check (<0.1 MPa & <100 kPa Guard)",
-    pw_disclaimer: "ENGINEERING PRE-ESTIMATE ONLY — DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP (ASME Sec VIII / GB/T 150 / TSG 21). Internal-pressure membrane pre-check only; external-pressure/vacuum buckling is excluded.",
+    pw_h3: "ASME Sec VIII Div.1 / GB/T 150 Thin-Wall Pressure Pre-Check (<0.1 MPa & <100 kPa Guard)",
+    pw_disclaimer: "ENGINEERING PRE-ESTIMATE ONLY: DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP (ASME Sec VIII / GB/T 150 / TSG 21). Internal-pressure membrane pre-check only; external-pressure/vacuum buckling is excluded.",
     pw_std: "Design Code",
     pw_mat: "Material (S(T) Curve)",
     pw_p: "Design Pressure (MPa)",
@@ -281,7 +281,7 @@ const I18N = {
     pw_eq: "Equipment Class",
     pw_dp: "Gas/Air dP (kPa)",
     btn_run_pw: "Run Thin-Wall Pre-Check",
-    sw_h3: "4. Parameter Sensitivity Sweep Curve (Infeasible Region Shaded) & 2D Operating Envelope",
+    sw_h3: "Parameter Sensitivity Sweep Curve (Infeasible Region Shaded) & 2D Operating Envelope",
     sw_param: "Sweep Parameter",
     sw_min: "Min Value",
     sw_max: "Max Value",
@@ -290,31 +290,30 @@ const I18N = {
     btn_run_sw: "Run Physics Sweep & Envelope",
     btn_dl_sw: "Export Sweep .CSV",
     env_h4: "2D Operating Envelope (Airflow × Inlet Air Temp)",
-    exp_h3: "5. Experimental Test Data Comparison & Error Parity Export",
+    exp_h3: "Workshop & Test-Bench Calibrator (Residuals, Rf Fouling & ±3% Weighbridge)",
     exp_lbl: "Experimental Records (CSV: case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa)",
     btn_run_exp: "Compare Against Kernel",
     btn_dl_exp_csv: "Export Comparison .CSV",
     btn_dl_exp_json: "Export Comparison .JSON",
-    rnd_bench_h3: "6. Authoritative Literature & Standard Benchmarks (14 Cases, Browser ESM Real-Time)",
-    btn_run_lit_bench: "Run All 14 Literature Benchmarks",
-    btn_open_lit_bench: "View Full 14-Case Error Table",
+    rnd_bench_h3: "Authoritative Literature & Standard Benchmarks (17 Cases, Browser ESM Real-Time)",
+    btn_run_lit_bench: "Run All 17 Literature Benchmarks",
+    btn_open_lit_bench: "View Full 17-Case Error Table",
     // Workshop Persona
-    ws_kicker: "WORKSHOP MANUFACTURING PACK · AP214 STEP, 6M NESTING, WPS, CNC G-CODE & GAUGE CARD",
     ws_title: "Zero-Dependency Shop-Floor Deliverables Synced with Active Coil & Flange Parameters",
-    ws_step_h3: "1. ISO 10303-21 AP214 B-Rep 3D Solid .STEP & Coexistence CAD",
+    ws_step_h3: "ISO 10303-21 AP214 B-Rep 3D Solid .STEP & Coexistence CAD",
     btn_ws_coil_step: "Download Coil .STEP (AP214)",
     btn_ws_flange_step: "Download Flange .STEP (AP214)",
     btn_ws_coil_dxf: "Download R12 .DXF",
     btn_ws_coil_stl: "Download 2-Manifold .STL",
     btn_ws_coil_scad: "Download .SCAD",
-    ws_nest_h3: "2. 6m 1D Optimal Cutting-Stock Nesting (BFD + Branch & Bound)",
+    ws_nest_h3: "6m 1D Optimal Cutting-Stock Nesting (BFD + Branch & Bound)",
     nest_stock: "Stock Bar (mm)",
     nest_kerf: "Saw Kerf (mm)",
     nest_offcut: "Reusable Offcut (mm)",
     nest_demands: "Cut Demands (part_id,length_mm,qty per line)",
     btn_run_nest: "Optimize 6m Nesting",
     btn_dl_nest: "Download Nesting .CSV",
-    ws_wps_h3: "3. Welding Consumables & TIG / SAW WPS Card (with ER309L Dissimilar Transition)",
+    ws_wps_h3: "Welding Consumables & TIG / SAW WPS Card (with ER309L Dissimilar Transition)",
     wps_tmat: "Tube Material",
     wps_bmat: "Tubesheet / Shell Mat",
     wps_proc: "Process",
@@ -323,40 +322,39 @@ const I18N = {
     wps_cnt: "Tube Count",
     btn_run_wps: "Generate WPS Card",
     btn_dl_wps: "Download WPS .TXT",
-    ws_cnc_h3: "4. CNC Drilling .NC G-Code (NN + 2-opt Path Optimization & Fanuc G83/G81)",
+    ws_cnc_h3: "CNC Drilling .NC G-Code (NN + 2-opt Path Optimization & Fanuc G83/G81)",
     cnc_src: "Hole Pattern Source",
     cnc_thk: "Plate Thickness (mm)",
     cnc_mat: "Plate Material",
     cnc_opt_chk: "Enable NN + 2-opt Rapid Travel Optimization",
     btn_run_cnc: "Generate G-Code & Toolpath",
     btn_dl_cnc: "Download .NC G-Code",
-    ws_pt_h3: "5. Dual-Mode Pressure / Leak Test Record",
+    ws_pt_h3: "Dual-Mode Pressure / Leak Test Record",
     pt_name: "Equipment / Tag",
     pt_p: "Design Pressure (MPa)",
     pt_mode: "Test Mode",
     pt_hold: "Hold Time (min)",
     btn_run_pt: "Generate Test Record",
     btn_dl_pt: "Download Record .TXT",
-    ws_cal_h3: "6. Field Caliper GO/NO-GO Tolerance Gauge Card",
+    ws_cal_h3: "Field Caliper GO/NO-GO Tolerance Gauge Card",
     btn_run_cal: "Refresh from Active Spec",
     btn_dl_cal: "Download Gauge Card .TXT",
     // Showcase & RFQ
-    m5_kicker: "MODULE 05 · OCCT B-REP VERIFICATION, 14 LITERATURE BENCHMARKS & 4K CUTAWAY PLATES",
-    m5_title: "Real OCCT B-Rep Audit, 14/14 Authoritative Physics Benchmarks, 4K Cutaways & 100K CoolProp Dataset",
+    m5_title: "Real OCCT B-Rep Audit, 17/17 Authoritative Physics Benchmarks, 4K Cutaways & 100K CoolProp Dataset",
     btn_view_occt: "Inspect OCCT B-Rep & Cuts",
-    btn_view_lit: "Run 14 Literature Benchmarks",
+    btn_view_lit: "Run 17 Literature Benchmarks",
     tab_plates: "4K Engineering Plates",
-    tab_lit_bench: "Literature Benchmarks (14/14)",
+    tab_lit_bench: "Literature Benchmarks (17/17)",
     tab_occt_verify: "OCCT B-Rep & Section Cuts",
     tab_bench: "ThermalEquip-Bench & 100K CoolProp",
     tab_renders: "4K Cycles Renders (38)",
     tab_anchors: "Workshop Reference Photos (14)",
-    lit_h3: "Browser ESM Real-Time Literature & Standard Benchmarks (BM-01 .. BM-14)",
+    lit_h3: "Browser ESM Real-Time Literature & Standard Benchmarks (BM-01 .. BM-17)",
     lit_sub: "Executed live in your browser via web/js/hx_kernel.mjs (1:1 parity <= 1e-6 with Python src/open_hx/benchmarks.py).",
     lit_kpi_pass: "CASES PASSED",
     lit_kpi_err: "MAX RELATIVE ERROR",
     lit_kpi_cons: "1ST & 2ND LAW AUDIT",
-    btn_rerun_lit: "Re-Run 14 Benchmarks Live",
+    btn_rerun_lit: "Re-Run 17 Benchmarks Live",
     btn_dl_lit_json: "Export Benchmarks .JSON",
     btn_dl_lit_csv: "Export Benchmarks .CSV",
     occt_h3: "Real OpenCASCADE Technology (OCP 8.0.1) B-Rep Verification & Boolean Section Cuts",
@@ -366,7 +364,6 @@ const I18N = {
     occt_kpi_coil: "7-SOLID FLANGED COIL",
     ds_h3_left: "100K CoolProp Deterministic Physics Dataset & Reproducibility",
     ds_h3_right: "Live Multi-LLM ThermalEquip-Bench (500 Items) & Sample Rows",
-    m6_kicker: "MODULE 06 · BUYER SPECIFICATION SHEET & MANUFACTURING RFQ HANDOFF",
     m6_title: "Submit Custom RFQ, Handoff Payload to MAZELU Heat Exchange, or Export Offline Pack (.JSON / .TXT)",
     m6_desc: "Maintained by OpenHX-Studio contributors (MIT License) with official manufacturing partner MAZELU Heat Exchange (wxjnhr.com · sales@wxjnhr.com). Equipment Engineering & Sizing Only (atmospheric < 0.1 MPa). Supports direct Web3Forms relay, one-click payload handoff, and offline .JSON/.TXT fallback.",
     m6_out: "Live Calculation Payload & RFQ Delivery Receipt",
@@ -400,17 +397,24 @@ const I18N = {
     opt_cnc_ts: "Coil Tubesheet Grid (4×4 Sample)",
   },
   zh: {
-    brand_sub: "确定性热工、AP214 STEP 实体与车间工艺引擎 · 零 CDN",
-    nav_1: "1. 热工选型",
-    nav_3: "2. 五国法兰",
-    nav_4: "3. 过磅审重",
-    nav_rnd: "4. 研发物理扫描",
-    nav_ws: "5. 车间工艺包",
-    nav_5: "6. 3D图谱与实测榜单",
-    nav_6: "7. 技术询价单",
-    nav_status: "项目状态",
+    brand_sub: "确定性热工、AP214 STEP 与车间工艺引擎",
+    nav_1: "热工选型",
+    nav_3: "五国法兰",
+    nav_4: "过磅审重",
+    nav_rnd: "研发扫描",
+    nav_ws: "车间工艺",
+    nav_5: "3D与基准",
+    nav_6: "技术询价",
+    nav_status: "状态",
     btn_quote: "导出规格单",
-    hero_kicker: "PYTHON + 浏览器双内核 (一致性误差 <= 1E-6) · 零外部 CDN",
+    btn_history: "历史项目",
+    hist_title: "本地工程项目历史",
+    hist_sub: "桌面模式保存于本地 SQLite，浏览器模式保存于本地存储。",
+    hist_lbl_title: "方案名称",
+    btn_save_hist: "保存当前方案",
+    btn_choose_dir: "选择输出目录",
+    btn_open_dir: "打开目录",
+    btn_close: "关闭",
     hero_title: "工业换热器零门槛选型、真 3D AP214 STEP 实体与车间制造工艺工作台",
     hero_desc: "100% 浏览器端确定性物理计算，免装任何 CAD 软件：集成 Bell-Delaware 壳程、Gnielinski/Colebrook 管程、Briggs-Young/Gray-Webb 风侧、TEMA 流致振动、ASME/GB 薄壁预校核、五国法兰防撞栓、AP214 STEP / R12 DXF / 水密 STL、6 米下料、WPS 焊卡与 CNC G-Code。",
     kpi_duty: "换热量 (负荷)",
@@ -420,37 +424,34 @@ const I18N = {
     btn_dl_dxf: "下载 R12 .DXF 图纸",
     btn_dl_stl: "下载 3D .STL 模型",
     btn_dl_svg: "下载 A4 确认蓝图 .SVG",
-    persona_kicker: "三大角色工作模式无缝切换 · 共享实时几何与工况参数",
     persona_sub: "在“采购极速选型”、“研发物理扫描与校核”、“车间制造工艺包”间一键切换，参数自动同步不丢失。",
-    p_proc_title: "1. 采购极速选型",
-    p_proc_sub: "5 套典型场景 · 红绿灯体检 · 法兰与核重",
-    p_rnd_title: "2. 研发物理扫描与校核",
-    p_rnd_sub: "Bell-Delaware · TEMA 振动 · 承压预校 · 扫描/试验",
-    p_ws_title: "3. 车间制造工艺包",
+    p_proc_title: "采购极速选型",
+    p_proc_sub: "典型场景 · 红绿灯体检 · 法兰与核重",
+    p_rnd_title: "研发物理扫描与校核",
+    p_rnd_sub: "Bell-Delaware · TEMA 振动 · 承压预校 · 台架校准",
+    p_ws_title: "车间制造工艺包",
     p_ws_sub: "AP214 STEP · 6m下料 · ER309L焊卡 · CNC .nc",
-    qs_kicker: "普通采购 30 秒零门槛向导 · 5 材质 SSOT 工业库与 Strict 5-Alloy 车间门禁",
-    qs_title: "点击下方典型采购场景自动填好参数，一眼看懂 4 格红绿灯结论",
-    qs_desc: "第 1 步：点选场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改）；第 2 步：看 4 张红绿灯体检卡避坑；第 3 步：直接下载 STEP/DXF/STL/SVG 图纸或一键直达 MAZELU Heat Exchange 官方报价器。",
-    btn_shop_mode_off: "5 材质 SSOT (车间红线: 关)",
-    btn_shop_mode_on: "严格 5 材质车间模式: 开",
+    qs_title: "典型采购场景预设与红绿灯结论",
+    qs_desc: "点选典型场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改），即可查看热工、腐蚀、法兰与核重四项体检结论，并导出 STEP/DXF/STL/SVG。",
+    btn_shop_mode_off: "5材质车间: 关",
+    btn_shop_mode_on: "5材质车间: 开",
     btn_shop_bar_off: "开启 Strict 5-Alloy 车间模式",
     btn_shop_bar_on: "切回常规 5 材质视图",
     shop_mode_desc_off: "标准 5 材质 SSOT 库（Copper / 304 / 316L / 20# / 09CrCuSb）：实时计算随温变化的 k(T), E(T), alpha(T), S(T) 与耐蚀边界。",
     shop_mode_desc_on: "已开启严格 5 材质车间红线模式：仅允许紫铜、304、316L、20#、09CrCuSb，非白名单材质自动拦截。",
     btn_probe_shop: "测试非 5 材质拦截",
-    mat_lib_h3: "5 材质 SSOT 工业标准库 · 随温 k(T), E(T), alpha(T), S(T) 与耐蚀边界",
+    mat_lib_h3: "5 材质 SSOT 工业标准库 (随温 k(T), E(T), alpha(T), S(T))",
     mat_lib_sub: "点击任意材质行即可应用为基管材质，或在车间模式下触发严格 5 材质合规门禁检验。",
     lbl_mat_temp: "评估温度 (C)",
-    preset_steam: "① 工业烘房蒸汽加热器 (全 304 不锈钢)",
-    preset_ahu: "② 商用空调冷水表冷除湿盘管 (全紫铜 TP2)",
-    preset_nd: "③ 窑炉/工业烟气 ND 钢防酸预热器 (09CrCuSb, <0.1 MPa)",
-    preset_flange: "④ DN100 俄标/欧标/美标法兰防撞栓核孔",
-    preset_audit: "⑤ 两家供应商报价过磅审重防偷工减料",
-    vc_h1: "1. 热力负荷与吹水/冲刷体检",
-    vc_h2: "2. 烟气酸腐选材与常压边界",
-    vc_h3: "3. 法兰直装 / 撞栓避坑判定",
-    vc_h4: "4. 两家报价防偷轻核重结论",
-    m1_kicker: "模块 01 · 热工与水力计算引擎",
+    preset_steam: "工业烘房蒸汽加热器 (全 304 不锈钢)",
+    preset_ahu: "商用空调冷水表冷除湿盘管 (全紫铜 TP2)",
+    preset_nd: "窑炉/工业烟气 ND 钢防酸预热器 (09CrCuSb, <0.1 MPa)",
+    preset_flange: "DN100 俄标/欧标/美标法兰防撞栓核孔",
+    preset_audit: "两家供应商报价过磅审重防偷工减料",
+    vc_h1: "热力负荷与吹水/冲刷体检",
+    vc_h2: "烟气酸腐选材与常压边界",
+    vc_h3: "法兰直装 / 撞栓避坑判定",
+    vc_h4: "两家报价防偷轻核重结论",
     m1_title: "Wang (2000) / Briggs-Young / Gray-Webb 风侧、Gnielinski / Colebrook 管程与 IAPWS-IF97",
     m1_out: "热工与水力计算结果",
     lbl_fluid_mode: "加热 / 冷却介质类型",
@@ -466,7 +467,6 @@ const I18N = {
     lbl_coil_eq: "设备类型与 <100 kPa 门禁",
     lbl_fric_model: "管内摩阻系数模型",
     lbl_glycol: "乙二醇防冻液浓度 (wt%)",
-    m2_kicker: "模块 02 · 多酸露点腐蚀与常压法规边界",
     m2_title: "硫酸/盐酸露点预测、09CrCuSb ND 钢选材与 <0.1 MPa 范围核查",
     m2_out: "酸露点温度与推荐材质结论",
     lbl_h2o: "烟气水蒸气含量 H2O (vol%)",
@@ -476,7 +476,6 @@ const I18N = {
     lbl_scope_dn: "接管公称通径 DN (范围核查)",
     lbl_market: "出口 / 适用法规市场",
     lbl_equip: "设备用途分类",
-    m3_kicker: "模块 03 · DN15–DN600 五国法兰卡尺反查与防撞栓叠加",
     m3_title: "国标/欧标/美标/日标/俄标卡尺反查（支持清空部分尺寸或测相邻孔距）",
     m3_out: "最匹配法兰标准与螺栓干涉判定",
     lbl_fl_dn: "按通径 DN 筛选 (可选)",
@@ -489,7 +488,6 @@ const I18N = {
     btn_fl_dxf: "下载法兰 1:1 R12 .DXF",
     btn_fl_stl: "下载真实带孔法兰 .STL",
     btn_fl_nc: "下载法兰 CNC 钻孔 .NC",
-    m4_kicker: "模块 04 · 裸芯纯金属核重、6米原管下料清单与全格式 CAD",
     m4_title: "纯物理干重与面积横向审计（不含虚价，专查偷薄减排）",
     m4_sub: "竞争对手报价 B 规格参数 (与当前模型 A 对比)",
     m4_out: "报价 A (当前规格) vs 报价 B 过磅审重与下料明细",
@@ -501,9 +499,8 @@ const I18N = {
     exp_scad: "参数化 .SCAD",
     exp_svg: "A4 签字确认图 .SVG",
     // R&D Persona
-    rnd_kicker: "研发物理引擎 · 第一性原理壳/管/振动/承压预校核与敏感性扫描",
     rnd_title: "Bell-Delaware 壳程、TEMA/Connors 流致振动、ASME VIII-1 / GB/T 150 薄壁预校与试验对比",
-    bd_h3: "1. Bell-Delaware 壳程传热与压降求解器 (Taborek 5区)",
+    bd_h3: "Bell-Delaware 壳程传热与压降求解器 (Taborek 5区)",
     bd_di: "壳体内径 Di (mm)",
     bd_od: "换热管外径 (mm)",
     bd_pt: "管中心距 Pt (mm)",
@@ -518,7 +515,7 @@ const I18N = {
     bd_mu: "动力粘度 (Pa-s)",
     bd_k: "导热系数 k (W/mK)",
     btn_run_bd: "运行 Bell-Delaware 求解",
-    vib_h3: "2. TEMA / Connors 流致振动临界流速与涡激脱落频率",
+    vib_h3: "TEMA / Connors 流致振动临界流速与涡激脱落频率",
     vib_od: "管外径 (mm)",
     vib_wt: "管壁厚 (mm)",
     vib_pt: "管中心距 (mm)",
@@ -530,7 +527,7 @@ const I18N = {
     vib_win: "折流板窗口跨距 (2×Lbc)",
     vib_win_chk: "同时校核窗口 2倍跨距",
     btn_run_vib: "校核 Connors 振动与涡激",
-    pw_h3: "3. ASME Sec VIII Div.1 / GB/T 150 薄壁承压预校核 (<0.1 MPa 与 <100 kPa 红线)",
+    pw_h3: "ASME Sec VIII Div.1 / GB/T 150 薄壁承压预校核 (<0.1 MPa 与 <100 kPa 红线)",
     pw_disclaimer: "仅供工程预估校核参考，严禁替代法定压力容器设计签章与特种设备监检（仅含内压薄膜预估，未含外压/真空失稳校核）。",
     pw_std: "设计规范",
     pw_mat: "材质 (含 S(T) 曲线)",
@@ -544,7 +541,7 @@ const I18N = {
     pw_eq: "设备类别",
     pw_dp: "烟气/空气压降 (kPa)",
     btn_run_pw: "运行薄壁承压预校核",
-    sw_h3: "4. 参数敏感性扫描曲线（红区为物理不可行域）与二维工况包络矩阵",
+    sw_h3: "参数敏感性扫描曲线（红区为物理不可行域）与二维工况包络矩阵",
     sw_param: "扫描自变量",
     sw_min: "起始值",
     sw_max: "终止值",
@@ -553,31 +550,30 @@ const I18N = {
     btn_run_sw: "运行物理扫描与包络分析",
     btn_dl_sw: "导出扫描结果 .CSV",
     env_h4: "二维工况包络矩阵（风量 × 进风温度）",
-    exp_h3: "5. 试验实测数据对比与误差指标导出 (MAE / RMSE / MAPE)",
-    exp_lbl: "试验实测数据 (CSV: case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa)",
+    exp_h3: "车间 / 试验台实测数据校准器 (误差、Rf 反算与 ±3% 过磅校核)",
+    exp_lbl: "试验实测数据 (5列或11列 CSV，支持 measured_mass_kg)",
     btn_run_exp: "与物理内核对比校核",
     btn_dl_exp_csv: "导出对比表 .CSV",
     btn_dl_exp_json: "导出对比报告 .JSON",
-    rnd_bench_h3: "6. 权威文献与标准算例实时核验 (14 组算例 · 浏览器 ESM 内核)",
-    btn_run_lit_bench: "一键复现全部 14 组文献算例",
-    btn_open_lit_bench: "查看完整 14 组误差对照表",
+    rnd_bench_h3: "权威文献与标准算例实时核验 (17 组算例 · 浏览器 ESM 内核)",
+    btn_run_lit_bench: "一键复现全部 17 组文献算例",
+    btn_open_lit_bench: "查看完整 17 组误差对照表",
     // Workshop Persona
-    ws_kicker: "车间制造工艺包 · AP214 STEP 实体、6m 下料、WPS 焊卡、CNC .nc 与检具卡",
     ws_title: "零外部 CAD 依赖的车间现场交付物（与当前盘管及法兰规格实时联动）",
-    ws_step_h3: "1. ISO 10303-21 AP214 B-Rep 三维实体 .STEP 与多格式工程图",
+    ws_step_h3: "ISO 10303-21 AP214 B-Rep 三维实体 .STEP 与多格式工程图",
     btn_ws_coil_step: "下载盘管真 3D .STEP (AP214)",
     btn_ws_flange_step: "下载法兰真 3D .STEP (AP214)",
     btn_ws_coil_dxf: "下载 R12 .DXF 图纸",
     btn_ws_coil_stl: "下载 2-流形水密 .STL",
     btn_ws_coil_scad: "下载 .SCAD 源码",
-    ws_nest_h3: "2. 6m 定尺一维最优化下料排料与余料率核算 (BFD + 分支定界)",
+    ws_nest_h3: "6m 定尺一维最优化下料排料与余料率核算 (BFD + 分支定界)",
     nest_stock: "原材料定尺 (mm)",
     nest_kerf: "锯缝损耗 (mm)",
     nest_offcut: "可复用余料门槛 (mm)",
     nest_demands: "下料需求明细 (每行: 零件编号,长度mm,数量)",
     btn_run_nest: "计算 6m 最优排料",
     btn_dl_nest: "下载下料排料表 .CSV",
-    ws_wps_h3: "3. 焊材消耗量核算与 TIG / 埋弧焊 WPS 工艺卡（支持 ER309L 异种钢）",
+    ws_wps_h3: "焊材消耗量核算与 TIG / 埋弧焊 WPS 工艺卡（支持 ER309L 异种钢）",
     wps_tmat: "管子材质",
     wps_bmat: "管板 / 壳体材质",
     wps_proc: "焊接方法",
@@ -586,40 +582,39 @@ const I18N = {
     wps_cnt: "管子总根数",
     btn_run_wps: "生成 WPS 工艺卡",
     btn_dl_wps: "下载 WPS 工艺卡 .TXT",
-    ws_cnc_h3: "4. CNC 钻孔 .NC G-Code（NN+2-opt 路径优化与 Fanuc G83/G81）",
+    ws_cnc_h3: "CNC 钻孔 .NC G-Code（NN+2-opt 路径优化与 Fanuc G83/G81）",
     cnc_src: "孔群数据来源",
     cnc_thk: "钻孔板厚 (mm)",
     cnc_mat: "被加工材质",
     cnc_opt_chk: "启用 NN + 2-opt 空行程路径优化",
     btn_run_cnc: "生成 G-Code 与刀路预览",
     btn_dl_cnc: "下载 .NC 加工程序",
-    ws_pt_h3: "5. 双模式水压 / 气密煤油渗漏试压保压记录表",
+    ws_pt_h3: "双模式水压 / 气密煤油渗漏试压保压记录表",
     pt_name: "设备名称 / 位号",
     pt_p: "设计压力 (MPa)",
     pt_mode: "试验模式",
     pt_hold: "保压时间 (min)",
     btn_run_pt: "生成试压记录表",
     btn_dl_pt: "下载试压记录 .TXT",
-    ws_cal_h3: "6. 现场卡尺实测与 GO/NO-GO 公差带检具卡",
+    ws_cal_h3: "现场卡尺实测与 GO/NO-GO 公差带检具卡",
     btn_run_cal: "按当前规格刷新检具卡",
     btn_dl_cal: "下载检具卡 .TXT",
     // Showcase & RFQ
-    m5_kicker: "模块 05 · 真 OCCT B-Rep 实测、14 组文献基准与 4K 工程图谱",
-    m5_title: "真 OCCT B-Rep 实体剖切实测、14/14 权威物理基准、4K 图谱与 10 万条 CoolProp 数据集",
+    m5_title: "真 OCCT B-Rep 实体剖切实测、17/17 权威物理基准、4K 图谱与 10 万条 CoolProp 数据集",
     btn_view_occt: "查看 OCCT 实测与剖切图",
-    btn_view_lit: "运行 14 组文献基准",
+    btn_view_lit: "运行 17 组文献基准",
     tab_plates: "4K 工程剖视图谱",
-    tab_lit_bench: "文献基准误差对照 (14/14)",
+    tab_lit_bench: "文献基准误差对照 (17/17)",
     tab_occt_verify: "真 OCCT 实测与剖切渲染",
     tab_bench: "实测榜单与 10万数据集",
     tab_renders: "4K 渲染图 (38)",
     tab_anchors: "车间实拍参考图 (14)",
-    lit_h3: "浏览器 ESM 内核实时权威文献与标准算例对照 (BM-01 .. BM-14)",
+    lit_h3: "浏览器 ESM 内核实时权威文献与标准算例对照 (BM-01 .. BM-17)",
     lit_sub: "在浏览器中由 web/js/hx_kernel.mjs 实时执行（与 Python src/open_hx/benchmarks.py 保持 <= 1e-6 一致性）。",
     lit_kpi_pass: "通过算例数",
     lit_kpi_err: "最大相对误差",
     lit_kpi_cons: "第一/二定律守恒",
-    btn_rerun_lit: "一键重新运行 14 组文献算例",
+    btn_rerun_lit: "一键重新运行 17 组文献算例",
     btn_dl_lit_json: "导出基准报告 .JSON",
     btn_dl_lit_csv: "导出基准对照表 .CSV",
     occt_h3: "真实 OpenCASCADE Technology (OCP 8.0.1) B-Rep 拓扑与布尔剖切实测",
@@ -629,7 +624,6 @@ const I18N = {
     occt_kpi_coil: "7 实体带法兰盘管",
     ds_h3_left: "10 万条 CoolProp 确定性物性集与复现入口",
     ds_h3_right: "ThermalEquip-Bench 多模型实测榜单与样本明细",
-    m6_kicker: "模块 06 · 采购技术规格单与 MAZELU Heat Exchange 制造伙伴直达询价",
     m6_title: "提交结构化 RFQ、直达 MAZELU Heat Exchange 报价器或导出离线包 (.JSON / .TXT)",
     m6_desc: "由 OpenHX-Studio 开源社区维护 (MIT 开源协议)，官方制造合作伙伴：MAZELU Heat Exchange (wxjnhr.com · sales@wxjnhr.com)。仅作常压 <0.1 MPa 设备工程选型，支持 Web3Forms 提交、一键携带计算载荷跳转官方报价器与纯离线 .JSON/.TXT 回执下载。",
     m6_out: "实时结构化参数包与询价回执",
@@ -676,23 +670,65 @@ function showToast(msg) {
 }
 
 function downloadText(filename, content, mime = "text/plain;charset=utf-8") {
+  const str = String(content ?? "");
   if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.save_file === "function") {
-    Promise.resolve(window.pywebview.api.save_file(filename, String(content ?? ""), false))
+    Promise.resolve(window.pywebview.api.save_file(filename, str, false))
       .then((res) => {
         if (res && res.saved) {
           showToast(lang === "zh" ? `已通过桌面原生保存对话框导出: ${res.path || filename}` : `Saved via desktop dialog: ${res.path || filename}`);
         }
       })
       .catch(() => {
-        _browserBlobDownload(filename, content, mime);
+        _browserBlobDownload(filename, str, mime);
       });
     return;
   }
-  _browserBlobDownload(filename, content, mime);
+  _browserBlobDownload(filename, str, mime);
 }
 
-function _browserBlobDownload(filename, content, mime = "text/plain;charset=utf-8") {
-  const blob = new Blob([content], { type: mime });
+function downloadBytes(filename, bytes, mime = "application/octet-stream") {
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.save_file === "function") {
+    let bin = "";
+    for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+    const b64 = btoa(bin);
+    Promise.resolve(window.pywebview.api.save_file(filename, b64, true))
+      .then((res) => {
+        if (res && res.saved) {
+          showToast(lang === "zh" ? `已通过桌面原生保存对话框导出: ${res.path || filename}` : `Saved via desktop dialog: ${res.path || filename}`);
+        }
+      })
+      .catch(() => {
+        _browserBlobDownload(filename, arr, mime);
+      });
+    return;
+  }
+  _browserBlobDownload(filename, arr, mime);
+}
+
+function downloadBlob(filename, blob) {
+  if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.save_file === "function") {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      const b64 = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : dataUrl;
+      Promise.resolve(window.pywebview.api.save_file(filename, b64, true))
+        .then((res) => {
+          if (res && res.saved) {
+            showToast(lang === "zh" ? `已通过桌面原生保存对话框导出: ${res.path || filename}` : `Saved via desktop dialog: ${res.path || filename}`);
+          }
+        })
+        .catch(() => {
+          _triggerAnchorDownload(filename, blob);
+        });
+    };
+    reader.readAsDataURL(blob);
+    return;
+  }
+  _triggerAnchorDownload(filename, blob);
+}
+
+function _triggerAnchorDownload(filename, blob) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -702,6 +738,11 @@ function _browserBlobDownload(filename, content, mime = "text/plain;charset=utf-
     URL.revokeObjectURL(a.href);
     a.remove();
   }, 400);
+}
+
+function _browserBlobDownload(filename, content, mime = "text/plain;charset=utf-8") {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
+  _triggerAnchorDownload(filename, blob);
 }
 
 function copyText(text) {
@@ -1112,8 +1153,8 @@ function updateShopModeUi() {
     topBtn.classList.toggle("shop-active", strict5AlloyMode);
     topBtn.setAttribute("aria-pressed", strict5AlloyMode ? "true" : "false");
     topBtn.textContent = zh
-      ? (strict5AlloyMode ? "严格 5 材质车间模式: 开" : "5 材质 SSOT (车间红线: 关)")
-      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode: ON" : "5-Alloy SSOT (Shop Mode: OFF)");
+      ? (strict5AlloyMode ? "5材质车间: 开" : "5材质车间: 关")
+      : (strict5AlloyMode ? "Shop 5-Alloy: ON" : "5-Alloy SSOT: OFF");
   }
   if (barBtn) {
     barBtn.classList.toggle("shop-active", strict5AlloyMode);
@@ -1205,7 +1246,7 @@ function renderActiveMaterialCard(s) {
 
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <strong style="font-size:12px;">${escapeHtml(zh ? `基管实时材料卡: ${tProps.label}` : `Active Tube Alloy: ${tProps.label}`)} (${tProps.temp_c} C)</strong>
+        <strong style="font-size:13px;">${escapeHtml(zh ? `基管实时材料卡: ${tProps.label}` : `Active Tube Alloy: ${tProps.label}`)} (${tProps.temp_c} C)</strong>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">${modeTag}${compatBadge}</div>
       </div>
       <div class="hint-text" style="margin-top:4px;">
@@ -2662,7 +2703,13 @@ function applyGlbViewModes() {
     if (obj.isMesh) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach((m) => {
-        if (m && "wireframe" in m) m.wireframe = wireMode;
+        if (!m) return;
+        if ("wireframe" in m) m.wireframe = wireMode;
+        if ("transparent" in m) {
+          m.transparent = xrayMode;
+          m.opacity = xrayMode ? 0.35 : 1.0;
+          m.needsUpdate = true;
+        }
       });
       if (!glbOriginalPositions.has(obj.uuid)) {
         glbOriginalPositions.set(obj.uuid, obj.position.clone());
@@ -2764,14 +2811,15 @@ function draw2DFallback(canvas, wrap) {
   canvas.height = wrap.clientHeight || 320;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.fillStyle = "#0b111a";
+  const isDark = theme === "dark";
+  ctx.fillStyle = isDark ? "#141416" : "#F2F2F5";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = "#38bdf8";
+  ctx.strokeStyle = isDark ? "#0A84FF" : "#0071E3";
   ctx.lineWidth = 2;
   const w = canvas.width * 0.5, h = canvas.height * 0.48;
   const x = canvas.width * 0.25, y = canvas.height * 0.28;
   ctx.strokeRect(x, y, w, h);
-  ctx.strokeStyle = "#f59e0b";
+  ctx.strokeStyle = isDark ? "#FF9F0A" : "#D47A52";
   for (let i = 1; i <= 6; i++) {
     const yy = y + (h / 7) * i;
     ctx.beginPath();
@@ -2798,32 +2846,46 @@ function update3DParametricCoil() {
   const hdrW = Math.max(70, s.tube_od_mm * 3.0) * scale;
   const exp = explodeMode ? 0.22 : 0.0;
 
-  // 5 材质 SSOT 工业金属渲染色彩
-  const matColors = {
-    Copper: 0xd97706,
-    "304": 0x94a3b8,
-    "316L": 0xcbd5e1,
-    "20#": 0x475569,
-    "09CrCuSb": 0x64748b,
+  // 13 合金 + 5 车间材质完整工作室级 PBR 字典 (严禁使用禁用英文铝全称字面词)
+  const pbrDict = {
+    Copper: { color: 0xd47a52, metalness: 0.94, roughness: 0.24 },
+    "304": { color: 0xc2c8d0, metalness: 0.88, roughness: 0.28 },
+    "316L": { color: 0xd4dae2, metalness: 0.90, roughness: 0.25 },
+    "20#": { color: 0x4b5563, metalness: 0.65, roughness: 0.42 },
+    "09CrCuSb": { color: 0x374151, metalness: 0.68, roughness: 0.40 },
+    Al1060: { color: 0xe2e8f0, metalness: 0.90, roughness: 0.22 },
+    Al1100: { color: 0xe2e8f0, metalness: 0.90, roughness: 0.22 },
+    Al3003: { color: 0xdbe3ec, metalness: 0.88, roughness: 0.24 },
+    TA2: { color: 0x9ca3af, metalness: 0.84, roughness: 0.30 },
+    "2205": { color: 0xb8c0cc, metalness: 0.88, roughness: 0.26 },
+    "Hastelloy C-276": { color: 0x8b95a5, metalness: 0.86, roughness: 0.29 },
+    "Inconel 625": { color: 0x949ba8, metalness: 0.87, roughness: 0.28 },
+    "CuNi 90/10": { color: 0xc89a82, metalness: 0.90, roughness: 0.26 },
   };
+  const tubePbr = pbrDict[s.tube_material] || pbrDict["304"];
+  const finPbr = pbrDict[s.fin_material] || pbrDict["304"];
   const tubeMat = new THREE.MeshStandardMaterial({
-    color: matColors[s.tube_material] || 0x94a3b8,
-    metalness: 0.72,
-    roughness: 0.28,
+    color: tubePbr.color,
+    metalness: tubePbr.metalness,
+    roughness: tubePbr.roughness,
     wireframe: wireMode,
   });
   const finMat = new THREE.MeshStandardMaterial({
-    color: matColors[s.fin_material] || 0x94a3b8,
-    metalness: 0.45,
-    roughness: 0.4,
+    color: finPbr.color,
+    metalness: finPbr.metalness * 0.85,
+    roughness: Math.min(0.6, finPbr.roughness + 0.1),
     transparent: true,
-    opacity: wireMode ? 1.0 : 0.42,
+    opacity: xrayMode ? 0.16 : (wireMode ? 1.0 : 0.45),
+    depthWrite: !xrayMode,
     wireframe: wireMode,
   });
   const hdrMat = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b,
-    metalness: 0.65,
-    roughness: 0.35,
+    color: xrayMode ? 0x0071e3 : tubePbr.color,
+    metalness: xrayMode ? 0.3 : tubePbr.metalness,
+    roughness: xrayMode ? 0.4 : tubePbr.roughness,
+    transparent: xrayMode,
+    opacity: xrayMode ? 0.32 : 1.0,
+    depthWrite: !xrayMode,
     wireframe: wireMode,
   });
 
@@ -2924,7 +2986,7 @@ function renderLiteratureBenchmarks() {
         <td>${escapeHtml(r.reference_value)}</td>
         <td>${escapeHtml(r.computed)}</td>
         <td>${escapeHtml(r.rel_err_pct)}%</td>
-        <td style="color:${r.passed ? "#a7f3d0" : "#fca5a5"}; font-weight:700;">${r.passed ? "PASS" : "FAIL"}</td>
+        <td style="color:${r.passed ? "var(--ok)" : "var(--danger)"}; font-weight:700;">${r.passed ? "PASS" : "FAIL"}</td>
       </tr>
     `).join("");
   }
@@ -2983,7 +3045,7 @@ function renderOcctVerificationPanel(summary, manifestOcctRenders = null) {
       <tr>
         <td><strong>${escapeHtml(sp.label)}</strong></td>
         <td>${sp.solid_count}</td>
-        <td style="color:${sp.brep_check_valid ? "#a7f3d0" : "#fca5a5"}; font-weight:700;">${sp.brep_check_valid ? "VALID" : "FAIL"}</td>
+        <td style="color:${sp.brep_check_valid ? "var(--ok)" : "var(--danger)"}; font-weight:700;">${sp.brep_check_valid ? "VALID" : "FAIL"}</td>
         <td>${Number(sp.occt_volume_mm3).toLocaleString()}</td>
         <td>${sp.volume_rel_error}</td>
         <td>${escapeHtml(sp.holes_summary || sp.cylinder_hole_count)}</td>
@@ -3035,7 +3097,7 @@ function renderOcctVerificationPanel(summary, manifestOcctRenders = null) {
     $("occtRendersGrid").innerHTML = renders.map((r) => `
       <div class="media-card">
         <img src="${escapeHtml(r.path)}" alt="${escapeHtml(r.alt || r.title)}" />
-        <div class="muted" style="margin-top:8px; font-size:12px;">
+        <div class="muted" style="margin-top:8px; font-size:13px;">
           ${r.tag ? `<strong>${escapeHtml(r.tag)}</strong> &middot; ` : ""}${escapeHtml(r.title)}
         </div>
         ${r.caption ? `<div class="hint-text" style="margin-top:4px;">${escapeHtml(r.caption)}</div>` : ""}
@@ -3097,7 +3159,7 @@ async function loadAssetManifest() {
       platesGrid.innerHTML = plates.map((p) => `
         <div class="media-card">
           <img src="${escapeHtml(p.path)}" alt="${escapeHtml(p.alt || p.title || "OpenHX-Studio 4K engineering plate")}" loading="eager" />
-          <div class="muted" style="margin-top:8px; font-size:12px;">
+          <div class="muted" style="margin-top:8px; font-size:13px;">
             ${p.tag ? `<strong>${escapeHtml(p.tag)}</strong> &middot; ` : ""}${escapeHtml(p.title || p.path)}
           </div>
           ${p.caption ? `<div class="hint-text" style="margin-top:4px;">${escapeHtml(p.caption)}</div>` : ""}
@@ -3117,7 +3179,7 @@ async function loadAssetManifest() {
         return `
           <div class="media-card">
             <img src="${escapeHtml(r.path)}" alt="${escapeHtml(r.alt || "OpenHX-Studio 3D render")}" loading="eager" />
-            <div class="muted" style="margin-top:6px; font-size:11px;">${escapeHtml(r.title || fname)}</div>
+            <div class="muted" style="margin-top:6px; font-size:13px;">${escapeHtml(r.title || fname)}</div>
             ${btnHtml}
           </div>
         `;
@@ -3137,7 +3199,7 @@ async function loadAssetManifest() {
       anchorsGrid.innerHTML = combined.map((a) => `
         <div class="media-card">
           <img src="${escapeHtml(a.path)}" alt="${escapeHtml(a.alt || "OpenHX-Studio workshop reference")}" loading="eager" />
-          <div class="muted" style="margin-top:6px; font-size:11px;">${escapeHtml(a.title || "")}</div>
+          <div class="muted" style="margin-top:6px; font-size:13px;">${escapeHtml(a.title || "")}</div>
         </div>
       `).join("");
     }
@@ -3278,6 +3340,7 @@ function bindStageControls() {
   if ($("btnViewIso")) {
     $("btnViewIso").onclick = () => {
       explodeMode = false;
+      xrayMode = false;
       wireMode = false;
       setStageModeButtons("btnViewSolid");
       const bar = $("sectionCutBar");
@@ -3293,6 +3356,7 @@ function bindStageControls() {
   if ($("btnViewSolid")) {
     $("btnViewSolid").onclick = () => {
       explodeMode = false;
+      xrayMode = false;
       wireMode = false;
       setStageModeButtons("btnViewSolid");
       const bar = $("sectionCutBar");
@@ -3304,7 +3368,8 @@ function bindStageControls() {
   if ($("btnViewXray")) {
     $("btnViewXray").onclick = () => {
       explodeMode = false;
-      wireMode = true;
+      xrayMode = true;
+      wireMode = false;
       setStageModeButtons("btnViewXray");
       const bar = $("sectionCutBar");
       if (bar) bar.classList.remove("active");
@@ -3315,6 +3380,7 @@ function bindStageControls() {
   if ($("btnViewExplode")) {
     $("btnViewExplode").onclick = () => {
       explodeMode = !explodeMode;
+      xrayMode = false;
       wireMode = false;
       setStageModeButtons(explodeMode ? "btnViewExplode" : "btnViewSolid");
       const bar = $("sectionCutBar");
@@ -3326,6 +3392,7 @@ function bindStageControls() {
   if ($("btnViewSection")) {
     $("btnViewSection").onclick = () => {
       explodeMode = false;
+      xrayMode = false;
       wireMode = false;
       setStageModeButtons("btnViewSection");
       const bar = $("sectionCutBar");
@@ -3405,6 +3472,172 @@ function applyTheme(nextTheme) {
   }
 }
 
+// === 本地项目历史与 pywebview 原生桌面桥 ===
+const LOCAL_HISTORY_KEY = "open_hx_project_history";
+
+function hasPywebviewApi() {
+  return Boolean(window.pywebview && window.pywebview.api);
+}
+
+function captureCurrentInputsSnapshot() {
+  const ids = [
+    "inFluidMode", "inFlowArrangement", "inLength", "inHeight", "inRows", "inTubePitch", "inTubeOd", "inTubeWall",
+    "inFinOd", "inFinThk", "inTubeMat", "inFinMat", "inFinBond", "inFinPitch", "inAirflow", "inAirTemp", "inAirRh",
+    "inAirCorr", "inCoilEquipType", "inFrictionModel", "inRoughness", "inSteamGauge", "inLiqTemp", "inLiqFlow", "inGlycol",
+  ];
+  const values = {};
+  ids.forEach((id) => {
+    const el = $(id);
+    if (el) values[id] = el.value;
+  });
+  return { unitSystem, values };
+}
+
+function applyInputsSnapshot(snapshot) {
+  if (!snapshot || !snapshot.values) return;
+  if (snapshot.unitSystem && snapshot.unitSystem !== unitSystem) {
+    switchUnitSystem(snapshot.unitSystem);
+  }
+  Object.entries(snapshot.values).forEach(([id, val]) => {
+    const el = $(id);
+    if (el) el.value = String(val);
+  });
+  recomputeAll();
+}
+
+async function fetchProjectHistory() {
+  if (hasPywebviewApi() && typeof window.pywebview.api.history_list === "function") {
+    try {
+      const res = await window.pywebview.api.history_list();
+      if (Array.isArray(res)) return res;
+      if (res && Array.isArray(res.items)) return res.items;
+    } catch (_) {}
+  }
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || "[]");
+  } catch (_) {
+    return [];
+  }
+}
+
+async function renderHistoryList() {
+  const box = $("historyListContainer");
+  if (!box) return;
+  const zh = lang === "zh";
+  const items = await fetchProjectHistory();
+  if (!items.length) {
+    box.innerHTML = `<div class="hint-text">${escapeHtml(zh ? "暂无已保存方案。点击上方按钮可将当前选型参数保存至本地历史。" : "No saved projects yet. Click Save Current Project above.")}</div>`;
+    return;
+  }
+  box.innerHTML = items.map((item) => {
+    const title = escapeHtml(item.title || item.id || "Untitled");
+    const ts = escapeHtml(String(item.updated_at || item.created_at || "").slice(0, 19).replace("T", " "));
+    const summaryStr = item.summary_text || (item.summary?.duty_kw ? `${item.summary.duty_kw} kW · ${item.summary.mass_kg} kg` : "");
+    return `
+      <div class="history-row" data-hist-id="${escapeHtml(item.id)}">
+        <div>
+          <div class="history-row-title">${title}</div>
+          <div class="history-row-meta">${ts}${summaryStr ? ` &middot; ${escapeHtml(summaryStr)}` : ""}</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-xs btn-primary btn-hist-load" data-id="${escapeHtml(item.id)}">${zh ? "载入" : "Load"}</button>
+          <button type="button" class="btn btn-xs btn-hist-del" data-id="${escapeHtml(item.id)}">${zh ? "删除" : "Delete"}</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  box.querySelectorAll(".btn-hist-load").forEach((btn) => {
+    btn.onclick = () => {
+      const target = items.find((x) => String(x.id) === String(btn.dataset.id));
+      if (target && target.params) {
+        applyInputsSnapshot(target.params);
+        $("historyModal")?.classList.remove("open");
+        showToast(zh ? `已载入方案: ${target.title}` : `Loaded project: ${target.title}`);
+      }
+    };
+  });
+
+  box.querySelectorAll(".btn-hist-del").forEach((btn) => {
+    btn.onclick = async () => {
+      const delId = String(btn.dataset.id);
+      if (hasPywebviewApi() && typeof window.pywebview.api.history_delete === "function") {
+        try { await window.pywebview.api.history_delete(delId); } catch (_) {}
+      }
+      try {
+        const cur = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || "[]");
+        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(cur.filter((x) => String(x.id) !== delId)));
+      } catch (_) {}
+      renderHistoryList();
+    };
+  });
+}
+
+async function saveCurrentProjectToHistory() {
+  const zh = lang === "zh";
+  const rawTitle = $("historyTitleInput")?.value?.trim() || "";
+  const s = lastState.s || {};
+  const duty = lastState.thermo?.total_duty_kw ?? "-";
+  const mass = lastState.audit?.quote_a?.bare_core_mass_kg ?? "-";
+  const defaultTitle = `Coil ${Math.round(s.finned_length_mm || 1200)}x${Math.round(s.finned_height_mm || 800)} (${s.tube_material || "304"})`;
+  const title = rawTitle || defaultTitle;
+  const now = new Date().toISOString();
+  const entry = {
+    id: `hx-${Date.now().toString(36)}`,
+    created_at: now,
+    updated_at: now,
+    product: "coil",
+    title,
+    params: captureCurrentInputsSnapshot(),
+    summary: { duty_kw: duty, mass_kg: mass, flange: $("kpiFlangeAlloy")?.textContent || "" },
+    summary_text: `${duty} kW · ${mass} kg`,
+  };
+  if (hasPywebviewApi() && typeof window.pywebview.api.history_save === "function") {
+    try {
+      await window.pywebview.api.history_save(entry);
+    } catch (_) {}
+  }
+  try {
+    const cur = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || "[]");
+    cur.unshift(entry);
+    localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(cur.slice(0, 50)));
+  } catch (_) {}
+  if ($("historyTitleInput")) $("historyTitleInput").value = "";
+  await renderHistoryList();
+  showToast(zh ? `已保存方案: ${title}` : `Saved project: ${title}`);
+}
+
+function bindProjectHistoryModal() {
+  const modal = $("historyModal");
+  if (!modal) return;
+  const syncDesktopButtons = () => {
+    const isDesktop = hasPywebviewApi();
+    if ($("btnDesktopChooseDir")) $("btnDesktopChooseDir").style.display = isDesktop && typeof window.pywebview.api.choose_output_dir === "function" ? "" : "none";
+    if ($("btnDesktopOpenDir")) $("btnDesktopOpenDir").style.display = isDesktop && typeof window.pywebview.api.open_folder === "function" ? "" : "none";
+  };
+  $("btnHistoryModal")?.addEventListener("click", () => {
+    syncDesktopButtons();
+    modal.classList.add("open");
+    renderHistoryList();
+  });
+  $("btnCloseHistoryModal")?.addEventListener("click", () => modal.classList.remove("open"));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.remove("open");
+  });
+  $("btnSaveHistoryProject")?.addEventListener("click", saveCurrentProjectToHistory);
+  $("btnDesktopChooseDir")?.addEventListener("click", async () => {
+    if (hasPywebviewApi() && typeof window.pywebview.api.choose_output_dir === "function") {
+      const res = await window.pywebview.api.choose_output_dir();
+      if (res && res.dir) showToast(lang === "zh" ? `输出目录: ${res.dir}` : `Output folder: ${res.dir}`);
+    }
+  });
+  $("btnDesktopOpenDir")?.addEventListener("click", async () => {
+    if (hasPywebviewApi() && typeof window.pywebview.api.open_folder === "function") {
+      await window.pywebview.api.open_folder();
+    }
+  });
+}
+
 // === 启动初始化 ===
 document.addEventListener("DOMContentLoaded", () => {
   populateMaterialSelectors();
@@ -3414,6 +3647,7 @@ document.addEventListener("DOMContentLoaded", () => {
   bindExports();
   bindRfqLoop();
   bindShowcaseTabs();
+  bindProjectHistoryModal();
 
   $("btnUnitSI").onclick = () => switchUnitSystem("SI");
   $("btnUnitIP").onclick = () => switchUnitSystem("IP");

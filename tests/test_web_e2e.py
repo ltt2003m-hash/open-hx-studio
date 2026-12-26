@@ -13,6 +13,13 @@ sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
+SCREENSHOT_DIR = Path(r"C:\Users\lshy\.gemini\antigravity\scratch\teamwork_tmp\6631a95c-45d3-4d2d-9ab1-8f4c6525e3b0")
+
+
+class _ReusableThreadingTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    request_queue_size = 64
+    daemon_threads = True
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -40,7 +47,7 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 @pytest.fixture(scope="module")
 def web_server_url():
     handler = functools.partial(_QuietHandler, directory=str(WEB_DIR))
-    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
+    httpd = _ReusableThreadingTCPServer(("127.0.0.1", 0), handler)
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
@@ -53,9 +60,18 @@ def web_server_url():
 
 def _assert_no_horizontal_overflow(page, label: str) -> None:
     dims = page.evaluate(
-        "() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })"
+        """() => {
+            const np = document.querySelector('.nav-pills');
+            return {
+                sw: document.documentElement.scrollWidth,
+                cw: document.documentElement.clientWidth,
+                npSw: np ? np.scrollWidth : 0,
+                npCw: np ? np.clientWidth : 0,
+            };
+        }"""
     )
     assert dims["sw"] <= dims["cw"], f"[{label}] Horizontal overflow detected: scrollWidth={dims['sw']} > clientWidth={dims['cw']}"
+    assert dims["npSw"] <= dims["npCw"] + 1, f"[{label}] Topbar nav-pills clipped: {dims['npSw']} > {dims['npCw']}"
 
 
 def _assert_no_button_overlap(page, selector: str, label: str) -> None:
@@ -81,6 +97,89 @@ def _assert_no_button_overlap(page, selector: str, label: str) -> None:
             ix = min(a["r"], b["r"]) - max(a["x"], b["x"])
             iy = min(a["b"], b["b"]) - max(a["y"], b["y"])
             assert not (ix > 2.0 and iy > 2.0), f"[{label}] Overlapping interactive controls: {a['text']!r} and {b['text']!r}"
+
+
+def _assert_apple_hig_tokens_and_contrast(page, mode: str, label: str) -> None:
+    """Assert Apple Light/Dark color tokens, zero < 13px text above the fold, and WCAG AA >= 4.5:1 contrast."""
+    audit = page.evaluate(
+        """(mode) => {
+            const parseRgb = (s) => {
+                const m = String(s || '').match(/rgba?\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
+                if (!m) return null;
+                return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1.0];
+            };
+            const relLum = (rgb) => {
+                const norm = rgb.slice(0, 3).map(v => {
+                    const c = v / 255;
+                    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+                });
+                return 0.2126 * norm[0] + 0.7152 * norm[1] + 0.0722 * norm[2];
+            };
+            const contrastRatio = (fg, bg) => {
+                const l1 = relLum(fg), l2 = relLum(bg);
+                const hi = Math.max(l1, l2), lo = Math.min(l1, l2);
+                return (hi + 0.05) / (lo + 0.05);
+            };
+            const effectiveBg = (el) => {
+                let cur = el;
+                while (cur) {
+                    const bg = parseRgb(getComputedStyle(cur).backgroundColor);
+                    if (bg && bg[3] > 0.85) return bg;
+                    cur = cur.parentElement;
+                }
+                return parseRgb(getComputedStyle(document.body).backgroundColor) || [255, 255, 255, 1];
+            };
+
+            const bodyBg = getComputedStyle(document.body).backgroundColor;
+            const firstCardBg = getComputedStyle(document.querySelector('.card')).backgroundColor;
+            const primaryBtn = document.querySelector('.btn-primary');
+            const primaryBtnBg = getComputedStyle(primaryBtn).backgroundColor;
+            const primaryBtnFg = getComputedStyle(primaryBtn).color;
+
+            // Check WCAG AA contrast on primary text and primary buttons
+            const checks = [];
+            for (const sel of ['h1', '.muted', '.kpi-label', '.kpi-val', '.btn-primary', '.nav-pill.active']) {
+                const el = document.querySelector(sel);
+                if (!el) continue;
+                const st = getComputedStyle(el);
+                if (st.display === 'none' || st.visibility === 'hidden') continue;
+                const fg = parseRgb(st.color);
+                const bg = effectiveBg(el);
+                if (fg && bg) {
+                    checks.push({ sel, ratio: contrastRatio(fg, bg), color: st.color, bg: bg.join(',') });
+                }
+            }
+
+            // Check zero < 13px text above the fold (y < 900)
+            const sub13 = [];
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+            let node;
+            while ((node = walker.nextNode())) {
+                const st = getComputedStyle(node);
+                if (st.display === 'none' || st.visibility === 'hidden') continue;
+                const r = node.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0 || r.top >= 900) continue;
+                const hasDirectText = Array.from(node.childNodes).some(c => c.nodeType === 3 && c.textContent.trim().length > 0);
+                if (!hasDirectText) continue;
+                const fs = parseFloat(st.fontSize);
+                if (fs < 13.0) {
+                    sub13.push({ tag: node.tagName, cls: node.className, fs, text: node.textContent.trim().slice(0, 24) });
+                }
+            }
+            return { bodyBg, firstCardBg, primaryBtnBg, primaryBtnFg, checks, sub13 };
+        }""",
+        mode,
+    )
+    if mode == "light":
+        assert audit["bodyBg"] == "rgb(245, 245, 247)", f"[{label}] Expected #F5F5F7 canvas, got {audit['bodyBg']}"
+        assert audit["primaryBtnBg"] == "rgb(0, 113, 227)", f"[{label}] Expected #0071E3 accent, got {audit['primaryBtnBg']}"
+    else:
+        assert audit["bodyBg"] == "rgb(0, 0, 0)", f"[{label}] Expected #000000 dark canvas, got {audit['bodyBg']}"
+        assert audit["firstCardBg"] == "rgb(28, 28, 30)", f"[{label}] Expected #1C1C1E dark surface, got {audit['firstCardBg']}"
+
+    for item in audit["checks"]:
+        assert item["ratio"] >= 4.5, f"[{label}] WCAG AA contrast failed for {item['sel']}: {item['ratio']:.2f} < 4.5 ({item})"
+    assert not audit["sub13"], f"[{label}] Found < 13px text above the fold: {audit['sub13']}"
 
 
 def _attach_guards(page, base_url: str):
@@ -132,6 +231,38 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
 
             page.goto(f"{web_server_url}/index.html", wait_until="networkidle")
             page.wait_for_selector("#kpiDuty")
+
+            # === M3. Apple Light / Dark 令牌、WCAG AA 对比度与 3D PBR 视图验证 ===
+            _assert_apple_hig_tokens_and_contrast(page, "light", "desktop_light")
+            assert page.evaluate("() => { const c = document.getElementById('threeStage'); const r = c.getBoundingClientRect(); return r.width > 200 && r.height > 200; }")
+            page.click("#btnViewXray")
+            page.click("#btnViewExplode")
+            page.click("#btnViewSection")
+            assert page.locator("#sectionCutBar.active").count() == 1
+            page.click("#btnViewSolid")
+
+            SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(SCREENSHOT_DIR / "repo_a_light_desktop.png"))
+
+            page.click("#btnThemeDark")
+            page.wait_for_function("() => getComputedStyle(document.body).backgroundColor === 'rgb(0, 0, 0)'")
+            _assert_apple_hig_tokens_and_contrast(page, "dark", "desktop_dark")
+            page.screenshot(path=str(SCREENSHOT_DIR / "repo_a_dark_desktop.png"))
+            page.click("#btnThemeLight")
+            page.wait_for_function("() => getComputedStyle(document.body).backgroundColor === 'rgb(245, 245, 247)'")
+
+            # === M3. Local Project History 模态保存 / 载入 / 删除 ===
+            page.click("#btnHistoryModal")
+            page.wait_for_selector("#historyModal.open")
+            page.fill("#historyTitleInput", "E2E Steam Coil Check")
+            page.click("#btnSaveHistoryProject")
+            page.wait_for_selector("#historyListContainer .history-row")
+            assert "E2E Steam Coil Check" in page.text_content("#historyListContainer")
+            page.click("#historyListContainer .btn-hist-load")
+            assert page.locator("#historyModal.open").count() == 0
+            page.click("#btnHistoryModal")
+            page.click("#historyListContainer .btn-hist-del")
+            page.click("#btnCloseHistoryModal")
 
             # === M4-1. 5 材质 SSOT 库 & Strict 5-Alloy Shop Mode 切换实测 ===
             tube_opt_vals = page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option')).map(o => o.value)")
@@ -363,6 +494,7 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             mob_page.wait_for_selector("#kpiDuty")
             _assert_no_horizontal_overflow(mob_page, "mobile_procurement")
             _assert_no_button_overlap(mob_page, ".nav-pill, .persona-tab", "mobile_procurement")
+            mob_page.screenshot(path=str(SCREENSHOT_DIR / "repo_a_mobile.png"))
 
             mob_page.click("#btnPersonaRnD")
             mob_page.wait_for_selector("#sweepSvgBox svg")

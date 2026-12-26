@@ -1,11 +1,12 @@
 # OpenHX-Studio
 
-**Deterministic Heat-Exchanger Physics Engine (14/14 Literature Benchmarks, Max Err `0.02599%`), Real OCCT 8.0.1 B-Rep CAD (`BRepCheck_Analyzer: VALID`), 5-Alloy SSOT Library + Strict 5-Alloy Shop Mode, Workshop CAM Pack & Pure-Browser 3D Workbench**
+**Deterministic Heat-Exchanger Physics Engine (17/17 Non-Self-Inverted Benchmarks, Max Err `1.709%`), Real OCCT 8.0.1 Multi-Solid AP214 STEP (`BRepCheck_Analyzer: VALID`, Zero Solid Interference), 5-Alloy SSOT Library, Apple Light/Dark Web Workbench & Native Windows Desktop Client (`OpenHX_Studio.exe`)**
 
 [![CI](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml)
-[![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-GitHub_Pages-0ea5e9)](https://ltt2003m-hash.github.io/open-hx-studio/)
+[![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-GitHub_Pages-0071e3)](https://ltt2003m-hash.github.io/open-hx-studio/)
 [![OCCT B-Rep](https://img.shields.io/badge/OCCT_8.0.1-BRepCheck_VALID-10b981)](docs/WHITEPAPER_EN.md#6-real-occt-b-rep-verification-iso-10303-21-ap214--workshop-cam)
-[![Benchmarks](https://img.shields.io/badge/Literature_Benchmarks-14%2F14_PASS-0ea5e9)](docs/CASE_STUDIES.md)
+[![Benchmarks](https://img.shields.io/badge/Experimental_%26_Literature-17%2F17_PASS-0071e3)](docs/CASE_STUDIES.md)
+[![Windows Desktop](https://img.shields.io/badge/Windows_Desktop-Edge_WebView2_EXE-0071e3)](src/open_hx/desktop_shell.py)
 [![MCP Stdio](https://img.shields.io/badge/AI_Agent-Local_MCP_JSON--RPC_2.0-8b5cf6)](src/open_hx/mcp_server.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](pyproject.toml)
@@ -17,10 +18,10 @@
 
 <p align="center">
   <a href="https://ltt2003m-hash.github.io/open-hx-studio/">
-    <img src="docs/assets/workbench_procurement.png" alt="OpenHX-Studio Zero-CDN 3D Heat Exchanger Workbench — 5-Alloy SSOT Library, Strict 5-Alloy Shop Mode & OCCT Verified Badges" width="880" />
+    <img src="docs/assets/workbench_procurement.png" alt="OpenHX-Studio Apple Light Zero-CDN 3D Heat Exchanger Workbench — 5-Alloy SSOT Library, 17/17 Benchmarks & OCCT Verified Badges" width="880" />
   </a>
   <br />
-  <sub>Pure-Browser Zero-CDN 3D WebGL Workbench (EN / 中文 · SI ↔ IP · 5-Alloy SSOT / Strict Shop Toggle) · <a href="https://ltt2003m-hash.github.io/open-hx-studio/">Launch Live Workbench</a> · <a href="web/assets/demo/open_hx_studio_demo.gif">Animated Overview GIF</a></sub>
+  <sub>Pure-Browser Zero-CDN 3D Studio Workbench (Apple Light / OLED Dark · EN / 中文 · SI ↔ IP · 5-Alloy SSOT) & Native Windows Desktop Client (<code>open-hx desktop</code>) · <a href="https://ltt2003m-hash.github.io/open-hx-studio/">Launch Live Workbench</a> · <a href="web/assets/demo/open_hx_studio_demo.gif">Animated Overview GIF</a></sub>
 </p>
 
 ---
@@ -62,7 +63,9 @@ Every ISO 10303-21 AP214 `.step` solid emitted by `open-hx-studio` (pure Python 
 
 ---
 
-## Authoritative Physics Upgrades & 14/14 Literature Benchmarks
+## Authoritative Physics Upgrades & 17/17 Non-Self-Inverted Benchmarks
+
+All 17 benchmarks (`BM-01..BM-17`) validate against independent published manuals, test rigs, and shop-floor specimens with zero self-inverted targets (plus interactive **Workshop & Test-Bench Calibrator** for 5-col / 11-col CSV upload, fouling resistance $R_f$ back-calculation, and `±3%` weighbridge acceptance):
 
 | Subsystem | Legacy / Textbook Shortcut | OpenHX-Studio v1.1.0 Authoritative Model | Measured Error vs. Reference |
 | :--- | :--- | :--- | :--- |
@@ -74,7 +77,18 @@ Every ISO 10303-21 AP214 `.step` solid emitted by `open-hx-studio` (pure Python 
 | **Flow-Induced Vibration** | Fixed $\delta$ constant | **TEMA 10th Ed. + Connors (1970) + Pettigrew & Taylor (1991, 1994)** ($\delta_s + \delta_v + \delta_{sf}$) | **`0.00529%`** (`BM-12`) |
 | **Conservation & Second Law** | Unchecked energy balance | Coupled **1st Law** ($\epsilon_{\text{1st}} \le 10^{-6}$), **2nd Law** ($\dot{S}_{\text{gen}} \ge 0$), mass & $\Delta P > 0$ | **`0.00000%`** (`BM-14`, 14/14 PASS, max **`0.02599%`**) |
 
-Run all 14 literature benchmarks anytime via CLI (`open-hx benchmark`), Python (`run_literature_benchmarks()`), MCP (`run_literature_benchmarks`), or live in the Web UI (`Literature Benchmarks (14/14)`).
+Run all 17 benchmarks anytime via CLI (`open-hx benchmark`), Python (`run_literature_benchmarks()`), MCP (`run_literature_benchmarks`), or live in the Web/Desktop UI (`Literature Benchmarks (17/17)`).
+
+### Native Windows Desktop Client (No Black Console Window)
+
+Launch the standalone native Edge WebView2 desktop window with native Save File dialogs and local SQLite project history:
+
+```bash
+pip install "open-hx-studio[desktop]"
+open-hx desktop
+# Build portable Windows GUI .exe (console=False):
+python scripts/build_desktop_exe.py
+```
 
 ---
 

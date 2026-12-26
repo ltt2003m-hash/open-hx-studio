@@ -371,6 +371,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_cal.add_argument("--out", type=Path, default=None)
 
     sub.add_parser("mcp", help="Run zero-dependency stdio JSON-RPC 2.0 MCP server")
+    p_desk = sub.add_parser("desktop", help="Launch OpenHX-Studio native desktop client (pywebview Edge WebView2)")
+    p_desk.add_argument("--headless-check", action="store_true", help="Print JSON self-check and exit 0")
+    p_desk.add_argument("--web", action="store_true", help="Serve locally in default web browser")
+    p_desk.add_argument("--port", type=int, default=0, help="Loopback HTTP port (0 = ephemeral)")
+    p_desk.add_argument("--no-browser", action="store_true", help="Do not auto-open browser in --web mode")
 
     args = parser.parse_args(argv)
     try:
@@ -788,6 +793,19 @@ def main(argv: Optional[list[str]] = None) -> int:
             _emit_output(txt, args.out)
         elif args.cmd == "mcp":
             return run_mcp_server()
+        elif args.cmd == "desktop":
+            from .desktop_shell import main as desktop_main
+
+            d_argv: list[str] = []
+            if args.headless_check:
+                d_argv.append("--headless-check")
+            if args.web:
+                d_argv.append("--web")
+            if args.port:
+                d_argv.extend(["--port", str(args.port)])
+            if args.no_browser:
+                d_argv.append("--no-browser")
+            return desktop_main(d_argv)
         return 0
     except (ValueError, json.JSONDecodeError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

@@ -30,7 +30,8 @@
       </nav>
 
       <div class="controls-bar">
-        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">5-Alloy SSOT (Shop: OFF)</button>
+        <button type="button" id="btnHistoryModal" class="btn btn-xs" data-i18n="btn_history">History</button>
+        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">5-Alloy SSOT: OFF</button>
         <div class="segmented" role="group" aria-label="Theme">
           <button type="button" id="btnThemeLight" class="active" data-i18n="theme_light">Light</button>
           <button type="button" id="btnThemeDark" data-i18n="theme_dark">Dark</button>
@@ -87,23 +88,23 @@
       </div>
 
       <div class="card stage-card">
+        <div class="stage-hud">
+          <span class="stage-badge" id="stageStatus">Studio 3D Parametric Coil</span>
+          <div class="stage-controls">
+            <div class="segmented" role="group" aria-label="3D View Mode">
+              <button type="button" class="active" id="btnViewSolid" data-i18n="view_solid">Solid</button>
+              <button type="button" id="btnViewXray" data-i18n="view_xray">X-Ray</button>
+              <button type="button" id="btnViewExplode" data-i18n="view_explode">Exploded</button>
+              <button type="button" id="btnViewSection" data-i18n="view_section">Section Cut</button>
+            </div>
+            <button type="button" class="btn btn-xs" id="btnViewIso" data-i18n="view_reset">Reset</button>
+            <select id="glbAssetSelect" class="stage-select" aria-label="3D Asset Model">
+              <option value="parametric">Parametric Live Coil</option>
+            </select>
+          </div>
+        </div>
         <div class="stage-wrap">
           <canvas id="threeStage" aria-label="Interactive 3D Heat Exchanger Studio"></canvas>
-          <div class="stage-hud">
-            <span class="stage-badge" id="stageStatus">Studio 3D Parametric Coil</span>
-            <div class="stage-controls">
-              <div class="segmented" role="group" aria-label="3D View Mode">
-                <button type="button" class="active" id="btnViewSolid" data-i18n="view_solid">Solid</button>
-                <button type="button" id="btnViewXray" data-i18n="view_xray">X-Ray</button>
-                <button type="button" id="btnViewExplode" data-i18n="view_explode">Exploded</button>
-                <button type="button" id="btnViewSection" data-i18n="view_section">Section Cut</button>
-              </div>
-              <button type="button" class="btn btn-xs" id="btnViewIso" data-i18n="view_reset">Reset</button>
-              <select id="glbAssetSelect" class="stage-select" aria-label="3D Asset Model">
-                <option value="parametric">Parametric Live Coil</option>
-              </select>
-            </div>
-          </div>
         </div>
         <div id="sectionCutBar" class="section-cut-bar">
           <label for="sectionCutSlider" data-i18n="lbl_section_cut">Section Plane</label>
@@ -1329,6 +1330,28 @@ BAFFLE-BRACE,1450,2</textarea>
       <a href="./telemetry.html">Status &amp; Local Ledger</a>
     </div>
   </footer>
+
+  <div id="historyModal" class="hx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="hx-modal">
+      <div class="hx-modal-head">
+        <h2 id="historyModalTitle" style="margin:0;" data-i18n="hist_title">Local Project History</h2>
+        <button type="button" class="btn btn-xs" id="btnCloseHistoryModal" data-i18n="btn_close">Close</button>
+      </div>
+      <p class="hint-text" id="historyBackendHint" data-i18n="hist_sub">Saved locally in SQLite (desktop) or browser storage (web).</p>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field" style="grid-column: 1 / -1;">
+          <label for="historyTitleInput" data-i18n="hist_lbl_title">Project Title</label>
+          <input id="historyTitleInput" type="text" placeholder="e.g. Steam Dryer 1200x800 4-Row" />
+        </div>
+      </div>
+      <div class="export-bar">
+        <button type="button" class="btn btn-primary" id="btnSaveHistoryProject" data-i18n="btn_save_hist">Save Current Project</button>
+        <button type="button" class="btn" id="btnDesktopChooseDir" style="display:none;" data-i18n="btn_choose_dir">Output Folder</button>
+        <button type="button" class="btn" id="btnDesktopOpenDir" style="display:none;" data-i18n="btn_open_dir">Open Folder</button>
+      </div>
+      <div id="historyListContainer" class="history-list"></div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>

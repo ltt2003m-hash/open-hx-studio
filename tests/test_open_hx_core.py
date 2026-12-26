@@ -637,3 +637,101 @@ def test_mcp_server_jsonrpc_and_stdio_framing():
     assert run_mcp_server(jsonl_in, jsonl_out) == 0
     lines = [json.loads(ln) for ln in jsonl_out.getvalue().decode("utf-8").splitlines() if ln.strip()]
     assert len(lines) == 2 and lines[0]["id"] == 10 and "ER309L" in lines[1]["result"]["content"][0]["text"]
+
+
+def test_desktop_shell_http_history_bridge_and_lazy_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys):
+    import base64
+    import sys
+    import urllib.request
+
+    monkeypatch.setenv("OPEN_HX_DATA_DIR", str(tmp_path / "openhx_data"))
+    monkeypatch.setenv("OPEN_HX_HEADLESS_TEST", "1")
+
+    for heavy in ("webview", "OCP", "CoolProp", "iapws", "numpy"):
+        sys.modules.pop(heavy, None)
+
+    import open_hx.desktop_shell as ds
+
+    for heavy in ("webview", "OCP", "CoolProp", "iapws", "numpy"):
+        assert heavy not in sys.modules, f"Heavy module {heavy} imported at top level!"
+
+    # 1. Headless CLI check
+    assert ds.main(["--headless-check"]) == 0
+    meta = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert meta["ok"] is True
+    assert meta["web_exists"] is True
+    assert Path(meta["data_dir"]) == tmp_path / "openhx_data"
+
+    # 2. Static HTTP server serving index.html & .mjs with proper MIME types
+    server, base_url, _thread = ds.start_static_server()
+    try:
+        with urllib.request.urlopen(f"{base_url}/index.html", timeout=5.0) as resp:
+            assert resp.status == 200
+            assert "text/html" in resp.headers.get("Content-Type", "").lower()
+            html = resp.read().decode("utf-8")
+            assert "OpenHX" in html
+        with urllib.request.urlopen(f"{base_url}/js/hx_kernel.mjs", timeout=5.0) as resp_js:
+            assert resp_js.status == 200
+            assert "javascript" in resp_js.headers.get("Content-Type", "").lower()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    # 3. SQLite history CRUD + DesktopApi save_file (text & base64) + choose_output_dir + open_folder
+    target_txt = tmp_path / "exports" / "coil.step"
+    target_bin = tmp_path / "exports" / "bundle.bin"
+    custom_dir = tmp_path / "custom_out"
+    custom_dir.mkdir()
+
+    class FakeWindow:
+        def create_file_dialog(self, dialog_type, directory="", allow_multiple=False, save_filename="", file_types=()):
+            if save_filename.endswith(".bin"):
+                return (str(target_bin),)
+            if save_filename:
+                return (str(target_txt),)
+            return (str(custom_dir),)
+
+    api = ds.DesktopApi()
+    api.attach_window(FakeWindow())
+
+    res_txt = api.save_file("coil.step", "ISO-10303-21;\nEND-ISO-10303-21;", is_base64=False)
+    assert res_txt["saved"] is True
+    assert "ISO-10303-21;" in target_txt.read_text(encoding="utf-8")
+
+    payload = b"\x00\x01OPENHX_BINARY"
+    res_b64 = api.save_file("bundle.bin", base64.b64encode(payload).decode("ascii"), is_base64=True)
+    assert res_b64["saved"] is True
+    assert target_bin.read_bytes() == payload
+
+    assert api.choose_output_dir()["ok"] is True
+    assert api.open_folder(str(custom_dir))["ok"] is True
+
+    saved = api.history_save({
+        "id": "hx-1",
+        "title": "Finned Coil Baseline",
+        "params": {"rows": 4, "tube_material": "304"},
+        "summary": {"duty_kw": 88.5},
+        "output_dir": str(custom_dir),
+    })
+    assert saved["ok"] is True and saved["item"]["params"]["rows"] == 4
+    listed = api.history_list()
+    assert len(listed["items"]) == 1
+    assert api.history_delete("hx-1")["found"] is True
+    assert api.history_list()["items"] == []
+
+    # 4. None stdout/stderr redirect safeguard & spec check
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    log_file = ds.ensure_stdio_streams()
+    try:
+        assert log_file == tmp_path / "openhx_data" / "app.log"
+        assert sys.stdout is not None and sys.stderr is not None
+        assert sys.stderr.isatty() is False
+    finally:
+        for s in {sys.stdout, sys.stderr}:
+            if s is not None and hasattr(s, "close"):
+                s.close()
+
+    spec_txt = (ROOT / "scripts" / "open_hx_desktop.spec").read_text(encoding="utf-8")
+    assert "console=False" in spec_txt
+    assert 'collect_data_files("webview")' in spec_txt
