@@ -63,17 +63,19 @@ import {
 import { Toaster } from '@/components/ui/sonner'
 
 import { ThemeProvider, useTheme, type AccentSkin } from '@/context/theme-provider'
-import { Studio3DViewport, type GlbOption, type StudioGeomSpec } from '@/components/Studio3DViewport'
+import { Studio3DViewport, type GlbOption, type HxProductType, type StudioGeomSpec } from '@/components/Studio3DViewport'
 import { StudioCommandMenu, type StudioTabId } from '@/components/StudioCommandMenu'
 import { HistoryDialog } from '@/components/HistoryDialog'
 import { FlangeWeightPanel } from '@/panels/FlangeWeightPanel'
 import { RnDCalibratorPanel } from '@/panels/RnDCalibratorPanel'
 import { WorkshopPanel } from '@/panels/WorkshopPanel'
 import { BenchmarksRfqPanel } from '@/panels/BenchmarksRfqPanel'
+import { MechanicalSelectorPanel } from '@/panels/MechanicalSelectorPanel'
 
 import {
   FIN_PROCESSES,
   FLANGE_RECORDS,
+  HX_CATALOG_12,
   SHOP_5ALLOY_KEYS,
   auditCompetingQuotes,
   cToF,
@@ -292,6 +294,7 @@ function OpenHxStudioShell() {
   const [cmdOpen, setCmdOpen] = useState<boolean>(false)
   const [historyOpen, setHistoryOpen] = useState<boolean>(false)
   const [selectedGlb, setSelectedGlb] = useState<string>('parametric')
+  const [studioProduct, setStudioProduct] = useState<HxProductType>('coil')
 
   const [params, setParams] = useState<CoilParams>(DEFAULT_PARAMS)
   const [flangeInputs, setFlangeInputs] = useState({
@@ -581,7 +584,7 @@ function OpenHxStudioShell() {
 
   const studioGeom: StudioGeomSpec = useMemo(
     () => ({
-      product: 'coil',
+      product: studioProduct,
       length_mm: params.finned_length_mm,
       height_mm: params.finned_height_mm,
       rows: params.rows,
@@ -590,11 +593,26 @@ function OpenHxStudioShell() {
       fin_od_mm: params.fin_od_mm,
       tube_material: params.tube_material,
       fin_material: params.fin_material,
-      frame_material: '304',
+      frame_material: '20#',
       flange_od_mm: Number(topFlange?.od_mm || 215),
       flange_thk_mm: Number(topFlange?.thickness_mm || 20),
+      di_mm: 600,
+      total_len_mm: 3600,
+      use_bellows: true,
+      n_baffles: 6,
+      mat_shell: params.tube_material === 'Copper' ? '304' : params.tube_material,
+      mat_tube: params.fin_material,
+      diameter_mm: 1000,
+      width_mm: 600,
+      turns: 12,
+      plate_count: 24,
+      mat_primary: params.tube_material,
+      preheater_l: 1600,
+      preheater_w: 1200,
+      preheater_h: 1800,
+      mat_casing: '09CrCuSb',
     }),
-    [params, topFlange]
+    [studioProduct, params, topFlange]
   )
 
   const glbOptions: GlbOption[] = useMemo(
@@ -692,7 +710,9 @@ function OpenHxStudioShell() {
     {
       label: zh ? '核心工作室' : 'Engineering Studio',
       items: [
-        { id: 'studio', title: zh ? '3D CAD 工作室' : '3D CAD Studio', icon: Box, badge: 'PBR' },
+        { id: 'studio', title: zh ? '3D CAD 工作室' : '3D CAD Studio', icon: Box, badge: '12-HX' },
+        { id: 'selector', title: zh ? '12大机型工艺选型' : '12-Type Selector', icon: Sparkles, badge: 'AUTO' },
+        { id: 'mechanical', title: zh ? '5大力学强度校核' : '5-Solver Mechanics', icon: ShieldCheck, badge: 'ASME' },
         { id: 'flange-weight', title: zh ? '法兰 & 审重' : 'Flange & Weight', icon: Scale, badge: '5-Std' },
       ],
     },
@@ -1048,6 +1068,39 @@ function OpenHxStudioShell() {
                     </div>
                   </CardContent>
                 </Card>
+              </div>
+
+              {/* 12-Type Full Industrial HX Equipment Switcher + Quick Scenarios */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/70 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Layers className="h-3.5 w-3.5 text-primary" />
+                    {zh ? '12 大工业机型 3D 实时切换：' : '12-Type Equipment 3D:'}
+                  </span>
+                  <select
+                    id="studioEquipmentSelect"
+                    value={studioProduct}
+                    onChange={(e) => {
+                      setStudioProduct(e.target.value as HxProductType)
+                      setSelectedGlb('parametric')
+                    }}
+                    className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground"
+                  >
+                    {HX_CATALOG_12.map((item: any) => (
+                      <option key={item.id} value={item.id}>
+                        {zh ? item.name_zh : item.name_en}
+                      </option>
+                    ))}
+                  </select>
+                  <Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => setActiveTab('selector')}>
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" />
+                    {zh ? '工艺智能选型向导' : 'Process Auto-Selector'}
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setActiveTab('mechanical')}>
+                    <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                    {zh ? '5 大力学强度计算书' : '5-Solver Mechanics'}
+                  </Button>
+                </div>
               </div>
 
               {/* 5 Quick Industrial Scenario Presets */}
@@ -1555,6 +1608,26 @@ function OpenHxStudioShell() {
                 </Card>
               </div>
             </div>
+          )}
+
+          {/* === WORKSPACE 1B & 1C: 12-TYPE PROCESS SELECTOR & 5-SOLVER MECHANICAL SUITE === */}
+          {(activeTab === 'selector' || activeTab === 'mechanical') && (
+            <MechanicalSelectorPanel
+              mode={activeTab}
+              lang={lang}
+              onSelectProductForStudio={(prod, tMat, sMat) => {
+                setStudioProduct(prod)
+                setSelectedGlb('parametric')
+                if (tMat && SHOP_5ALLOY_KEYS.includes(tMat)) {
+                  setParams((p) => ({ ...p, tube_material: tMat }))
+                }
+                if (sMat && SHOP_5ALLOY_KEYS.includes(sMat)) {
+                  setParams((p) => ({ ...p, fin_material: sMat }))
+                }
+                setActiveTab('studio')
+                toast.success(zh ? `已将机型 [${prod.toUpperCase()}] 载入写实 3D 工作室` : `Loaded ${prod.toUpperCase()} into 3D PBR Studio`)
+              }}
+            />
           )}
 
           {/* === WORKSPACE 2: 5-STD FLANGES, WEIGHT AUDIT & ACID CORROSION === */}

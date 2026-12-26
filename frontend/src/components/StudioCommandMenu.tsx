@@ -26,6 +26,8 @@ import { useTheme, type AccentSkin } from '@/context/theme-provider'
 
 export type StudioTabId =
   | 'studio'
+  | 'selector'
+  | 'mechanical'
   | 'flange-weight'
   | 'rnd'
   | 'calibrator'

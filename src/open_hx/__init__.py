@@ -43,6 +43,18 @@ from .materials import (
     load_industrial_materials,
     resolve_material_key,
 )
+from .mechanical_design import (
+    GASKET_FACTORS,
+    HX_CATALOG_12,
+    METRIC_BOLT_STRESS_AREA_MM2,
+    calc_external_pressure_buckling,
+    calc_flange_bolt_gasket_waters,
+    calc_nozzle_reinforcement,
+    calc_saddle_zick_stress,
+    calc_tubesheet_stress_uhx,
+    format_mechanical_calc_report,
+    recommend_heat_exchangers,
+)
 from .fluid_props import (
     dry_air_properties,
     glycol_freezing_point_c,
