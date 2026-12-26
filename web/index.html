@@ -30,6 +30,7 @@
       </nav>
 
       <div class="controls-bar">
+        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">13-Alloy Library (Shop Mode: OFF)</button>
         <div class="unit-toggle" role="group" aria-label="Language">
           <button type="button" id="btnLangEN" class="active">EN</button>
           <button type="button" id="btnLangZH">中文</button>
@@ -72,6 +73,9 @@
 
         <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <span class="badge-pill badge-ok" id="stepQuickBadge">STEP AP214 READY</span>
+          <span class="badge-pill badge-ok" id="occtHeroBadge">OCP BRepCheck_Analyzer: VALID</span>
+          <span class="badge-pill badge-ok" id="litBenchHeroBadge">14/14 Benchmarks PASS</span>
+          <span class="badge-pill badge-ok" id="shopModeHeroBadge">13-Alloy Global Library</span>
         </div>
 
         <div class="export-bar">
@@ -126,7 +130,7 @@
     <div id="personaProcurement" class="persona-panel active">
       <!-- Buyer 30-Second Quick-Start Presets + Traffic-Light Summary -->
       <section class="card buyer-quickstart" aria-label="Buyer Quick-Start Guide">
-        <div class="kicker" data-i18n="qs_kicker">30-SECOND BUYER QUICK-START &middot; 5 WHITELIST ALLOYS ONLY</div>
+        <div class="kicker" data-i18n="qs_kicker">30-SECOND BUYER QUICK-START &middot; 13-MATERIAL GLOBAL LIBRARY &amp; STRICT 5-ALLOY SHOP MODE</div>
         <h2 data-i18n="qs_title">Click a Common Scenario to Auto-Fill Verified Parameters &amp; Read Plain-Language Verdicts</h2>
         <p class="muted" style="margin:4px 0 0;" data-i18n="qs_desc">
           Step 1: Pick a preset below (or enter tape-measure A&times;B dimensions &amp; flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or export an offline RFQ spec sheet.
@@ -167,7 +171,18 @@
       <!-- Module 1: Thermo-Hydraulic Sizing -->
       <section id="mod-thermo" class="card module-section">
         <div class="kicker" data-i18n="m1_kicker">MODULE 01 &middot; THERMO-HYDRAULIC SOLVER</div>
-        <h2 data-i18n="m1_title">Air-Side Briggs-Young / Gray-Webb, Tube-Side Gnielinski / Colebrook, Wet-Coil &amp; IAPWS-IF97 Steam</h2>
+        <h2 data-i18n="m1_title">Air-Side Wang (2000) / Briggs-Young / Gray-Webb, Tube-Side Gnielinski / Colebrook &amp; IAPWS-IF97</h2>
+        <div id="shopModeBar" class="shop-mode-bar">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="badge-pill badge-ok" id="shopModeStatusPill">OPEN-SOURCE 13-ALLOY LIBRARY</span>
+            <span class="muted" style="font-size:12px;" id="shopModeDescText" data-i18n="shop_mode_desc_off">Default open-source mode: all 13 international industrial alloys with T-dependent k(T), E(T), alpha(T), S(T) &amp; corrosion limits.</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn shop-mode-btn" id="btnShopModeBar" aria-pressed="false" data-i18n="btn_shop_bar_off">Enable Strict 5-Alloy Shop Mode</button>
+            <button type="button" class="btn btn-xs" id="btnProbeShopGate" data-i18n="btn_probe_shop">Test Non-5 Alloy Gate</button>
+          </div>
+        </div>
+        <div id="shopModeAlertBox" class="alert-list"></div>
         <div class="split-2" style="margin-top:14px;">
           <div>
             <div class="form-grid">
@@ -223,7 +238,7 @@
                 <input id="inFinThk" type="number" value="0.35" step="0.05" min="0.1" max="2.0" />
               </div>
               <div class="field">
-                <label for="inTubeMat" data-i18n="lbl_tube_mat">Base Tube Material (5 Whitelist)</label>
+                <label for="inTubeMat" data-i18n="lbl_tube_mat">Base Tube Material (13 Industrial)</label>
                 <select id="inTubeMat">
                   <option value="304">SUS304 Stainless Steel (304)</option>
                   <option value="316L">SUS316L Stainless Steel (316L)</option>
@@ -233,7 +248,7 @@
                 </select>
               </div>
               <div class="field">
-                <label for="inFinMat" data-i18n="lbl_fin_mat">Fin Material (5 Whitelist)</label>
+                <label for="inFinMat" data-i18n="lbl_fin_mat">Fin Material (13 Industrial)</label>
                 <select id="inFinMat">
                   <option value="304">SUS304 Stainless Steel (304)</option>
                   <option value="316L">SUS316L Stainless Steel (316L)</option>
@@ -274,6 +289,7 @@
                 <label for="inAirCorr" data-i18n="lbl_air_corr">Air-Side Correlation</label>
                 <select id="inAirCorr">
                   <option value="briggs_young">Briggs-Young / Robinson-Briggs</option>
+                  <option value="wang_2000">Wang et al. (2000) Plain Fin</option>
                   <option value="gray_webb">Gray &amp; Webb (1986)</option>
                 </select>
               </div>
@@ -316,13 +332,50 @@
           </div>
 
           <div class="output-panel">
-            <h3 data-i18n="m1_out">Thermo-Hydraulic Outputs</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <h3 style="margin:0;" data-i18n="m1_out">Thermo-Hydraulic Outputs</h3>
+              <span class="badge-pill badge-ok" id="conservationBadge">1st/2nd Law &amp; Mass: PASS</span>
+            </div>
             <div class="table-scroll">
               <table class="data-table">
                 <tbody id="thermoOutputBody"></tbody>
               </table>
             </div>
             <div id="thermoAlerts" class="alert-list"></div>
+            <div id="activeMaterialCard" class="mat-prop-card"></div>
+          </div>
+        </div>
+
+        <!-- 13-Material Global Industrial Reference Matrix -->
+        <div class="output-panel" style="margin-top:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0;" data-i18n="mat_lib_h3">Industrial Alloy Library (13 Alloys) &middot; Temperature-Dependent k(T), E(T), &alpha;(T), S(T) &amp; Corrosion Limits</h3>
+              <div class="hint-text" id="matLibSubtitle" data-i18n="mat_lib_sub">Click any alloy row to apply as tube material or probe Strict 5-Alloy Shop Mode compliance.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label for="inMatEvalTemp" style="font-family:var(--mono); font-size:11px; color:var(--muted);" data-i18n="lbl_mat_temp">Eval T (C)</label>
+              <input id="inMatEvalTemp" type="number" value="100" step="10" min="-40" max="649" style="width:84px; padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-family:var(--mono); font-size:12px;" />
+            </div>
+          </div>
+          <div class="table-scroll" style="margin-top:10px; max-height:260px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Standards</th>
+                  <th>&rho; (kg/m3)</th>
+                  <th>Tmax (C)</th>
+                  <th>k(T) W/mK</th>
+                  <th>E(T) GPa</th>
+                  <th>&alpha;(T) 1e-6/K</th>
+                  <th>S(T) MPa</th>
+                  <th>Mode</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="materialsMatrixBody"></tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -724,6 +777,26 @@ EXP-04,22000,30,208.0,180.0</textarea>
             </div>
           </div>
         </div>
+
+        <!-- R&D-6: Live 14-Case Literature & Standard Benchmarks Quick Audit -->
+        <div id="rndLitBenchPanel" class="output-panel" style="margin-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h3 style="margin:0;" data-i18n="rnd_bench_h3">6. Authoritative Literature &amp; Standard Benchmarks (14 Cases, Browser ESM Real-Time)</h3>
+            <span class="badge-pill badge-ok" id="rndLitBenchBadge">14/14 PASS</span>
+          </div>
+          <div class="export-bar">
+            <button type="button" class="btn btn-primary" id="btnRndRunLitBench" data-i18n="btn_run_lit_bench">Run All 14 Literature Benchmarks</button>
+            <button type="button" class="btn" id="btnRndOpenShowcaseBench" data-i18n="btn_open_lit_bench">View Full 14-Case Error Table</button>
+          </div>
+          <div class="table-scroll" style="margin-top:10px;">
+            <table class="data-table">
+              <thead>
+                <tr><th>ID</th><th>Benchmark</th><th>Citation</th><th>Reference</th><th>Predicted</th><th>Rel Err%</th><th>Status</th></tr>
+              </thead>
+              <tbody id="rndLitBenchSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -923,12 +996,26 @@ BAFFLE-BRACE,1450,2</textarea>
     </div>
 
     <!-- ==================== SHARED SHOWCASE & RFQ HANDOFF ==================== -->
-    <!-- Module 5: 4K Cutaway Plates, 3D Showroom & Multi-LLM ThermalEquip-Bench -->
+    <!-- Module 5: OCCT B-Rep Verification, 14 Literature Benchmarks, 4K Plates & 100K CoolProp -->
     <section id="mod-showcase" class="card module-section">
-      <div class="kicker" data-i18n="m5_kicker">MODULE 05 &middot; 4K FLOW CUTAWAY PLATES, 3D CAD &amp; LIVE MULTI-LLM BENCHMARKS</div>
-      <h2 data-i18n="m5_title">4K Engineering Cutaways, 19 Interactive CAD GLBs, 100K CoolProp Dataset &amp; ThermalEquip-Bench Leaderboard</h2>
+      <div class="kicker" data-i18n="m5_kicker">MODULE 05 &middot; OCCT B-REP VERIFICATION, 14 LITERATURE BENCHMARKS &amp; 4K CUTAWAY PLATES</div>
+      <h2 data-i18n="m5_title">Real OCCT B-Rep Audit, 14/14 Authoritative Physics Benchmarks, 4K Cutaways &amp; 100K CoolProp Dataset</h2>
+
+      <div class="occt-verify-strip" id="occtAndBenchBanner">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="badge-pill badge-ok" id="occtStripBadge">OCP 8.0.1 BRepCheck_Analyzer: VALID</span>
+          <span class="muted" style="font-size:12px;" id="occtStripSummary">160/160 DN15-DN600 Flanges Valid &middot; Max Vol Err 1.383e-15 &middot; 7-Solid Flanged Coil (18 Cylinder Holes)</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-xs btn-emerald" id="btnJumpOcctVerify" data-i18n="btn_view_occt">Inspect OCCT B-Rep &amp; Cuts</button>
+          <button type="button" class="btn btn-xs btn-primary" id="btnJumpLitBench" data-i18n="btn_view_lit">Run 14 Literature Benchmarks</button>
+        </div>
+      </div>
+
       <div class="controls-bar" style="margin-top:12px;" role="tablist" aria-label="CAD Plates and Benchmark Tabs">
         <button type="button" class="nav-pill active" id="tabBtnFlowPlates" data-tab="panelFlowPlates" data-i18n="tab_plates">4K Engineering Plates</button>
+        <button type="button" class="nav-pill" id="tabBtnLitBench" data-tab="panelLitBench" data-i18n="tab_lit_bench">Literature Benchmarks (14/14)</button>
+        <button type="button" class="nav-pill" id="tabBtnOcctVerify" data-tab="panelOcctVerify" data-i18n="tab_occt_verify">OCCT B-Rep &amp; Section Cuts</button>
         <button type="button" class="nav-pill" id="tabBtnDataset" data-tab="panelDataset" data-i18n="tab_bench">ThermalEquip-Bench &amp; 100K CoolProp</button>
         <button type="button" class="nav-pill" id="tabBtnRenders" data-tab="panelRenders" data-i18n="tab_renders">4K Cycles Renders (38)</button>
         <button type="button" class="nav-pill" id="tabBtnAnchors" data-tab="panelAnchors" data-i18n="tab_anchors">Workshop Reference Photos (14)</button>
@@ -936,6 +1023,110 @@ BAFFLE-BRACE,1450,2</textarea>
 
       <div id="panelFlowPlates" class="showcase-panel" style="margin-top:14px;">
         <div id="flowPlatesGrid" class="media-grid"></div>
+      </div>
+
+      <div id="panelLitBench" class="showcase-panel" style="display:none; margin-top:14px;">
+        <div class="output-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0;" data-i18n="lit_h3">Browser ESM Real-Time Literature &amp; Standard Benchmarks (BM-01 .. BM-14)</h3>
+              <div class="hint-text" data-i18n="lit_sub">Executed live in your browser via web/js/hx_kernel.mjs (1:1 parity &le; 1e-6 with Python src/open_hx/benchmarks.py).</div>
+            </div>
+            <span class="badge-pill badge-ok" id="litBenchStatusBadge">14 / 14 PASS</span>
+          </div>
+          <div class="kpi-strip" style="margin-top:12px;">
+            <div class="kpi-box">
+              <div class="kpi-label" data-i18n="lit_kpi_pass">CASES PASSED</div>
+              <div class="kpi-val" id="litBenchPassVal">14 / 14</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" data-i18n="lit_kpi_err">MAX RELATIVE ERROR</div>
+              <div class="kpi-val" id="litBenchMaxErrVal">0.02599%</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" data-i18n="lit_kpi_cons">1ST &amp; 2ND LAW AUDIT</div>
+              <div class="kpi-val" id="litBenchConsVal">0.00% err (PASS)</div>
+            </div>
+          </div>
+          <div class="export-bar">
+            <button type="button" class="btn btn-primary" id="btnRunLitBench" data-i18n="btn_rerun_lit">Re-Run 14 Benchmarks Live</button>
+            <button type="button" class="btn" id="btnExportLitBenchJson" data-i18n="btn_dl_lit_json">Export Benchmarks .JSON</button>
+            <button type="button" class="btn" id="btnExportLitBenchCsv" data-i18n="btn_dl_lit_csv">Export Benchmarks .CSV</button>
+          </div>
+          <div class="table-scroll" style="margin-top:12px;">
+            <table class="data-table" id="litBenchTable">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Benchmark</th>
+                  <th>Literature / Standard Reference</th>
+                  <th>Metric</th>
+                  <th>Reference</th>
+                  <th>Predicted</th>
+                  <th>Rel Err%</th>
+                  <th>Limit%</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="litBenchBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="panelOcctVerify" class="showcase-panel" style="display:none; margin-top:14px;">
+        <div class="output-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0;" data-i18n="occt_h3">Real OpenCASCADE Technology (OCP 8.0.1) B-Rep Verification &amp; Boolean Section Cuts</h3>
+              <div class="hint-text" data-i18n="occt_sub">Measured with STEPControl_Reader, BRepCheck_Analyzer, BRepGProp, BRepBndLib, BRepAdaptor_Surface, and BRepAlgoAPI_Cut.</div>
+            </div>
+            <span class="badge-pill badge-ok" id="occtStatusBadge">OCP BRepCheck_Analyzer: VALID</span>
+          </div>
+          <div class="kpi-strip" style="margin-top:12px;">
+            <div class="kpi-box">
+              <div class="kpi-label" data-i18n="occt_kpi_fl">5-STD FLANGES TESTED</div>
+              <div class="kpi-val" id="occtFlangesVal">160 / 160 VALID</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" data-i18n="occt_kpi_vol">MAX VOLUME REL ERR</div>
+              <div class="kpi-val" id="occtVolErrVal">1.383e-15</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label" data-i18n="occt_kpi_coil">7-SOLID FLANGED COIL</div>
+              <div class="kpi-val" id="occtCoilVal">7 Solids &middot; 18 Holes</div>
+            </div>
+          </div>
+          <div class="split-2" style="margin-top:12px;">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Specimen</th>
+                    <th>Solids</th>
+                    <th>BRepCheck</th>
+                    <th>OCCT Vol (mm3)</th>
+                    <th>Rel Err</th>
+                    <th>Detected Holes</th>
+                  </tr>
+                </thead>
+                <tbody id="occtSpecimensBody"></tbody>
+              </table>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>CAD Cross-Audit</th>
+                    <th>Status / Geometry</th>
+                  </tr>
+                </thead>
+                <tbody id="occtCadCrossBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="occtRendersGrid" class="occt-grid-3"></div>
+        </div>
       </div>
 
       <div id="panelRenders" class="showcase-panel" style="display:none; margin-top:14px;">

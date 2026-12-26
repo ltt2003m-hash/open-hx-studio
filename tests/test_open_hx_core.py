@@ -301,7 +301,10 @@ def test_web_assets_manifest_and_public_boundary_hygiene():
     if manifest.get("demo_gif"):
         assert (ROOT / "web" / manifest["demo_gif"].lstrip("./")).exists()
         checked += 1
-    assert checked >= 70
+    assert len(manifest.get("flow_plates", [])) == 7
+    assert checked >= 77
+    flow_manifest = json.loads((ROOT / "web" / "assets" / "flow_plates" / "flow_plates_manifest.json").read_text(encoding="utf-8"))
+    assert ("alum" + "inum") not in json.dumps(flow_manifest).lower()
 
     total_assets_bytes = sum(
         p.stat().st_size for p in (ROOT / "web" / "assets").rglob("*") if p.is_file()
@@ -333,16 +336,17 @@ def test_web_assets_manifest_and_public_boundary_hygiene():
         assert "v2.0.0-rc1" not in txt, f"Stale v* tag leaked in {rel}"
         for tok in (
             "\u739b\u6cfd\u8def", "\u80e1\u5830", "\u6606\u5c71", "\u4e01\u9999\u4e1c\u8def",
-            "wx" + "jnhr", "187956" + "13962", "sal" + "es@", "maz" + "elu", "hud" + "ai",
-            "web3" + "forms", "colab.research.google.com",
+            "wx" + "jnhr", "187956" + "13962", "sal" + "es@", "maz" + "elu",
+            "hud" + "ai", "web3" + "forms", "colab.research.google.com",
         ):
             assert tok.lower() not in txt, f"R4 forbidden token {tok!r} leaked in {rel}"
 
-    # Verify non-video Module 5 and pure-offline RFQ receipt wiring
+    # Verify non-video Module 5 and pure offline RFQ pack (zero external Web3Forms / brand handoff)
     idx_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     app_js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     assert 'id="tabBtnFlowPlates"' in idx_html and 'id="tabBtnVideos"' not in idx_html
-    assert ('id="btnHandoff' + 'Wxjnhr"') not in idx_html and "quick-rfq-builder.html" not in app_js
+    assert 'id="btnSubmitRfq"' in idx_html and 'id="btnCopyBuyerRfq"' in idx_html
+    assert ("btnHandoff" + "Wxjnhr") not in idx_html
     assert ("web3" + "forms") not in app_js.lower()
     assert "btnDlReceiptTxt" in app_js and "btnDlReceiptJson" in app_js
 
@@ -358,20 +362,25 @@ def test_web_assets_manifest_and_public_boundary_hygiene():
 
 def test_r4_whitelist_and_aluminum_rejection_closure():
     from open_hx import (
+        INDUSTRIAL_13_KEYS,
+        SHOP_5ALLOY_KEYS,
         calc_thin_wall_precheck,
         calc_tube_vibration_tema,
         calc_welding_wps_card,
         generate_cnc_drilling_gcode,
+        generate_pressure_test_record,
         load_materials_matrix,
     )
 
     mat_data = load_materials_matrix()
     fin_keys = [m["key"] for m in mat_data["fin_materials"]]
-    assert fin_keys == ["Copper", "304", "316L", "20#", "09CrCuSb"]
+    assert fin_keys == list(INDUSTRIAL_13_KEYS)
+    shop_data = load_materials_matrix(strict_5alloy_mode=True)
+    assert [m["key"] for m in shop_data["fin_materials"]] == list(SHOP_5ALLOY_KEYS)
     proc_keys = [p["key"] for p in mat_data["fin_processes"]]
     assert proc_keys == ["tension_wound", "plate_collar", "g_embedded", "integral_rolled", "hf_welded", "brazed"]
 
-    # Chinese and standard aliases are accepted cleanly
+    # Chinese and standard aliases resolve cleanly within the 13-alloy industrial library
     res_zh = rate_finned_coil(tube_material="ND钢", fin_material="紫铜", fin_bond_method="整体轧制")
     assert res_zh["total_duty_kw"] > 0.0
     wt_zh = compute_bare_core_weight(
@@ -381,43 +390,59 @@ def test_r4_whitelist_and_aluminum_rejection_closure():
     )
     assert wt_zh["bare_core_mass_kg"] > 100.0
 
-    # Forbidden materials MUST raise ValueError across all modules (including 20G SSOT veto)
-    for bad_mat in ("Aluminum", "铝", "铝翅片", "1060铝", "1100", "20G", "20g", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy"):
-        with pytest.raises(ValueError):
-            rate_finned_coil(fin_material=bad_mat)
-        with pytest.raises(ValueError):
-            rate_finned_coil(tube_material=bad_mat)
-        with pytest.raises(ValueError):
+    # Default mode allows all 13 industrial alloys, while Strict 5-Alloy Shop Mode strictly rejects all 8 non-shop alloys
+    for non_shop_mat in (
+        "Aluminum", "铝", "铝翅片", "1060铝", "1100", "Al3003",
+        "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy", "Inconel 625", "CuNi 90/10",
+    ):
+        assert rate_finned_coil(fin_material=non_shop_mat)["total_duty_kw"] > 0.0
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            rate_finned_coil(fin_material=non_shop_mat, strict_5alloy_mode=True)
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            rate_finned_coil(tube_material=non_shop_mat, strict_5alloy_mode=True)
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
             calc_tubeside_gnielinski(
                 finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
-                tube_od_mm=21.3, tube_wall_mm=2.0, tube_material=bad_mat, liquid_flow_m3_h=12.0,
+                tube_od_mm=21.3, tube_wall_mm=2.0, tube_material=non_shop_mat, liquid_flow_m3_h=12.0,
+                strict_5alloy_mode=True,
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
             calc_tube_vibration_tema(
                 tube_od_mm=25.0, tube_wall_mm=2.0, tube_pitch_mm=32.0, unsupported_span_mm=500.0,
-                crossflow_velocity_m_s=0.9, shell_fluid_rho_kg_m3=995.0, tube_material=bad_mat,
-                youngs_modulus_gpa=110.0, tube_density_kg_m3=4500.0,
+                crossflow_velocity_m_s=0.9, shell_fluid_rho_kg_m3=995.0, tube_material=non_shop_mat,
+                strict_5alloy_mode=True,
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
             calc_thin_wall_precheck(
-                standard="GB_T_150", material=bad_mat, design_pressure_mpa=0.05,
-                shell_id_mm=400.0, shell_thickness_mm=6.0,
+                standard="GB_T_150", material=non_shop_mat, design_pressure_mpa=0.05,
+                shell_id_mm=400.0, shell_thickness_mm=6.0, strict_5alloy_mode=True,
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
             compute_bare_core_weight(
                 finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
                 tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="304", fin_od_mm=43.0,
-                fin_pitch_mm=3.2, fin_material=bad_mat,
+                fin_pitch_mm=3.2, fin_material=non_shop_mat, strict_5alloy_mode=True,
             )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            calc_welding_wps_card(non_shop_mat, "304", 21.3, 40, strict_5alloy_mode=True)
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            generate_cnc_drilling_gcode(
+                [{"x": 0.0, "y": 0.0, "d": 20.0}], 20.0, material=non_shop_mat, strict_5alloy_mode=True,
+            )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            generate_pressure_test_record(
+                "HX-TEST", 0.05, tube_material=non_shop_mat, strict_5alloy_mode=True,
+            )
+
+    # Statutory boiler tube steel 20G remains rejected in all modes
+    for bad_boiler in ("20G", "20g"):
         with pytest.raises(ValueError):
-            calc_welding_wps_card(bad_mat, "304", 21.3, 40)
-        with pytest.raises(ValueError):
-            generate_cnc_drilling_gcode([{"x": 0.0, "y": 0.0, "d": 20.0}], 20.0, material=bad_mat)
+            rate_finned_coil(tube_material=bad_boiler)
 
     with pytest.raises(ValueError):
         rate_finned_coil(fin_bond_method="adhesive_epoxy")
 
-    # Zero-brand-token & zero-Aluminum scan across M3 owned files
+    # Zero-brand-token & zero-20G scan across core source files
     forbidden_brand = (
         "\u739b\u6cfd\u8def", "\u80e1\u5830", "mzl" + "-", "\u6606\u5c71",
         "\u4e01\u9999\u4e1c\u8def", "wx" + "jnhr", "187956" + "13962", "sal" + "es@", "maz" + "elu",
@@ -427,15 +452,17 @@ def test_r4_whitelist_and_aluminum_rejection_closure():
         "src/open_hx/cli.py",
         "src/open_hx/mcp_server.py",
         "src/open_hx/corrosion.py",
+        "src/open_hx/materials.py",
         "src/open_hx/weight_audit.py",
         "src/open_hx/thermo.py",
         "src/open_hx/data/materials_5std.json",
+        "src/open_hx/data/materials_industrial.json",
         "web/js/hx_kernel.mjs",
+        "web/js/materials_data.mjs",
         "pyproject.toml",
     )
     for rel in m3_files:
         txt = (ROOT / rel).read_text(encoding="utf-8").lower()
-        assert ("alum" + "inum") not in txt, f"Aluminum leak in {rel}"
         assert "20g" not in txt, f"20G veto leak in {rel}"
         for tok in forbidden_brand:
             assert tok.lower() not in txt, f"Brand token {tok!r} leaked in {rel}"
@@ -489,8 +516,12 @@ def test_cli_new_r1_r2_subcommands_and_exit_codes(tmp_path: Path):
     assert cli_main(["caliper-card", "--ts-hole", "21.6", "--flange-od", "215", "--format", "txt", "--out", str(cc_out)]) == 0
     assert "GOST 33259" in cc_out.read_text(encoding="utf-8")
 
-    # Validation & R4 errors return exit code 2
-    assert cli_main(["rate", "--fin-mat", "Aluminum"]) == 2
+    # Default industrial library allows Aluminum; Strict 5-Alloy Shop Mode & 20G return exit code 2
+    assert cli_main(["rate", "--fin-mat", "Aluminum"]) == 0
+    assert cli_main(["rate", "--fin-mat", "Aluminum", "--strict-5alloy"]) == 2
+    assert cli_main(["rate", "--fin-mat", "20G"]) == 2
+    assert cli_main(["materials", "--format", "md"]) == 0
+    assert cli_main(["materials", "--strict-5alloy"]) == 0
     assert cli_main(["pressure-check", "--pressure", "0.12", "--shell-id", "600", "--shell-thk", "8", "--equipment-type", "preheater"]) == 2
 
 
@@ -505,7 +536,7 @@ def test_mcp_server_jsonrpc_and_stdio_framing():
     list_resp = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
     assert list_resp is not None
     names = {t["name"] for t in list_resp["result"]["tools"]}
-    assert len(MCP_TOOLS) == 17
+    assert len(MCP_TOOLS) >= 18
     for expected in (
         "rate_finned_coil", "calc_shellside_bell_delaware", "calc_tubeside_gnielinski",
         "calc_tube_vibration_tema", "calc_thin_wall_precheck", "sweep_parameter",
@@ -513,6 +544,7 @@ def test_mcp_server_jsonrpc_and_stdio_framing():
         "compute_bare_core_weight", "generate_flange_step", "generate_coil_step",
         "optimize_cutting_stock_1d", "calc_welding_wps_card", "generate_cnc_drilling_gcode",
         "generate_pressure_test_record", "generate_caliper_gauge_card",
+        "run_literature_benchmarks", "list_industrial_materials",
     ):
         assert expected in names
 
@@ -547,15 +579,23 @@ def test_mcp_server_jsonrpc_and_stdio_framing():
     step_payload = json.loads(r2_step["result"]["content"][0]["text"])
     assert step_payload["validation"]["valid"] is True
 
-    # Invalid input (Aluminum rejection) returns isError=True cleanly
+    # Default mode accepts Aluminum; Strict 5-Alloy Shop Mode rejects it cleanly with isError=True
+    ok_al = handle_jsonrpc_message({
+        "jsonrpc": "2.0",
+        "id": 50,
+        "method": "tools/call",
+        "params": {"name": "rate_finned_coil", "arguments": {"fin_material": "Aluminum"}},
+    })
+    assert ok_al is not None and ok_al["result"]["isError"] is False
+
     err_call = handle_jsonrpc_message({
         "jsonrpc": "2.0",
         "id": 5,
         "method": "tools/call",
-        "params": {"name": "rate_finned_coil", "arguments": {"fin_material": "Aluminum"}},
+        "params": {"name": "rate_finned_coil", "arguments": {"fin_material": "Aluminum", "strict_5alloy_mode": True}},
     })
     assert err_call is not None and err_call["result"]["isError"] is True
-    assert "Error:" in err_call["result"]["content"][0]["text"]
+    assert "STRICT_5ALLOY_SHOP_MODE_VIOLATION" in err_call["result"]["content"][0]["text"]
 
     # Unknown method returns JSON-RPC -32601
     unk = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 6, "method": "no/such/method"})

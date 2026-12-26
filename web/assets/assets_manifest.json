@@ -1,8 +1,8 @@
 {
   "schema_version": "2026.12.26",
   "status": "integrated",
-  "total_assets": 75,
-  "total_mb": 15.12,
+  "total_assets": 82,
+  "total_mb": 16.59,
   "demo_gif": "./assets/demo/open_hx_studio_demo.gif",
   "models": [
     {
@@ -405,10 +405,92 @@
       "alt": "OpenHX-Studio technical visual - reddit_03_coil_xray_audit"
     }
   ],
-  "flow_plates": [],
+  "flow_plates": [
+    {
+      "asset_id": "plate_01_spiral_finned_tube_cutaway",
+      "path": "./assets/flow_plates/plate_01_spiral_finned_tube_cutaway.webp",
+      "title": "Spiral Helical Finned Tube Bundle Cutaway (TP2 Copper + SUS304 / SUS316L)",
+      "alt": "4K PBR cutaway of staggered spiral-wound finned heat exchanger tube bundle in brushed SUS304 housing",
+      "tag": "Helical Fin Core · 16:9",
+      "caption": "1920x1080 WebP (235.6 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    },
+    {
+      "asset_id": "plate_02_l_kl_extruded_fin_cross_section",
+      "path": "./assets/flow_plates/plate_02_l_kl_extruded_fin_cross_section.webp",
+      "title": "L-Type vs KL-Type Knurled vs Extruded Bimetallic Fin Bond Cross-Section",
+      "alt": "Macro half-section cutaway comparing L-foot tension-wound, KL knurled interlocked, and extruded bimetallic fin bonds",
+      "tag": "Fin Bond Metallurgy · 16:9",
+      "caption": "1920x1080 WebP (109.7 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    },
+    {
+      "asset_id": "plate_03_acid_dewpoint_20cs_vs_nd_steel",
+      "path": "./assets/flow_plates/plate_03_acid_dewpoint_20cs_vs_nd_steel.webp",
+      "title": "Acid Dew-Point Corrosion Comparison: 20# Carbon Steel vs 09CrCuSb ND Steel",
+      "alt": "Split metallurgical cutaway contrasting sulfuric acid pitting on 20# carbon steel against intact 09CrCuSb ND steel",
+      "tag": "09CrCuSb ND Steel · 16:9",
+      "caption": "1920x1080 WebP (114.0 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    },
+    {
+      "asset_id": "plate_04_dn400_flange_bolt_interference",
+      "path": "./assets/flow_plates/plate_04_dn400_flange_bolt_interference.webp",
+      "title": "DN400 Multi-Standard Pipe Flange Bolt-Circle Alignment & Interference Cutaway",
+      "alt": "Quarter-section 3D CAD cutaway of DN400 flanged nozzle with gasket, reinforcing collar pad, and bolt-circle clash highlight",
+      "tag": "DN400 Flange Clash · 16:9",
+      "caption": "1920x1080 WebP (61.1 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    },
+    {
+      "asset_id": "plate_05_atmospheric_air_heater_module",
+      "path": "./assets/flow_plates/plate_05_atmospheric_air_heater_module.webp",
+      "title": "Atmospheric (<0.1 MPa) Modular Steam-Air Heater Core Cutaway",
+      "alt": "Isometric 3D CAD cutaway of a <0.1 MPa gauge modular steam-air heater with finned coil bank and DN100 headers",
+      "tag": "<0.1 MPa Atmospheric · 16:9",
+      "caption": "1920x1080 WebP (187.7 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    },
+    {
+      "asset_id": "plate_06_tubesheet_weld_hydro_seal",
+      "path": "./assets/flow_plates/plate_06_tubesheet_weld_hydro_seal.webp",
+      "title": "Tube-to-Tubesheet Strength Weld & Dual Roller-Expansion Groove Cutaway",
+      "alt": "Macro 105-degree wedge cutaway revealing TIG fillet weld bead and dual circumferential roller-expansion grooves in SUS316L tubesheet",
+      "tag": "Weld + Expansion · 16:9",
+      "caption": "1920x1080 WebP (47.0 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    },
+    {
+      "asset_id": "plate_07_split_plant_modular_coil",
+      "path": "./assets/flow_plates/plate_07_split_plant_modular_coil.webp",
+      "title": "Tight-Plant 3-Section Split Finned Coil Retrofit Assembly",
+      "alt": "3-section modular split finned tube coil cassettes on guide rails with intermediate EPDM mating seals for narrow-access rigging",
+      "tag": "Split Retrofit · 16:9",
+      "caption": "1920x1080 WebP (215.5 KB) · Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)"
+    }
+  ],
   "dataset": {
     "colab_1800cu_repro.json": "./assets/data/colab_1800cu_repro.json",
     "coolprop_100k_summary.json": "./assets/data/coolprop_100k_summary.json",
-    "coolprop_sample_500.csv": "./assets/data/coolprop_sample_500.csv"
-  }
+    "coolprop_sample_500.csv": "./assets/data/coolprop_sample_500.csv",
+    "occt_verification_summary.json": "./assets/data/occt_verification_summary.json",
+    "literature_benchmarks_snapshot.json": "./assets/data/literature_benchmarks_snapshot.json"
+  },
+  "occt_renders": [
+    {
+      "path": "./assets/renders_occt/occt_coil_flanged_solid.png",
+      "title": "OCCT 8.0.1 7-Solid Flanged Coil B-Rep Verification",
+      "alt": "Real OpenCASCADE Technology 7-solid flanged coil B-Rep render with coaxial bores and bolt holes",
+      "tag": "BRepCheck_Analyzer: VALID",
+      "caption": "7 closed solids, 18 cylindrical holes (2 bores + 16 bolts), analytical volume rel_err 4.19e-16"
+    },
+    {
+      "path": "./assets/renders_occt/occt_flange_section_cut.png",
+      "title": "OCCT BRepAlgoAPI_Cut Half-Section Assembly (GOST vs EN DN100)",
+      "alt": "True boolean half-section cut comparing GOST 33259 OD 215 mm vs EN 1092-1 OD 220 mm",
+      "tag": "BRepAlgoAPI_Cut: VALID",
+      "caption": "22.5 deg boolean half-cut revealing +5.0 mm OD caliper step and aligned 180 mm PCD bolt holes"
+    },
+    {
+      "path": "./assets/renders_occt/occt_brep_topology_audit.png",
+      "title": "OCCT 5-Standard Flange Topology & Cylinder-Hole Audit",
+      "alt": "Quantitative OCCT B-Rep topology and analytical volume audit across HG/T, EN, ANSI, JIS, and GOST",
+      "tag": "160/160 Flanges Valid",
+      "caption": "All 160 DN15-DN600 5-standard flanges verified with max volume rel_err 1.383e-15"
+    }
+  ]
 }

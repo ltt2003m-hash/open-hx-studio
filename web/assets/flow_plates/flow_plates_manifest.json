@@ -1,0 +1,135 @@
+{
+  "schema_version": "2026.12.26",
+  "publisher": "OpenHX-Studio Contributors",
+  "non_video_only": true,
+  "provenance_note": "Rendered locally at 3840x2160 in Blender 4.5.3 LTS Cycles OPTIX and compressed to <=400 KB WebP while Google Flow account region (loc=CN) awaits residential/eligible Google account login.",
+  "generator": "Blender 4.5.3 LTS Cycles OPTIX (NVIDIA GeForce RTX 5060 Ti)",
+  "total_plates": 7,
+  "plates": [
+    {
+      "asset_id": "plate_01_spiral_finned_tube_cutaway",
+      "path": "./assets/flow_plates/plate_01_spiral_finned_tube_cutaway.webp",
+      "title": "Spiral Helical Finned Tube Bundle Cutaway (TP2 Copper + SUS304 / SUS316L)",
+      "alt": "4K PBR cutaway of staggered spiral-wound finned heat exchanger tube bundle in brushed SUS304 housing",
+      "tag": "Helical Fin Core · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 241260,
+      "sha256": "437bb01bdb8b73593fa9f0dea4f67b07c8efd41e72f172a12c9e19d78ec41eab",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "TP2 Copper",
+        "SUS304",
+        "SUS316L"
+      ]
+    },
+    {
+      "asset_id": "plate_02_l_kl_extruded_fin_cross_section",
+      "path": "./assets/flow_plates/plate_02_l_kl_extruded_fin_cross_section.webp",
+      "title": "L-Type vs KL-Type Knurled vs Extruded Bimetallic Fin Bond Cross-Section",
+      "alt": "Macro half-section cutaway comparing L-foot tension-wound, KL knurled interlocked, and extruded bimetallic fin bonds",
+      "tag": "Fin Bond Metallurgy · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 112330,
+      "sha256": "f37168221848fd07ad5e5a654faa9147358988d6aeebd872178e1cd679ea8402",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "TP2 Copper",
+        "SUS304",
+        "20# Carbon Steel"
+      ]
+    },
+    {
+      "asset_id": "plate_03_acid_dewpoint_20cs_vs_nd_steel",
+      "path": "./assets/flow_plates/plate_03_acid_dewpoint_20cs_vs_nd_steel.webp",
+      "title": "Acid Dew-Point Corrosion Comparison: 20# Carbon Steel vs 09CrCuSb ND Steel",
+      "alt": "Split metallurgical cutaway contrasting sulfuric acid pitting on 20# carbon steel against intact 09CrCuSb ND steel",
+      "tag": "09CrCuSb ND Steel · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 116742,
+      "sha256": "bb9680280a1b8937b247e3cb2690c9af3f529aacc64b1d66fe8784ca15c05383",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "20# Carbon Steel",
+        "09CrCuSb (ND Steel)",
+        "SUS316L"
+      ]
+    },
+    {
+      "asset_id": "plate_04_dn400_flange_bolt_interference",
+      "path": "./assets/flow_plates/plate_04_dn400_flange_bolt_interference.webp",
+      "title": "DN400 Multi-Standard Pipe Flange Bolt-Circle Alignment & Interference Cutaway",
+      "alt": "Quarter-section 3D CAD cutaway of DN400 flanged nozzle with gasket, reinforcing collar pad, and bolt-circle clash highlight",
+      "tag": "DN400 Flange Clash · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 62528,
+      "sha256": "05869e767827148f1fd61757e75b6b7bbd1df5bd509f631ecca2dabba79dad29",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "SUS304",
+        "SUS316L",
+        "09CrCuSb (ND Steel)"
+      ]
+    },
+    {
+      "asset_id": "plate_05_atmospheric_air_heater_module",
+      "path": "./assets/flow_plates/plate_05_atmospheric_air_heater_module.webp",
+      "title": "Atmospheric (<0.1 MPa) Modular Steam-Air Heater Core Cutaway",
+      "alt": "Isometric 3D CAD cutaway of a <0.1 MPa gauge modular steam-air heater with finned coil bank and DN100 headers",
+      "tag": "<0.1 MPa Atmospheric · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 192178,
+      "sha256": "2b15702fb93cfb925e11cc42a7451b88764b22592b13f9d747684ff654ab908d",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "TP2 Copper",
+        "SUS304",
+        "09CrCuSb (ND Steel)"
+      ]
+    },
+    {
+      "asset_id": "plate_06_tubesheet_weld_hydro_seal",
+      "path": "./assets/flow_plates/plate_06_tubesheet_weld_hydro_seal.webp",
+      "title": "Tube-to-Tubesheet Strength Weld & Dual Roller-Expansion Groove Cutaway",
+      "alt": "Macro 105-degree wedge cutaway revealing TIG fillet weld bead and dual circumferential roller-expansion grooves in SUS316L tubesheet",
+      "tag": "Weld + Expansion · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 48152,
+      "sha256": "837c5270acb9476e2da5a794567a7d0c740aa6a51d3a84c843c7f2775a9240c5",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "TP2 Copper",
+        "SUS316L"
+      ]
+    },
+    {
+      "asset_id": "plate_07_split_plant_modular_coil",
+      "path": "./assets/flow_plates/plate_07_split_plant_modular_coil.webp",
+      "title": "Tight-Plant 3-Section Split Finned Coil Retrofit Assembly",
+      "alt": "3-section modular split finned tube coil cassettes on guide rails with intermediate EPDM mating seals for narrow-access rigging",
+      "tag": "Split Retrofit · 16:9",
+      "aspect": "16:9",
+      "resolution": "1920x1080",
+      "source_4k_resolution": "3840x2160",
+      "bytes": 220712,
+      "sha256": "daa9cb07539e624cb96f8acfa9e42f6b5a7dbf8952dc1ccf520461f51089b740",
+      "generator": "Blender 4.5.3 LTS Cycles OPTIX (Local Parametric Cutaway Fallback)",
+      "materials": [
+        "TP2 Copper",
+        "SUS304",
+        "SUS316L"
+      ]
+    }
+  ]
+}

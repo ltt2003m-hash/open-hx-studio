@@ -1,0 +1,262 @@
+{
+  "total_cases": 14,
+  "passed_cases": 14,
+  "failed_cases": 0,
+  "all_passed": true,
+  "max_rel_err_pct": 0.02599,
+  "results": [
+    {
+      "case_id": "BM-01",
+      "name": "Tube-side Turbulent Convection (Gnielinski)",
+      "reference": "VDI Heat Atlas (2nd Ed., 2010), Ch. G1 / Gnielinski (1976)",
+      "metric_name": "nusselt_inside",
+      "computed": 210.61,
+      "reference_value": 210.603,
+      "rel_err_pct": 0.01078,
+      "max_allowed_err_pct": 0.5,
+      "passed": true,
+      "details": {
+        "reynolds_inside": 44769,
+        "prandtl": 2.9936,
+        "darcy_friction_f": 0.0215,
+        "f_petukhov_ref": 0.021498,
+        "nu_rel_err_pct": 0.00332,
+        "f_rel_err_pct": 0.01078
+      }
+    },
+    {
+      "case_id": "BM-02",
+      "name": "Rough Pipe Darcy Friction (Colebrook-White)",
+      "reference": "Colebrook (1939), J. Inst. Civil Eng. 11(4): 133-156 / Moody Chart (eps/D=0.002, Re=1e5)",
+      "metric_name": "darcy_friction_f",
+      "computed": 0.0251,
+      "reference_value": 0.025107,
+      "rel_err_pct": 0.02599,
+      "max_allowed_err_pct": 0.05,
+      "passed": true,
+      "details": {
+        "reynolds_inside": 100008,
+        "relative_roughness": 0.002
+      }
+    },
+    {
+      "case_id": "BM-03",
+      "name": "Shell-Side Kern Method (30 deg Triangular Pitch)",
+      "reference": "D.Q. Kern (1950), Process Heat Transfer, Ch. 7, Eqs. 7.1-7.45",
+      "metric_name": "shell_htc_w_m2k",
+      "computed": 8462.76,
+      "reference_value": 8462.76,
+      "rel_err_pct": 0.00005,
+      "max_allowed_err_pct": 1,
+      "passed": true,
+      "details": {
+        "shell_pressure_drop_kpa": 190.357,
+        "dp_ref_kpa": 190.357,
+        "h_rel_err_pct": 0.00005,
+        "dp_rel_err_pct": 0.00001
+      }
+    },
+    {
+      "case_id": "BM-04",
+      "name": "Shell-Side Bell-Delaware Correction Factors",
+      "reference": "Bell (1963) / Taborek (1983) / Serth, Process Heat Transfer (2007), Ch. 5",
+      "metric_name": "shell_htc_w_m2k",
+      "computed": 5194.89,
+      "reference_value": 5194.88,
+      "rel_err_pct": 0.0002,
+      "max_allowed_err_pct": 1,
+      "passed": true,
+      "details": {
+        "j_c": 1.01577,
+        "j_l": 0.75637,
+        "j_b": 0.88835,
+        "j_s": 1,
+        "j_r": 1,
+        "r_l": 0.53288,
+        "r_b": 0.70439,
+        "r_s": 1,
+        "shell_pressure_drop_kpa": 19.1768
+      }
+    },
+    {
+      "case_id": "BM-05",
+      "name": "Multi-Row Cross-Counterflow eps-NTU & LMTD",
+      "reference": "Shah & Sekulic (2003), Ch. 3 Eq. (3.112) / Bowman et al. (1940)",
+      "metric_name": "effectiveness_2row",
+      "computed": 0.664839,
+      "reference_value": 0.664839,
+      "rel_err_pct": 0,
+      "max_allowed_err_pct": 0.1,
+      "passed": true,
+      "details": {
+        "eps_1row": 0.622686,
+        "eps_2row": 0.664839,
+        "eps_4row": 0.677416,
+        "eps_counterflow": 0.682013,
+        "lmtd_c": 44.8142,
+        "lmtd_ref_c": 44.8142
+      }
+    },
+    {
+      "case_id": "BM-06",
+      "name": "Plain Fin-and-Tube Air-Side (Wang et al. 2000)",
+      "reference": "Wang, Chi & Chang (2000), Int. J. Heat Mass Transfer 43(15): 2693-2700, Eqs. 11-18",
+      "metric_name": "j_factor",
+      "computed": 0.0134596,
+      "reference_value": 0.0134596,
+      "rel_err_pct": 0.00031,
+      "max_allowed_err_pct": 0.5,
+      "passed": true,
+      "details": {
+        "f_computed": 0.0496687,
+        "f_ref": 0.0496687,
+        "j_rel_err_pct": 0.00031,
+        "f_rel_err_pct": 0.00002
+      }
+    },
+    {
+      "case_id": "BM-07",
+      "name": "Plate-Fin Air-Side (Gray & Webb 1986)",
+      "reference": "Gray & Webb (1986), Heat Transfer Engineering / ASME-JSME (do=16, pt=38, pl=33, Re=3000)",
+      "metric_name": "j4_factor",
+      "computed": 0.0088776,
+      "reference_value": 0.0088776,
+      "rel_err_pct": 0,
+      "max_allowed_err_pct": 0.1,
+      "passed": true,
+      "details": {
+        "f_f": 0.0245137,
+        "f_f_ref": 0.0245137,
+        "f_t": 0.0408759,
+        "f_t_ref": 0.0408759
+      }
+    },
+    {
+      "case_id": "BM-08",
+      "name": "High-Finned Tube (Briggs-Young / Robinson-Briggs)",
+      "reference": "Briggs & Young (1963), CEP Symp. Ser. 59 / Robinson & Briggs (1966), CEP Symp. Ser. 62",
+      "metric_name": "air_htc_w_m2k",
+      "computed": 61.87,
+      "reference_value": 61.87,
+      "rel_err_pct": 0.01454,
+      "max_allowed_err_pct": 0.5,
+      "passed": true,
+      "details": {
+        "air_pressure_drop_pa": 87.9,
+        "dp_ref_pa": 87.89,
+        "h_rel_err_pct": 0.00806,
+        "dp_rel_err_pct": 0.01454
+      }
+    },
+    {
+      "case_id": "BM-09",
+      "name": "Water/Steam IAPWS-IF97 Region 1 & Region 4",
+      "reference": "IAPWS-IF97 (Wagner & Kretzschmar 2008), Table 5 (T=300 K, P=3 MPa) & Region 4",
+      "metric_name": "rho_kg_m3",
+      "computed": 997.85294,
+      "reference_value": 997.85294,
+      "rel_err_pct": 0,
+      "max_allowed_err_pct": 0.1,
+      "passed": true,
+      "details": {
+        "enthalpy_kj_kg": 115.33127,
+        "enthalpy_ref": 115.331273,
+        "cp_kj_kg_k": 4.173012,
+        "cp_ref": 4.17301218,
+        "psat_99_974C_mpa": 0.101325,
+        "tsat_1atm_c": 99.9743
+      }
+    },
+    {
+      "case_id": "BM-10",
+      "name": "ASHRAE Moist Air Psychrometric State (30 C, 60% RH)",
+      "reference": "ASHRAE Handbook - Fundamentals (2021), Ch. 1 + Hyland & Wexler (1983)",
+      "metric_name": "enthalpy_kj_kg_da",
+      "computed": 71.2077,
+      "reference_value": 71.2077,
+      "rel_err_pct": 0.01931,
+      "max_allowed_err_pct": 0.3,
+      "passed": true,
+      "details": {
+        "pws_kpa": 4.24603,
+        "humidity_ratio": 0.016041,
+        "dew_point_c": 21.388
+      }
+    },
+    {
+      "case_id": "BM-11",
+      "name": "Flue-Gas Multi-Acid Dew Point Cross-Check",
+      "reference": "Verhoff & Banchero (1974) + Okkes (1987) + ZareNezhad (2009) + Kiang (1981)",
+      "metric_name": "verhoff_banchero_c",
+      "computed": 141.39,
+      "reference_value": 141.39,
+      "rel_err_pct": 0.00215,
+      "max_allowed_err_pct": 0.5,
+      "passed": true,
+      "details": {
+        "okkes_1987_c": 136.73,
+        "zarenezhad_2009_c": 140.46,
+        "h2so4_consensus_c": 140.46,
+        "h2so4_spread_c": 4.66,
+        "hcl_dew_point_c": 46.06
+      }
+    },
+    {
+      "case_id": "BM-12",
+      "name": "TEMA / Connors / Pettigrew & Taylor Flow-Induced Vibration",
+      "reference": "TEMA 10th Ed. RGP-RCB-4.53 + Connors (1970) + Pettigrew & Taylor (1991, 1994)",
+      "metric_name": "natural_frequency_hz",
+      "computed": 45.75,
+      "reference_value": 45.75,
+      "rel_err_pct": 0.00529,
+      "max_allowed_err_pct": 0.5,
+      "passed": true,
+      "details": {
+        "added_mass_coeff_cm": 1.4109,
+        "damping_breakdown": {
+          "delta_structural": 0.002247,
+          "delta_viscous": 0.001533,
+          "delta_squeeze_film": 0.039439,
+          "delta_total_used": 0.043219
+        },
+        "critical_velocity_connors_m_s": 0.829,
+        "critical_velocity_pettigrew_m_s": 1.036,
+        "stability_ratio_rfe": 1.4473
+      }
+    },
+    {
+      "case_id": "BM-13",
+      "name": "ASME VIII-1 UG-27 / GB/T 150.3 Thin-Wall Pressure Precheck",
+      "reference": "ASME BPVC Sec. VIII Div.1 UG-27, UG-32 / GB/T 150.3",
+      "metric_name": "t_shell_req_mm",
+      "computed": 5.416,
+      "reference_value": 5.416,
+      "rel_err_pct": 0.00424,
+      "max_allowed_err_pct": 0.1,
+      "passed": true,
+      "details": {
+        "mawp_shell_mpa": 2.5232,
+        "mawp_ref_mpa": 2.5232,
+        "disclaimer_verified": true
+      }
+    },
+    {
+      "case_id": "BM-14",
+      "name": "ASHRAE MEG Glycol & Coupled First/Second Law Conservation Audit",
+      "reference": "ASHRAE (2021) Ch. 31 / Melinder (2010) + First & Second Law Conservation",
+      "metric_name": "first_law_rel_err_pct",
+      "computed": 0,
+      "reference_value": 0,
+      "rel_err_pct": 0,
+      "max_allowed_err_pct": 0.0001,
+      "passed": true,
+      "details": {
+        "meg40_freezing_point_c": -23.81,
+        "dry_coil_duty_kw": 120.315,
+        "dry_coil_s_gen_kw_k": 0.052958,
+        "wet_coil_duty_kw": 122.955,
+        "wet_coil_s_gen_kw_k": 0.021556
+      }
+    }
+  ]
+}

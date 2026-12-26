@@ -7,21 +7,29 @@ import subprocess
 from pathlib import Path
 
 from open_hx import (
+    INDUSTRIAL_13_KEYS,
     audit_competing_quotes,
     calc_epsilon_ntu,
     calc_lmtd,
     calc_multi_acid_dew_point,
+    calc_thin_wall_precheck,
+    calc_tube_vibration_tema,
+    calc_tubeside_gnielinski,
+    calc_welding_wps_card,
     calc_wet_coil_psychrometrics,
     check_flange_collision,
     check_regulatory_scope,
     check_stl_watertight,
     chord_to_pcd_mm,
     compute_bare_core_weight,
+    generate_cnc_drilling_gcode,
     generate_coil_dxf,
     generate_coil_scad,
     generate_coil_stl,
     generate_flange_dxf,
     generate_flange_stl,
+    generate_pressure_test_record,
+    get_material_props_at_temp,
     load_flange_records,
     match_flange_caliper,
     rate_finned_coil,
@@ -33,6 +41,7 @@ from open_hx import (
 ROOT = Path(__file__).resolve().parent.parent
 JS_KERNEL_URL = (ROOT / "web" / "js" / "hx_kernel.mjs").as_uri()
 JS_CAD_URL = (ROOT / "web" / "js" / "cad_export.mjs").as_uri()
+JS_WORKSHOP_URL = (ROOT / "web" / "js" / "workshop_pkg.mjs").as_uri()
 
 
 def _run_node_parity(cases: dict) -> dict:
@@ -196,3 +205,119 @@ def test_python_vs_esm_golden_parity():
     assert generate_coil_dxf(spec_a) == js_res["coil_dxf"]
     assert generate_coil_stl(spec_a) == js_res["coil_stl"]
     assert generate_coil_scad(spec_a, gost100) == js_res["coil_scad"]
+
+
+def test_python_vs_esm_13_materials_exact_parity():
+    """Verify <= 1e-6 parity between Python and ESM across all 13 industrial alloys and solvers."""
+    test_temps = [20.0, 125.0, 260.0]
+    py_props = {}
+    for key in INDUSTRIAL_13_KEYS:
+        py_props[key] = [get_material_props_at_temp(key, t, clamp_temp=True) for t in test_temps]
+
+    py_solvers = {
+        "coil_ti_al": rate_finned_coil(
+            tube_material="TA2", fin_material="Al1100", fin_bond_method="integral_rolled",
+            t_air_in_c=25.0, t_tube_in_c=120.0, tube_fluid="hot_water", liquid_flow_m3_h=14.0,
+        ),
+        "coil_cuni": rate_finned_coil(
+            tube_material="CuNi 90/10", fin_material="Al3003", fin_bond_method="brazed",
+            t_air_in_c=35.0, rh_air_in_pct=70.0, t_tube_in_c=8.0, tube_fluid="chilled_water", liquid_flow_m3_h=16.0,
+        ),
+        "tube_2205": calc_tubeside_gnielinski(
+            finned_length_mm=1400.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+            tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="2205", liquid_flow_m3_h=18.0,
+        ),
+        "vib_c276": calc_tube_vibration_tema(
+            tube_od_mm=25.0, tube_wall_mm=2.0, tube_pitch_mm=32.0, unsupported_span_mm=850.0,
+            crossflow_velocity_m_s=1.1, shell_fluid_rho_kg_m3=990.0,
+            tube_material="Hastelloy C-276", design_temp_c=250.0,
+        ),
+        "press_625": calc_thin_wall_precheck(
+            standard="ASME_VIII_DIV1", material="Inconel 625", design_pressure_mpa=1.2,
+            design_temp_c=450.0, shell_id_mm=600.0, shell_thickness_mm=10.0,
+        ),
+        "wt_al_ti": compute_bare_core_weight(
+            finned_length_mm=1500.0, finned_height_mm=900.0, rows=4, tube_pitch_mm=50.0,
+            tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="TA2", fin_od_mm=43.0,
+            fin_pitch_mm=3.0, fin_material="Al1060",
+        ),
+        "corr_seawater": select_corrosion_material(
+            h2o_vol_pct=5.0, so3_ppm_vol=0.0, coldest_wall_temp_c=45.0,
+            chloride_ppm=19500.0, seawater_service=True,
+        ),
+        "corr_hcl": select_corrosion_material(
+            h2o_vol_pct=10.0, so3_ppm_vol=5.0, coldest_wall_temp_c=65.0, hcl_ppmv=25.0,
+        ),
+        "wps_625": calc_welding_wps_card("Inconel 625", "316L", 25.0, 80, 2.0),
+        "cnc_ta2": generate_cnc_drilling_gcode(
+            [{"x": -50.0, "y": -50.0, "d": 20.0}, {"x": 50.0, "y": 50.0, "d": 20.0}],
+            28.0,
+            material="TA2",
+        ),
+        "pt_2205": generate_pressure_test_record("HX-2205", 0.08, "hydrostatic", "2205", "316L"),
+    }
+
+    script = f"""
+import * as k from {json.dumps(JS_KERNEL_URL)};
+import * as w from {json.dumps(JS_WORKSHOP_URL)};
+const props = {{}};
+for (const key of {json.dumps(list(INDUSTRIAL_13_KEYS))}) {{
+  props[key] = {json.dumps(test_temps)}.map((t) => k.getMaterialPropsAtTemp(key, t, {{ clamp_temp: true }}));
+}}
+const solvers = {{
+  coil_ti_al: k.rateFinnedCoil({{
+    tube_material: "TA2", fin_material: "Al1100", fin_bond_method: "integral_rolled",
+    t_air_in_c: 25.0, t_tube_in_c: 120.0, tube_fluid: "hot_water", liquid_flow_m3_h: 14.0,
+  }}),
+  coil_cuni: k.rateFinnedCoil({{
+    tube_material: "CuNi 90/10", fin_material: "Al3003", fin_bond_method: "brazed",
+    t_air_in_c: 35.0, rh_air_in_pct: 70.0, t_tube_in_c: 8.0, tube_fluid: "chilled_water", liquid_flow_m3_h: 16.0,
+  }}),
+  tube_2205: k.calcTubesideGnielinski({{
+    finned_length_mm: 1400.0, finned_height_mm: 800.0, rows: 4, tube_pitch_mm: 50.0,
+    tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: "2205", liquid_flow_m3_h: 18.0,
+  }}),
+  vib_c276: k.calcTubeVibrationTema({{
+    tube_od_mm: 25.0, tube_wall_mm: 2.0, tube_pitch_mm: 32.0, unsupported_span_mm: 850.0,
+    crossflow_velocity_m_s: 1.1, shell_fluid_rho_kg_m3: 990.0,
+    tube_material: "Hastelloy C-276", design_temp_c: 250.0,
+  }}),
+  press_625: k.calcThinWallPrecheck({{
+    standard: "ASME_VIII_DIV1", material: "Inconel 625", design_pressure_mpa: 1.2,
+    design_temp_c: 450.0, shell_id_mm: 600.0, shell_thickness_mm: 10.0,
+  }}),
+  wt_al_ti: k.computeBareCoreWeight({{
+    finned_length_mm: 1500.0, finned_height_mm: 900.0, rows: 4, tube_pitch_mm: 50.0,
+    tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: "TA2", fin_od_mm: 43.0,
+    fin_pitch_mm: 3.0, fin_material: "Al1060",
+  }}),
+  corr_seawater: k.selectCorrosionMaterial({{
+    h2o_vol_pct: 5.0, so3_ppm_vol: 0.0, coldest_wall_temp_c: 45.0,
+    chloride_ppm: 19500.0, seawater_service: true,
+  }}),
+  corr_hcl: k.selectCorrosionMaterial({{
+    h2o_vol_pct: 10.0, so3_ppm_vol: 5.0, coldest_wall_temp_c: 65.0, hcl_ppmv: 25.0,
+  }}),
+  wps_625: w.calcWeldingWpsCard({{
+    tube_material: "Inconel 625", sheet_or_shell_material: "316L", tube_od_mm: 25.0, tube_count: 80, tube_wall_mm: 2.0,
+  }}),
+  cnc_ta2: w.generateCncDrillingGcode({{
+    holes: [{{ x: -50.0, y: -50.0, d: 20.0 }}, {{ x: 50.0, y: 50.0, d: 20.0 }}],
+    plate_thickness_mm: 28.0, material: "TA2",
+  }}),
+  pt_2205: w.generatePressureTestRecord({{
+    equipment_name: "HX-2205", design_pressure_mpa: 0.08, test_mode: "hydrostatic", tube_material: "2205", shell_material: "316L",
+  }}),
+}};
+console.log(JSON.stringify({{ props, solvers }}));
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    js_out = json.loads(proc.stdout)
+    _assert_close(py_props, js_out["props"], "materials_13_props")
+    _assert_close(py_solvers, js_out["solvers"], "materials_13_solvers")

@@ -363,8 +363,13 @@ export function generateCoilStep(spec, flangeRecord = null) {
     }
     const zF0 = -fThk - 5.0;
     const zF1 = -5.0;
-    builder.addPerforatedCylinderSolid("Nozzle_Flange_In", -0.5 * hdrW - 1.0, 0.75 * fh, zF0, zF1, rOut, fHoles);
-    builder.addPerforatedCylinderSolid("Nozzle_Flange_Out", -0.5 * hdrW - 1.0, 0.25 * fh, zF0, zF1, rOut, fHoles);
+    const cxNoz = -0.5 * hdrW - 1.0;
+    const cyIn = 0.75 * fh;
+    const cyOut = 0.25 * fh;
+    const fHolesIn = fHoles.map(([hx, hy, hr]) => [cxNoz + hx, cyIn + hy, hr]);
+    const fHolesOut = fHoles.map(([hx, hy, hr]) => [cxNoz + hx, cyOut + hy, hr]);
+    builder.addPerforatedCylinderSolid("Nozzle_Flange_In", cxNoz, cyIn, zF0, zF1, rOut, fHolesIn);
+    builder.addPerforatedCylinderSolid("Nozzle_Flange_Out", cxNoz, cyOut, zF0, zF1, rOut, fHolesOut);
   }
 
   return builder.build();

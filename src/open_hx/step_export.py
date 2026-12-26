@@ -496,8 +496,13 @@ def generate_coil_step(
                 f_holes.append((r_pcd * math.cos(ang), r_pcd * math.sin(ang), r_h))
         z_f0 = -f_thk - 5.0
         z_f1 = -5.0
-        builder.add_perforated_cylinder_solid("Nozzle_Flange_In", -0.5 * hdr_w - 1.0, 0.75 * fh, z_f0, z_f1, r_out, f_holes)
-        builder.add_perforated_cylinder_solid("Nozzle_Flange_Out", -0.5 * hdr_w - 1.0, 0.25 * fh, z_f0, z_f1, r_out, f_holes)
+        cx_noz = -0.5 * hdr_w - 1.0
+        cy_in = 0.75 * fh
+        cy_out = 0.25 * fh
+        f_holes_in = [(cx_noz + hx, cy_in + hy, hr) for hx, hy, hr in f_holes]
+        f_holes_out = [(cx_noz + hx, cy_out + hy, hr) for hx, hy, hr in f_holes]
+        builder.add_perforated_cylinder_solid("Nozzle_Flange_In", cx_noz, cy_in, z_f0, z_f1, r_out, f_holes_in)
+        builder.add_perforated_cylinder_solid("Nozzle_Flange_Out", cx_noz, cy_out, z_f0, z_f1, r_out, f_holes_out)
 
     return builder.build()
 

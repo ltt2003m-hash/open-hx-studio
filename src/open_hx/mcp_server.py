@@ -6,8 +6,10 @@ import json
 import sys
 from typing import Any, BinaryIO, Callable, Dict, List, Optional
 
+from .benchmarks import run_literature_benchmarks
 from .corrosion import select_corrosion_material
 from .flange import check_flange_collision, match_flange_caliper
+from .materials import get_material_props_at_temp, list_materials
 from .step_export import generate_coil_step, generate_flange_step, validate_step_ap214
 from .thermo import (
     calc_shellside_bell_delaware,
@@ -27,7 +29,7 @@ from .workshop_pkg import (
 )
 
 SERVER_NAME = "open-hx-studio"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 
@@ -99,6 +101,37 @@ def _tool_generate_coil_step(args: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _tool_list_industrial_materials(args: Dict[str, Any]) -> Dict[str, Any]:
+    strict_raw = args.get("strict_5alloy_mode", False)
+    if not isinstance(strict_raw, bool):
+        raise ValueError("strict_5alloy_mode must be a boolean.")
+    strict_mode = strict_raw
+    mat = args.get("material")
+    temp_c = args.get("temp_c")
+    if mat:
+        t_eval = 20.0 if temp_c is None else float(temp_c)
+        return {
+            "strict_5alloy_mode": strict_mode,
+            "material": get_material_props_at_temp(
+                str(mat),
+                t_eval,
+                strict_5alloy_mode=strict_mode,
+                clamp_temp=True,
+            ),
+        }
+    mats = list_materials(strict_5alloy_mode=strict_mode)
+    if temp_c is not None:
+        mats = [
+            get_material_props_at_temp(m["key"], float(temp_c), strict_5alloy_mode=strict_mode, clamp_temp=True)
+            for m in mats
+        ]
+    return {
+        "strict_5alloy_mode": strict_mode,
+        "count": len(mats),
+        "materials": mats,
+    }
+
+
 MCP_TOOLS: List[Dict[str, Any]] = [
     {
         "name": "rate_finned_coil",
@@ -132,6 +165,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "air_correlation": {"type": "string", "default": "briggs_young"},
                 "equipment_type": {"type": "string", "default": "finned_coil"},
                 "max_air_dp_kpa": {"type": "number", "default": 100.0},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -180,6 +214,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "roughness_mm": {"type": "number", "default": 0.0},
                 "friction_model": {"type": "string", "enum": ["petukhov", "haaland", "colebrook"], "default": "petukhov"},
                 "apply_entrance_factor": {"type": "boolean", "default": False},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -198,8 +233,10 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "shell_fluid_rho_kg_m3": {"type": "number"},
                 "tube_fluid_rho_kg_m3": {"type": "number", "default": 1000.0},
                 "tube_material": {"type": "string", "default": "304"},
+                "design_temp_c": {"type": "number", "default": 20.0},
                 "support_condition": {"type": "string", "enum": ["fixed_fixed", "fixed_pinned", "pinned_pinned"], "default": "fixed_pinned"},
                 "eval_baffle_window": {"type": "boolean", "default": False},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -222,6 +259,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "corrosion_allowance_mm": {"type": "number", "default": 1.0},
                 "equipment_type": {"type": "string", "default": "shell_and_tube"},
                 "dp_kpa": {"type": "number"},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -235,12 +273,13 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "base_spec": {"type": "object"},
                 "param_name": {"type": "string"},
                 "values": {"type": "array", "items": {"type": "number"}},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
     {
         "name": "select_corrosion_material",
-        "description": "Multi-acid dew point calculation (Verhoff-Banchero, Okkes, ZareNezhad, Kiang HCl) and 5-alloy whitelist recommendation.",
+        "description": "Multi-acid dew point calculation (Verhoff-Banchero, Okkes, ZareNezhad, Kiang HCl) and 13-alloy industrial / Strict 5-Alloy Shop Mode material selection.",
         "inputSchema": {
             "type": "object",
             "required": ["h2o_vol_pct", "so3_ppm_vol", "coldest_wall_temp_c"],
@@ -251,6 +290,10 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "gas_pressure_atm": {"type": "number", "default": 1.0},
                 "chloride_ppm": {"type": "number", "default": 0.0},
                 "hcl_ppmv": {"type": "number", "default": 0.0},
+                "seawater_service": {"type": "boolean", "default": False},
+                "fluoride_present": {"type": "boolean", "default": False},
+                "ammonia_present": {"type": "boolean", "default": False},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -307,6 +350,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "fin_thickness_mm": {"type": "number", "default": 0.35},
                 "fin_material": {"type": "string", "default": "Copper"},
                 "fpi": {"type": "number"},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -379,6 +423,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "weld_length_m": {"type": "number"},
                 "process": {"type": "string", "enum": ["TIG", "SAW"], "default": "TIG"},
                 "joint_type": {"type": "string", "default": "tube_to_tubesheet"},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -395,6 +440,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "bounds": {"type": "object"},
                 "program_no": {"type": "integer", "default": 1001},
                 "optimize_path": {"type": "boolean", "default": True},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -412,6 +458,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
                 "shell_material": {"type": "string", "default": "304"},
                 "equipment_type": {"type": "string", "default": "general"},
                 "hold_minutes": {"type": "integer", "default": 30},
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
             },
         },
     },
@@ -423,6 +470,32 @@ MCP_TOOLS: List[Dict[str, Any]] = [
             "properties": {
                 "equipment_type": {"type": "string", "default": "coil"},
                 "specs": {"type": "object"},
+            },
+        },
+    },
+    {
+        "name": "run_literature_benchmarks",
+        "description": "Run authoritative engineering literature & standard benchmarks (BM-01..BM-14: VDI Gnielinski, Colebrook, Kern, Bell-Delaware, Shah-Sekulic, Wang 2000, Gray-Webb, Briggs-Young, IAPWS-IF97, ASHRAE, Acid Dew Point, TEMA/Pettigrew FIV, ASME VIII-1/GB150, Conservation).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "case_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional list of benchmark IDs (e.g. ['BM-01', 'BM-09']). Omit to run all.",
+                },
+            },
+        },
+    },
+    {
+        "name": "list_industrial_materials",
+        "description": "Query the 13-alloy industrial standard library (or Strict 5-Alloy Shop Mode whitelist) with temperature-dependent k(T), E(T), alpha(T), S(T) and corrosion limits.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "strict_5alloy_mode": {"type": "boolean", "default": False},
+                "material": {"type": "string"},
+                "temp_c": {"type": "number"},
             },
         },
     },
@@ -446,6 +519,8 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Any]] = {
     "generate_cnc_drilling_gcode": lambda a: generate_cnc_drilling_gcode(**a),
     "generate_pressure_test_record": lambda a: generate_pressure_test_record(**a),
     "generate_caliper_gauge_card": lambda a: generate_caliper_gauge_card(**a),
+    "run_literature_benchmarks": lambda a: run_literature_benchmarks(**a),
+    "list_industrial_materials": _tool_list_industrial_materials,
 }
 
 

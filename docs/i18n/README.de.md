@@ -1,6 +1,6 @@
 # OpenHX-Studio (Deutsch)
 
-**Deterministischer Wärmeübertrager-Rechenkern, Bell-Delaware & TEMA FIV, ISO 10303-21 AP214 STEP B-Rep CAD, Werkstatt-CAM-Paket & Installationsfreie 3D-Web-Workbench**
+**Deterministischer Wärmeübertrager-Rechenkern (14/14 Literatur-Benchmarks, max. Fehler `0.02599%`), echte OCCT 8.0.1 B-Rep-Verifizierung (`BRepCheck_Analyzer: VALID`), 13-Werkstoff-Bibliothek & Ein-Klick `Strict 5-Alloy Shop Mode`**
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md)
 
@@ -12,21 +12,17 @@
   </a>
 </p>
 
+<p align="center">
+  <img src="../assets/occt_coil_flanged_solid.png" alt="Echte OCCT 8.0.1 B-Rep-Verifizierung Register mit Flanschen" width="375" />
+  <img src="../assets/occt_flange_section_cut.png" alt="Echter OCCT BRepAlgoAPI_Cut Halbschnitt GOST vs EN" width="375" />
+</p>
+
 ---
 
-## Live-Workbench & Schnellstart
+## Kernfunktionen (v1.1.0)
 
-- **3D-Web-Workbench (Zero-CDN)**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (3 nahtlose Modi für Einkauf, F&E-Parameterstudien und Werkstatt-CAM, `SI ↔ IP`, Echtzeit-Export für AP214 `.step`, R12 `.dxf`, wasserdichtes `.stl`, `.scad`, `.svg` & `.nc` G-Code)
-
-```bash
-pip install git+https://github.com/ltt2003m-hash/open-hx-studio.git
-open-hx rate --length 1500 --height 900 --rows 4 --tube-mat 304 --fin-mat 304 --fin-bond hf_welded
-open-hx export-step --target coil --out coil.step
-```
-
-## Kernfunktionen
-
-- **Thermohydraulik & FIV**: Gegen-/Gleich-/Kreuzstrom-LMTD (Bowman-$F$), $\varepsilon$-NTU, Feuchtluft (Buck 1981), IAPWS-IF97, Gnielinski + Haaland/Colebrook, Briggs-Young / Gray-Webb, **Bell-Delaware** Mantelraum ($J_c, J_l, J_b, J_s, J_r$), **TEMA / Connors** Schwingungsanalyse (inkl. $2 L_{bc}$ Fenster-Spannweite) und **ASME Sec VIII Div.1 / GB/T 150** Dünnwand-Vorbemessung (reine Vorabschätzung; `< 0.1 MPa` / `< 100 kPa` Luftvorwärmer-Schutzgrenze).
-- **Säuretaupunkt & Werkstoff-Whitelist**: Verhoff-Banchero / Okkes / ZareNezhad ($\text{H}_2\text{SO}_4$) + Kiang ($\text{HCl}$) strikt für `Copper (TP2)`, `304`, `316L`, `20#` und `09CrCuSb (ND-Stahl)`.
-- **DN15–DN600 Flansch-Abgleich**: `EN 1092-1`, `ANSI/ASME B16.5`, `JIS B2220`, `HG/T 20592-2009`, `GOST 33259-2015` inkl. Bolzenkollisions-SVG, AP214 STEP & Fanuc `G83`/`G81` CNC-Bohrprogramme (NN+2-opt).
-- **Python ↔ Browser-ESM Parität (`<= 1e-6`) & Lokaler MCP-Server**: Starten via `open-hx mcp` (stdio JSON-RPC 2.0, null externe Abhängigkeiten).
+- **14/14 Literatur- & Norm-Benchmarks (`max_rel_err <= 0.02599%`)**: **IAPWS-IF97 Region 1/4**, **ASHRAE (2021) Ch. 1 & 31**, **Wang et al. (2000)**, **Gray & Webb (1986)**, **Briggs-Young**, **Shah & Sekulić (2003)**, **Bell-Delaware / Kern (1950)**, **TEMA / Pettigrew & Taylor (1991)** sowie gekoppelte 1./2.-Hauptsatz- und Massenbilanzen (`open-hx benchmark`).
+- **Echte OCCT (`cadquery-ocp 8.0.1`) B-Rep-Prüfung**: Alle 160 DN15–DN600-Flansche (`rel_err <= 1.383e-15`) und das 7-Körper-Register mit 18 zylindrischen Bohrungen bestehen `BRepCheck_Analyzer: VALID` und `BRepAlgoAPI_Cut`-Schnittprüfungen.
+- **13-Werkstoff-Bibliothek & `Strict 5-Alloy Shop Mode`**: Standardmäßig 13 Industriewerkstoffe (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10`) mit $k(T), E(T), \alpha(T), S(T)$ und Korrosionsgrenzen; per `--strict-5alloy` bzw. Web-Schalter sofort auf die 5 Werkstatt-Legierungen sperrbar.
+- **Vorabschätzungs-Hinweis**: ASME Sec VIII Div.1 / GB/T 150.3 Dünnwand-Prüfungen sind reine Vorabschätzungen ohne gesetzliche Abnahme-Zertifizierung (`< 0.1 MPa` / `< 100 kPa` Luftvorwärmer-Schutzgrenze).
+- **Zero-CDN Web-Workbench & Lokaler MCP (`open-hx mcp`)**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/)

@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import __version__
+from .benchmarks import (
+    format_benchmarks_csv,
+    format_benchmarks_markdown,
+    run_literature_benchmarks,
+)
 from .cad_export import (
     generate_coil_dxf,
     generate_coil_scad,
@@ -19,6 +24,7 @@ from .cad_export import (
 )
 from .corrosion import select_corrosion_material
 from .flange import check_flange_collision, match_flange_caliper
+from .materials import format_materials_markdown, get_material_props_at_temp, list_materials
 from .mcp_server import run_mcp_server
 from .step_export import generate_coil_step, generate_flange_step
 from .thermo import (
@@ -85,6 +91,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_rate.add_argument("--row-pitch", type=float, default=None)
     p_rate.add_argument("--air-correlation", default="briggs_young")
     p_rate.add_argument("--equipment-type", default="finned_coil")
+    p_rate.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_rate.add_argument("--out", type=Path, default=None)
 
     p_dp = sub.add_parser("dewpoint", help="Compute multi-acid dew point & material selection")
@@ -93,6 +100,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_dp.add_argument("--wall-temp", type=float, default=120.0)
     p_dp.add_argument("--hcl", type=float, default=0.0)
     p_dp.add_argument("--chloride", type=float, default=0.0)
+    p_dp.add_argument("--seawater", action="store_true")
+    p_dp.add_argument("--fluoride", action="store_true")
+    p_dp.add_argument("--ammonia", action="store_true")
+    p_dp.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_dp.add_argument("--out", type=Path, default=None)
 
     p_fl = sub.add_parser("flange", help="Lookup 5-standard flange by caliper dimensions")
@@ -135,6 +146,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_wt.add_argument("--fin-pitch", type=float, default=3.2)
     p_wt.add_argument("--fin-thk", type=float, default=0.35)
     p_wt.add_argument("--fin-mat", default="Copper")
+    p_wt.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_wt.add_argument("--out", type=Path, default=None)
 
     p_aq = sub.add_parser("audit-quotes", help="Compare Quote A vs Quote B bare-core metal weights")
@@ -148,6 +160,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_aq.add_argument("--wall-b", type=float, default=1.2)
     p_aq.add_argument("--mat-b", default="304")
     p_aq.add_argument("--fin-pitch-b", type=float, default=4.2)
+    p_aq.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_aq.add_argument("--out", type=Path, default=None)
 
     p_cad = sub.add_parser("export-coil", help="Export coil DXF, STL, or SCAD")
@@ -189,8 +202,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_vib.add_argument("--shell-rho", type=float, default=995.0)
     p_vib.add_argument("--tube-fluid-rho", type=float, default=1000.0)
     p_vib.add_argument("--tube-mat", default="304")
+    p_vib.add_argument("--design-temp", type=float, default=20.0)
     p_vib.add_argument("--support", choices=["fixed_fixed", "fixed_pinned", "pinned_pinned"], default="fixed_pinned")
     p_vib.add_argument("--eval-baffle-window", action="store_true")
+    p_vib.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_vib.add_argument("--out", type=Path, default=None)
 
     p_pc = sub.add_parser("pressure-check", help="ASME Sec VIII Div.1 / GB/T 150 thin-wall pre-check")
@@ -206,6 +221,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_pc.add_argument("--ca", type=float, default=1.0)
     p_pc.add_argument("--equipment-type", default="shell_and_tube")
     p_pc.add_argument("--dp-kpa", type=float, default=None)
+    p_pc.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_pc.add_argument("--out", type=Path, default=None)
 
     p_sw = sub.add_parser("sweep", help="Run 1D parameter sensitivity sweep with physical feasibility flags")
@@ -230,6 +246,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_sw.add_argument("--steam-gauge", type=float, default=None)
     p_sw.add_argument("--liquid-flow", type=float, default=12.0)
     p_sw.add_argument("--equipment-type", default="finned_coil")
+    p_sw.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_sw.add_argument("--format", choices=["json", "csv"], default="json")
     p_sw.add_argument("--out", type=Path, default=None)
 
@@ -265,6 +282,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_wps.add_argument("--weld-length", type=float, default=None)
     p_wps.add_argument("--process", choices=["TIG", "SAW"], default="TIG")
     p_wps.add_argument("--joint-type", default="tube_to_tubesheet")
+    p_wps.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_wps.add_argument("--format", choices=["json", "txt"], default="json")
     p_wps.add_argument("--out", type=Path, default=None)
 
@@ -277,6 +295,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_gc.add_argument("--material", default="304")
     p_gc.add_argument("--program-no", type=int, default=1001)
     p_gc.add_argument("--no-optimize", action="store_true")
+    p_gc.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_gc.add_argument("--format", choices=["json", "nc"], default="json")
     p_gc.add_argument("--out", type=Path, default=None)
 
@@ -288,6 +307,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_pt.add_argument("--shell-mat", default="304")
     p_pt.add_argument("--equipment-type", default="general")
     p_pt.add_argument("--hold-minutes", type=int, default=30)
+    p_pt.add_argument("--strict-5alloy", action="store_true", help="Enforce Strict 5-Alloy Shop Mode")
     p_pt.add_argument("--format", choices=["json", "txt"], default="json")
     p_pt.add_argument("--out", type=Path, default=None)
 
@@ -305,6 +325,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_cc.add_argument("--d-pitch", type=float, default=None)
     p_cc.add_argument("--format", choices=["json", "txt"], default="json")
     p_cc.add_argument("--out", type=Path, default=None)
+
+    p_bm = sub.add_parser("benchmark", help="Run reproducible authoritative literature benchmarks (BM-01..BM-14)")
+    p_bm.add_argument("--cases", default=None, help="Comma-separated benchmark IDs (e.g. BM-01,BM-09)")
+    p_bm.add_argument("--format", choices=["json", "md", "csv"], default="json")
+    p_bm.add_argument("--out", type=Path, default=None)
+
+    p_mat = sub.add_parser("materials", help="List 13-alloy industrial standard library or Strict 5-Alloy Shop Mode whitelist")
+    p_mat.add_argument("--strict-5alloy", action="store_true", help="Restrict output to Strict 5-Alloy Shop Mode")
+    p_mat.add_argument("--material", default=None, help="Optional single material name or alias")
+    p_mat.add_argument("--temp", type=float, default=None, help="Evaluate k(T), E(T), alpha(T), S(T) at temp_c")
+    p_mat.add_argument("--format", choices=["json", "md"], default="json")
+    p_mat.add_argument("--out", type=Path, default=None)
 
     sub.add_parser("mcp", help="Run zero-dependency stdio JSON-RPC 2.0 MCP server")
 
@@ -336,6 +368,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 row_pitch_mm=args.row_pitch,
                 air_correlation=args.air_correlation,
                 equipment_type=args.equipment_type,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             _emit_output(json.dumps(res, ensure_ascii=False, indent=2), args.out)
         elif args.cmd == "dewpoint":
@@ -345,6 +378,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 coldest_wall_temp_c=args.wall_temp,
                 hcl_ppmv=args.hcl,
                 chloride_ppm=args.chloride,
+                seawater_service=args.seawater,
+                fluoride_present=args.fluoride,
+                ammonia_present=args.ammonia,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             _emit_output(json.dumps(res, ensure_ascii=False, indent=2), args.out)
         elif args.cmd == "flange":
@@ -390,6 +427,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 fin_pitch_mm=args.fin_pitch,
                 fin_thickness_mm=args.fin_thk,
                 fin_material=args.fin_mat,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             _emit_output(json.dumps(res, ensure_ascii=False, indent=2), args.out)
         elif args.cmd == "audit-quotes":
@@ -404,7 +442,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
             spec_a = {**base, "rows": args.rows_a, "tube_wall_mm": args.wall_a, "tube_material": args.mat_a, "fin_pitch_mm": args.fin_pitch_a}
             spec_b = {**base, "rows": args.rows_b, "tube_wall_mm": args.wall_b, "tube_material": args.mat_b, "fin_pitch_mm": args.fin_pitch_b}
-            _emit_output(json.dumps(audit_competing_quotes(spec_a, spec_b), ensure_ascii=False, indent=2), args.out)
+            _emit_output(json.dumps(audit_competing_quotes(spec_a, spec_b, strict_5alloy_mode=args.strict_5alloy), ensure_ascii=False, indent=2), args.out)
         elif args.cmd == "export-coil":
             spec = {
                 "finned_length_mm": args.length,
@@ -451,8 +489,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 shell_fluid_rho_kg_m3=args.shell_rho,
                 tube_fluid_rho_kg_m3=args.tube_fluid_rho,
                 tube_material=args.tube_mat,
+                design_temp_c=args.design_temp,
                 support_condition=args.support,
                 eval_baffle_window=args.eval_baffle_window,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             _emit_output(json.dumps(res, ensure_ascii=False, indent=2), args.out)
         elif args.cmd == "pressure-check":
@@ -469,6 +509,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 corrosion_allowance_mm=args.ca,
                 equipment_type=args.equipment_type,
                 dp_kpa=args.dp_kpa,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             _emit_output(json.dumps(res, ensure_ascii=False, indent=2), args.out)
         elif args.cmd == "sweep":
@@ -494,7 +535,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "liquid_flow_m3_h": args.liquid_flow,
                 "equipment_type": args.equipment_type,
             }
-            res = sweep_parameter(base_spec, args.param, vals)
+            res = sweep_parameter(base_spec, args.param, vals, strict_5alloy_mode=args.strict_5alloy)
             txt = export_sweep_csv(res) if args.format == "csv" else json.dumps(res, ensure_ascii=False, indent=2)
             _emit_output(txt, args.out)
         elif args.cmd == "export-step":
@@ -551,6 +592,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 weld_length_m=args.weld_length,
                 process=args.process,
                 joint_type=args.joint_type,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             txt = res["card_text"] if args.format == "txt" else json.dumps(res, ensure_ascii=False, indent=2)
             _emit_output(txt, args.out)
@@ -584,6 +626,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 bounds=bounds,
                 program_no=args.program_no,
                 optimize_path=not args.no_optimize,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             txt = res["gcode_text"] if args.format == "nc" else json.dumps(res, ensure_ascii=False, indent=2)
             _emit_output(txt, args.out)
@@ -596,6 +639,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 shell_material=args.shell_mat,
                 equipment_type=args.equipment_type,
                 hold_minutes=args.hold_minutes,
+                strict_5alloy_mode=args.strict_5alloy,
             )
             txt = res["record_text"] if args.format == "txt" else json.dumps(res, ensure_ascii=False, indent=2)
             _emit_output(txt, args.out)
@@ -618,6 +662,53 @@ def main(argv: Optional[list[str]] = None) -> int:
                     specs[sp_key] = cli_val
             res = generate_caliper_gauge_card(equipment_type=args.equipment_type, specs=specs)
             txt = res["card_text"] if args.format == "txt" else json.dumps(res, ensure_ascii=False, indent=2)
+            _emit_output(txt, args.out)
+        elif args.cmd == "benchmark":
+            case_ids = [c.strip() for c in args.cases.split(",") if c.strip()] if args.cases else None
+            report = run_literature_benchmarks(case_ids=case_ids)
+            if args.format == "md":
+                txt = format_benchmarks_markdown(report)
+            elif args.format == "csv":
+                txt = format_benchmarks_csv(report)
+            else:
+                txt = json.dumps(report, ensure_ascii=False, indent=2)
+            _emit_output(txt, args.out)
+            return 0 if report["all_passed"] else 2
+        elif args.cmd == "materials":
+            if args.format == "md":
+                txt = format_materials_markdown(strict_5alloy_mode=args.strict_5alloy, temp_c=args.temp)
+            elif args.material:
+                t_eval = 20.0 if args.temp is None else args.temp
+                payload = get_material_props_at_temp(
+                    args.material,
+                    t_eval,
+                    strict_5alloy_mode=args.strict_5alloy,
+                    clamp_temp=True,
+                )
+                txt = json.dumps(payload, ensure_ascii=False, indent=2)
+            else:
+                mats = list_materials(strict_5alloy_mode=args.strict_5alloy)
+                if args.temp is not None:
+                    mats_out = [
+                        get_material_props_at_temp(
+                            m["key"],
+                            args.temp,
+                            strict_5alloy_mode=args.strict_5alloy,
+                            clamp_temp=True,
+                        )
+                        for m in mats
+                    ]
+                else:
+                    mats_out = mats
+                txt = json.dumps(
+                    {
+                        "strict_5alloy_mode": args.strict_5alloy,
+                        "count": len(mats_out),
+                        "materials": mats_out,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
             _emit_output(txt, args.out)
         elif args.cmd == "mcp":
             return run_mcp_server()

@@ -1,0 +1,336 @@
+{
+  "schema_version": "1.0.0",
+  "kernel": "OpenCASCADE Technology (cadquery-ocp)",
+  "ocp_version": "8.0.1.1",
+  "all_flanges_tested": 160,
+  "all_flanges_valid": true,
+  "max_flange_volume_rel_error": 1.383e-15,
+  "section_cut_check": {
+    "half_cut_gost_vol_mm3": 264152.96,
+    "half_cut_en_vol_mm3": 281235.37
+  },
+  "stl_coil_check": {
+    "valid": true,
+    "errors": [],
+    "occt_available": true,
+    "watertight": true,
+    "triangles": 60,
+    "occt_face_count": 60,
+    "occt_volume_mm3": 283127506.68,
+    "occt_surface_area_mm2": 5299009.9096,
+    "volume_rel_error": 7.959665392116223e-08,
+    "bbox_mm": [
+      -71.0,
+      -25.0,
+      0.0,
+      1271.0,
+      825.0,
+      253.2051
+    ],
+    "bbox_max_abs_error_mm": null
+  },
+  "stl_flange_check": {
+    "valid": true,
+    "errors": [],
+    "occt_available": true,
+    "watertight": true,
+    "triangles": 896,
+    "occt_face_count": 896,
+    "occt_volume_mm3": 525694.9002,
+    "occt_surface_area_mm2": 81319.5173,
+    "volume_rel_error": null,
+    "bbox_mm": [
+      -107.5,
+      -107.5,
+      0.0,
+      107.5,
+      107.5,
+      20.0
+    ],
+    "bbox_max_abs_error_mm": null
+  },
+  "dxf_flange_check": {
+    "valid": true,
+    "errors": [],
+    "entity_counts": {
+      "LINE": 2,
+      "CIRCLE": 11,
+      "ARC": 0,
+      "TEXT": 2
+    },
+    "bbox_mm": [
+      -122.55,
+      122.55,
+      -122.55,
+      122.55
+    ],
+    "bbox_max_abs_error_mm": null
+  },
+  "dxf_coil_check": {
+    "valid": true,
+    "errors": [],
+    "entity_counts": {
+      "LINE": 30,
+      "CIRCLE": 64,
+      "ARC": 0,
+      "TEXT": 2
+    },
+    "bbox_mm": [
+      -70.0,
+      1603.2051,
+      0.0,
+      800.0
+    ],
+    "bbox_max_abs_error_mm": null
+  },
+  "specimens": [
+    {
+      "label": "HG/T 20592-2009 DN65 PN16",
+      "standard": "HG/T 20592-2009",
+      "dn": "DN65",
+      "od_mm": 185.0,
+      "pcd_mm": 145.0,
+      "bolt_count": 8,
+      "bolt_hole_mm": 18.0,
+      "thickness_mm": 18.0,
+      "solid_count": 1,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 387471.4715,
+      "expected_volume_mm3": 387471.4715,
+      "volume_rel_error": 4.506731348606366e-16,
+      "occt_surface_area_mm2": 65332.5608,
+      "bbox_mm": [
+        -92.5,
+        -92.5,
+        0.0,
+        92.5,
+        92.5,
+        18.0
+      ],
+      "bbox_max_abs_error_mm": 0.0,
+      "cylinder_hole_count": 9,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 32.5,
+          "count": 1
+        },
+        {
+          "r_mm": 9.0,
+          "count": 8
+        }
+      ],
+      "cylinder_face_count": 20,
+      "holes_summary": "1 bore + 8 bolts"
+    },
+    {
+      "label": "EN 1092-1 DN100 PN16",
+      "standard": "EN 1092-1",
+      "dn": "DN100",
+      "od_mm": 220.0,
+      "pcd_mm": 180.0,
+      "bolt_count": 8,
+      "bolt_hole_mm": 18.0,
+      "thickness_mm": 20.0,
+      "solid_count": 1,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 562470.7487,
+      "expected_volume_mm3": 562470.7487,
+      "volume_rel_error": 4.13942670250011e-16,
+      "occt_surface_area_mm2": 85401.0547,
+      "bbox_mm": [
+        -110.0,
+        -110.0,
+        0.0,
+        110.0,
+        110.0,
+        20.0
+      ],
+      "bbox_max_abs_error_mm": 0.0,
+      "cylinder_hole_count": 9,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 50.0,
+          "count": 1
+        },
+        {
+          "r_mm": 9.0,
+          "count": 8
+        }
+      ],
+      "cylinder_face_count": 20,
+      "holes_summary": "1 bore + 8 bolts"
+    },
+    {
+      "label": "ANSI/ASME B16.5 4\" Cl.150",
+      "standard": "ANSI/ASME B16.5",
+      "dn": "DN100",
+      "od_mm": 228.6,
+      "pcd_mm": 190.5,
+      "bolt_count": 8,
+      "bolt_hole_mm": 19.1,
+      "thickness_mm": 23.9,
+      "solid_count": 1,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 738442.0127,
+      "expected_volume_mm3": 738442.0127,
+      "volume_rel_error": 4.729497502822389e-16,
+      "occt_surface_area_mm2": 97939.7793,
+      "bbox_mm": [
+        -114.3,
+        -114.3,
+        0.0,
+        114.3,
+        114.3,
+        23.9
+      ],
+      "bbox_max_abs_error_mm": 0.0,
+      "cylinder_hole_count": 9,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 50.0,
+          "count": 1
+        },
+        {
+          "r_mm": 9.55,
+          "count": 8
+        }
+      ],
+      "cylinder_face_count": 20,
+      "holes_summary": "1 bore + 8 bolts"
+    },
+    {
+      "label": "JIS B2220 DN100 10K",
+      "standard": "JIS B2220",
+      "dn": "DN100",
+      "od_mm": 210.0,
+      "pcd_mm": 175.0,
+      "bolt_count": 8,
+      "bolt_hole_mm": 19.0,
+      "thickness_mm": 18.0,
+      "solid_count": 1,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 441249.2546,
+      "expected_volume_mm3": 441249.2546,
+      "volume_rel_error": 3.957468050833118e-16,
+      "occt_surface_area_mm2": 75153.1795,
+      "bbox_mm": [
+        -105.0,
+        -105.0,
+        0.0,
+        105.0,
+        105.0,
+        18.0
+      ],
+      "bbox_max_abs_error_mm": 0.0,
+      "cylinder_hole_count": 9,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 50.0,
+          "count": 1
+        },
+        {
+          "r_mm": 9.5,
+          "count": 8
+        }
+      ],
+      "cylinder_face_count": 20,
+      "holes_summary": "1 bore + 8 bolts"
+    },
+    {
+      "label": "GOST 33259-2015 DN100 PN16",
+      "standard": "GOST 33259-2015",
+      "dn": "DN100",
+      "od_mm": 215.0,
+      "pcd_mm": 180.0,
+      "bolt_count": 8,
+      "bolt_hole_mm": 18.0,
+      "thickness_mm": 20.0,
+      "solid_count": 1,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 528305.9286,
+      "expected_volume_mm3": 528305.9286,
+      "volume_rel_error": 6.610676628450803e-16,
+      "occt_surface_area_mm2": 81670.4134,
+      "bbox_mm": [
+        -107.5,
+        -107.5,
+        0.0,
+        107.5,
+        107.5,
+        20.0
+      ],
+      "bbox_max_abs_error_mm": 0.0,
+      "cylinder_hole_count": 9,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 50.0,
+          "count": 1
+        },
+        {
+          "r_mm": 9.0,
+          "count": 8
+        }
+      ],
+      "cylinder_face_count": 20,
+      "holes_summary": "1 bore + 8 bolts"
+    },
+    {
+      "label": "Coil Bare Frame (5 Solids)",
+      "solid_count": 5,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 283127484.144,
+      "expected_volume_mm3": 283127484.144,
+      "volume_rel_error": 2.1052228453058068e-16,
+      "occt_surface_area_mm2": 5299009.6637,
+      "bbox_mm": [
+        -71.0,
+        -25.0,
+        0.0,
+        1271.0,
+        825.0,
+        253.20508
+      ],
+      "bbox_max_abs_error_mm": 2.842170943040401e-14,
+      "cylinder_hole_count": 0,
+      "cylinder_hole_groups": [],
+      "cylinder_face_count": 0,
+      "holes_summary": "0 (box frame)"
+    },
+    {
+      "label": "Coil + 2x GOST DN100 (7 Solids)",
+      "solid_count": 7,
+      "brep_check_valid": true,
+      "occt_volume_mm3": 284184096.0012,
+      "expected_volume_mm3": 284184096.0012,
+      "volume_rel_error": 4.194791025543017e-16,
+      "occt_surface_area_mm2": 5462350.4905,
+      "bbox_mm": [
+        -143.5,
+        -25.0,
+        -25.0,
+        1271.0,
+        825.0,
+        253.20508
+      ],
+      "bbox_max_abs_error_mm": 2.842170943040401e-14,
+      "cylinder_hole_count": 18,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 50.0,
+          "count": 2
+        },
+        {
+          "r_mm": 9.0,
+          "count": 16
+        }
+      ],
+      "cylinder_face_count": 40,
+      "holes_summary": "2 bores + 16 bolts"
+    }
+  ],
+  "render_assets": [
+    "assets/renders_occt/occt_coil_flanged_solid.png",
+    "assets/renders_occt/occt_flange_section_cut.png",
+    "assets/renders_occt/occt_brep_topology_audit.png"
+  ]
+}

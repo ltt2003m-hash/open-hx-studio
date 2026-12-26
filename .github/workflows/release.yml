@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build-artifacts:
+    runs-on: ubuntu-latest
+    env:
+      OPEN_HX_REQUIRE_OCCT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies and Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,occt]"
+          python -m playwright install chromium
+          sudo python -m playwright install-deps chromium || true
+      - name: Run full test suite & Node ESM tests
+        run: |
+          python -m pytest -v
+          node --test tests/kernel.test.mjs
+      - name: Build Python wheel/sdist & npm package tarball into separate directories
+        run: |
+          rm -rf dist-pypi dist-npm build *.egg-info
+          python -m build --outdir dist-pypi
+          npm pack --pack-destination dist-npm
+          ls -lh dist-pypi/ dist-npm/
+      - name: Upload PyPI distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-hx-studio-pypi
+          path: dist-pypi/*
+      - name: Upload npm distribution artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-hx-studio-npm
+          path: dist-npm/*
+
+  github-release:
+    needs: build-artifacts
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download PyPI artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: open-hx-studio-pypi
+          path: dist
+      - name: Download npm artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: open-hx-studio-npm
+          path: dist
+      - name: Create GitHub Release and attach artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+
+  publish-pypi:
+    needs: github-release
+    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/open-hx-studio
+    permissions:
+      id-token: write
+    steps:
+      - name: Download PyPI artifacts only
+        uses: actions/download-artifact@v4
+        with:
+          name: open-hx-studio-pypi
+          path: dist-pypi
+      - name: Publish Python wheel & sdist to PyPI (OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-pypi/
+
+  publish-npm:
+    needs: github-release
+    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Download npm artifact only
+        uses: actions/download-artifact@v4
+        with:
+          name: open-hx-studio-npm
+          path: dist-npm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Publish npm ESM tarball
+        run: |
+          if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            npm publish dist-npm/open-hx-studio-*.tgz --access public
+          else
+            echo "::notice::NPM_TOKEN secret is not configured; skipping npm publish."
+          fi

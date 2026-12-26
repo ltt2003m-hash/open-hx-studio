@@ -431,23 +431,45 @@ def test_r1_files_zero_factory_brand_leak():
 
 
 def test_r1_forbidden_material_rejection_python_and_js():
-    for bad in ("Aluminum", "铝翅片", "TA2", "2205", "Hastelloy"):
-        with pytest.raises(ValueError):
-            rate_finned_coil(fin_material=bad)
-        with pytest.raises(ValueError):
+    industrial_alloys = ("Aluminum", "铝翅片", "TA2", "2205", "Hastelloy", "Inconel 625", "CuNi 90/10")
+    for mat in industrial_alloys:
+        assert rate_finned_coil(fin_material=mat)["total_duty_kw"] > 0.0
+        assert calc_thin_wall_precheck(
+            standard="GB_T_150", material=mat, design_pressure_mpa=0.05,
+            shell_id_mm=400.0, shell_thickness_mm=6.0,
+        )["overall_pass"] is True
+
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            rate_finned_coil(fin_material=mat, strict_5alloy_mode=True)
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
             calc_thin_wall_precheck(
-                standard="GB_T_150", material=bad, design_pressure_mpa=0.05,
-                shell_id_mm=400.0, shell_thickness_mm=6.0,
+                standard="GB_T_150", material=mat, design_pressure_mpa=0.05,
+                shell_id_mm=400.0, shell_thickness_mm=6.0, strict_5alloy_mode=True,
             )
+
+    with pytest.raises(ValueError):
+        rate_finned_coil(fin_material="20G")
 
     script = f"""
 import * as k from {json.dumps(JS_KERNEL_URL)};
-for (const bad of ["Aluminum", "铝翅片", "TA2", "2205", "Hastelloy"]) {{
+for (const mat of ["Aluminum", "铝翅片", "TA2", "2205", "Hastelloy", "Inconel 625", "CuNi 90/10"]) {{
+  const r = k.rateFinnedCoil({{ fin_material: mat }});
+  if (!(r.total_duty_kw > 0)) throw new Error("Failed default mode for " + mat);
+  const p = k.calcThinWallPrecheck({{ material: mat, design_pressure_mpa: 0.05, shell_id_mm: 400, shell_thickness_mm: 6 }});
+  if (!p.overall_pass) throw new Error("Failed precheck default mode for " + mat);
+
   let threw1 = false, threw2 = false;
-  try {{ k.rateFinnedCoil({{ fin_material: bad }}); }} catch {{ threw1 = true; }}
-  try {{ k.calcThinWallPrecheck({{ material: bad, design_pressure_mpa: 0.05, shell_id_mm: 400, shell_thickness_mm: 6 }}); }} catch {{ threw2 = true; }}
-  if (!threw1 || !threw2) throw new Error("Failed to reject " + bad);
+  try {{ k.rateFinnedCoil({{ fin_material: mat, strict_5alloy_mode: true }}); }} catch (e) {{
+    if (String(e.message).includes("STRICT_5ALLOY_SHOP_MODE_VIOLATION")) threw1 = true;
+  }}
+  try {{ k.calcThinWallPrecheck({{ material: mat, design_pressure_mpa: 0.05, shell_id_mm: 400, shell_thickness_mm: 6, strict_5alloy_mode: true }}); }} catch (e) {{
+    if (String(e.message).includes("STRICT_5ALLOY_SHOP_MODE_VIOLATION")) threw2 = true;
+  }}
+  if (!threw1 || !threw2) throw new Error("Failed strict_5alloy_mode reject " + mat);
 }}
+let threw20g = false;
+try {{ k.rateFinnedCoil({{ fin_material: "20G" }}); }} catch {{ threw20g = true; }}
+if (!threw20g) throw new Error("Failed 20G reject");
 console.log("OK");
 """
     out = subprocess.check_output(["node", "--input-type=module", "-e", script], text=True, encoding="utf-8")

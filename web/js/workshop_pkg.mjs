@@ -3,31 +3,9 @@
  * 与 src/open_hx/workshop_pkg.py 保持严格 1:1 数值与格式一致性
  */
 
-const CANON_MATERIALS = {
-  COPPER: "Copper",
-  TP2: "Copper",
-  CU: "Copper",
-  "紫铜": "Copper",
-  "304": "304",
-  SUS304: "304",
-  S30408: "304",
-  "316L": "316L",
-  SUS316L: "316L",
-  S31603: "316L",
-  "20#": "20#",
-  "20#碳钢": "20#",
-  "09CRCUSB": "09CrCuSb",
-  ND: "09CrCuSb",
-  "ND钢": "09CrCuSb",
-};
+import { INDUSTRIAL_MATERIALS, resolveMaterialKey } from "./materials_data.mjs";
 
-const MAT_DENSITY = {
-  Copper: 8960.0,
-  "304": 7930.0,
-  "316L": 7980.0,
-  "20#": 7850.0,
-  "09CrCuSb": 7850.0,
-};
+const MAT_DENSITY = Object.fromEntries(INDUSTRIAL_MATERIALS.map((m) => [m.key, Number(m.density_kg_m3)]));
 
 function normZero(v, tol = 1e-12) {
   return Math.abs(v) < tol ? 0.0 : v + 0.0;
@@ -74,13 +52,8 @@ function posInt(val, name, minVal = 1) {
   return f;
 }
 
-function canonMaterial(mat, name = "material") {
-  if (typeof mat !== "string" || !mat.trim()) {
-    throw new Error(`${name} must be a non-empty material string.`);
-  }
-  const key = mat.trim().toUpperCase().replace(/\s+/g, "");
-  if (key in CANON_MATERIALS) return CANON_MATERIALS[key];
-  throw new Error(`Unsupported ${name} ${mat}. Allowed whitelist: Copper/TP2, 304, 316L, 20#, 09CrCuSb/ND.`);
+function canonMaterial(mat, name = "material", strict5AlloyMode = false) {
+  return resolveMaterialKey(mat, { strict_5alloy_mode: strict5AlloyMode, field_name: name });
 }
 
 function csvEsc(v) {
@@ -325,9 +298,10 @@ export function calcWeldingWpsCard({
   weld_length_m = null,
   process = "TIG",
   joint_type = "tube_to_tubesheet",
+  strict_5alloy_mode = false,
 }) {
-  const mTube = canonMaterial(tube_material, "tube_material");
-  const mBase = canonMaterial(sheet_or_shell_material, "sheet_or_shell_material");
+  const mTube = canonMaterial(tube_material, "tube_material", strict_5alloy_mode);
+  const mBase = canonMaterial(sheet_or_shell_material, "sheet_or_shell_material", strict_5alloy_mode);
   const od = finiteFloat(tube_od_mm, "tube_od_mm", 0.0, false);
   const wt = finiteFloat(tube_wall_mm, "tube_wall_mm", 0.0, false);
   if (2.0 * wt >= od) throw new Error("tube_od_mm must exceed 2 * tube_wall_mm.");
@@ -348,6 +322,8 @@ export function calcWeldingWpsCard({
 
   const ssSet = new Set(["304", "316L"]);
   const csSet = new Set(["20#", "09CrCuSb"]);
+  const alSet = new Set(["Al1060", "Al1100", "Al3003"]);
+  const niSet = new Set(["Hastelloy C-276", "Inconel 625"]);
   const dissimilar = mTube !== mBase;
   const dissimilarSsCs = (ssSet.has(mTube) && csSet.has(mBase)) || (csSet.has(mTube) && ssSet.has(mBase));
 
@@ -355,6 +331,34 @@ export function calcWeldingWpsCard({
   if (dissimilarSsCs) {
     filler = "ER309L";
     wpsNote = "异种钢过渡焊接(不锈钢<->碳钢/ND钢)：强制选用 ER309L (23Cr-12Ni) 焊丝，严控稀释率 <= 25%，层间温度 <= 150 C，防止马氏体脆化。";
+  } else if (mTube === "TA2" || mBase === "TA2") {
+    if (mTube === "TA2" && mBase === "TA2") {
+      filler = "ERTi-2";
+      wpsNote = "工业纯钛 TA2 同质焊接：高纯氩(99.999%)双面及拖罩保护，焊道严格控制银白/淡黄色无氧化。";
+    } else {
+      filler = "ERTi-2 (Explosion-Clad / Mechanical Roll)";
+      wpsNote = "钛与异种钢不可直接熔焊（防脆性 Fe-Ti 金属间化合物）：须采用钛复合板过渡焊接或胀接+密封焊。";
+    }
+  } else if (alSet.has(mTube) || alSet.has(mBase)) {
+    if (alSet.has(mTube) && alSet.has(mBase)) {
+      filler = (mTube === "Al3003" || mBase === "Al3003") ? "ER4043" : "ER1100";
+      wpsNote = "铝合金焊接/钎焊：AC-TIG 交流高频引弧或真空/氮气保护钎焊，焊前严格去除氧化膜。";
+    } else {
+      filler = "Brazed Transition / Mechanical Expand";
+      wpsNote = "铝与钢/铜异种连接严禁直接熔焊：须采用钎焊过渡或机械胀接工艺。";
+    }
+  } else if (mTube === "Hastelloy C-276" || mBase === "Hastelloy C-276") {
+    filler = "ERNiCrMo-4";
+    wpsNote = "哈氏合金 C-276 焊接：选用 ERNiCrMo-4 焊丝，低线能量、层间温度 <= 100 C 防碳化物析出。";
+  } else if (mTube === "Inconel 625" || mBase === "Inconel 625") {
+    filler = "ERNiCrMo-3";
+    wpsNote = "Inconel 625 镍基合金（含异种过渡）焊接：选用 ERNiCrMo-3 焊丝，高纯氩背面保护，防热裂纹。";
+  } else if (mTube === "2205" || mBase === "2205") {
+    filler = (mTube === "2205" && mBase === "2205") ? "ER2209" : "ER2209 / ER309L";
+    wpsNote = "2205 双相不锈钢焊接：选用 ER2209 过镍焊材维持 40-60% 奥氏体/铁素体相比例，控制热输入 0.5-1.5 kJ/mm，层间温度 <= 150 C。";
+  } else if (mTube === "CuNi 90/10" || mBase === "CuNi 90/10") {
+    filler = "ERCuNi";
+    wpsNote = "CuNi 90/10 白铜焊接：选用含钛脱氧 ERCuNi (70/30 Cu-Ni) 焊丝，高纯氩保护。";
   } else if (mTube === "Copper" && mBase === "Copper") {
     filler = "ERCu / HSCu";
     wpsNote = "紫铜同质焊接：焊前预热 150~250 C，采用高纯氩保护，防未熔合与气孔。";
@@ -382,15 +386,42 @@ export function calcWeldingWpsCard({
   const depositedKg = weldAreaM2 * wLen * rho;
   const consumableKg = roundPy(depositedKg / eff, 2);
 
-  const needsArPurge = ssSet.has(mTube) || ssSet.has(mBase) || filler === "ER309L";
-  const shieldingGas = proc === "TIG" ? "Ar (99.99%) 10-15 L/min" : "Fused/Agglomerated Flux (300-350 C x 2h bake)";
+  const needsArPurge = (
+    ssSet.has(mTube) || ssSet.has(mBase) ||
+    niSet.has(mTube) || niSet.has(mBase) ||
+    mTube === "TA2" || mBase === "TA2" ||
+    mTube === "2205" || mBase === "2205" ||
+    filler === "ER309L"
+  );
+  let shieldingGas;
+  if (alSet.has(mTube) || alSet.has(mBase)) {
+    shieldingGas = proc === "TIG" ? "Ar (99.995% AC-TIG) 12-18 L/min" : "Nitrogen / Vacuum Brazing Atmosphere";
+  } else if (mTube === "TA2" || mBase === "TA2") {
+    shieldingGas = "Ar (99.999% + Trailing Shield) 15-22 L/min";
+  } else {
+    shieldingGas = proc === "TIG" ? "Ar (99.99%) 10-15 L/min" : "Fused/Agglomerated Flux (300-350 C x 2h bake)";
+  }
   const backPurge = (proc === "TIG" && needsArPurge) ? "Ar 5-8 L/min" : "N/A";
   const currentA = proc === "TIG" ? "95-145 A (DCEN)" : "320-460 A (DCEP)";
   const voltageV = proc === "TIG" ? "11-15 V" : "28-32 V";
-  const preheatC = (csSet.has(mTube) || csSet.has(mBase))
-    ? "100-150 C (if thk >= 16mm)"
-    : (mTube === "Copper" ? "150-250 C" : "Ambient (>= 10 C)");
-  const interpassC = (ssSet.has(mTube) || ssSet.has(mBase) || filler === "ER309L") ? "<= 150 C" : "<= 250 C";
+  let preheatC;
+  if (csSet.has(mTube) || csSet.has(mBase)) {
+    preheatC = "100-150 C (if thk >= 16mm)";
+  } else if (mTube === "Copper") {
+    preheatC = "150-250 C";
+  } else if (mTube === "TA2" || mBase === "TA2" || niSet.has(mTube) || niSet.has(mBase) || mTube === "2205" || mBase === "2205") {
+    preheatC = "Ambient (>= 15 C; NO preheat)";
+  } else {
+    preheatC = "Ambient (>= 10 C)";
+  }
+  let interpassC;
+  if (mTube === "Hastelloy C-276" || mBase === "Hastelloy C-276" || mTube === "Inconel 625" || mBase === "Inconel 625") {
+    interpassC = "<= 100 C";
+  } else if (needsArPurge) {
+    interpassC = "<= 150 C";
+  } else {
+    interpassC = "<= 250 C";
+  }
   const inspectionClaim = "按合同约定";
 
   const cardLines = [
@@ -503,12 +534,13 @@ export function generateCncDrillingGcode({
   bounds = null,
   program_no = 1001,
   optimize_path = true,
+  strict_5alloy_mode = false,
 }) {
   if (!Array.isArray(holes) || holes.length === 0) {
     throw new Error("holes must be a non-empty list of {x, y, d}.");
   }
   const thk = finiteFloat(plate_thickness_mm, "plate_thickness_mm", 0.0, false);
-  const mat = canonMaterial(material, "material");
+  const mat = canonMaterial(material, "material", strict_5alloy_mode);
   const prog = posInt(program_no, "program_no", 1);
   if (prog > 9999) throw new Error("program_no must be <= 9999.");
 
@@ -576,6 +608,14 @@ export function generateCncDrillingGcode({
     "09CrCuSb": [900.0, 110.0],
     "304": [520.0, 65.0],
     "316L": [520.0, 65.0],
+    Al1060: [2200.0, 240.0],
+    Al1100: [2100.0, 230.0],
+    Al3003: [1950.0, 210.0],
+    TA2: [380.0, 50.0],
+    "2205": [400.0, 52.0],
+    "Hastelloy C-276": [260.0, 38.0],
+    "Inconel 625": [240.0, 35.0],
+    "CuNi 90/10": [1100.0, 130.0],
   };
   const [baseS, baseF] = matParams[mat];
 
@@ -773,25 +813,39 @@ export function generatePressureTestRecord({
   shell_material = "304",
   equipment_type = "general",
   hold_minutes = 30,
+  strict_5alloy_mode = false,
 }) {
   const pMpa = finiteFloat(design_pressure_mpa, "design_pressure_mpa", 0.0, true);
   const hold = posInt(hold_minutes, "hold_minutes", 30);
-  const mTube = canonMaterial(tube_material, "tube_material");
-  const mShell = canonMaterial(shell_material, "shell_material");
+  const mTube = canonMaterial(tube_material, "tube_material", strict_5alloy_mode);
+  const mShell = canonMaterial(shell_material, "shell_material", strict_5alloy_mode);
   const mode = String(test_mode || "hydrostatic").trim().toLowerCase();
   if (mode !== "hydrostatic" && mode !== "pneumatic_leak") {
     throw new Error(`Unsupported test_mode ${test_mode}. Allowed: hydrostatic, pneumatic_leak.`);
   }
 
   const isMicro = pMpa < 0.1;
-  const hasSs = mTube === "304" || mTube === "316L" || mShell === "304" || mShell === "316L";
+  const hasAusteniticSs = mTube === "304" || mTube === "316L" || mShell === "304" || mShell === "316L";
+  const hasDuplexOrNi = ["2205", "Hastelloy C-276", "Inconel 625"].includes(mTube) || ["2205", "Hastelloy C-276", "Inconel 625"].includes(mShell);
+  const hasTiOrCuni = ["TA2", "CuNi 90/10"].includes(mTube) || ["TA2", "CuNi 90/10"].includes(mShell);
   const inspectionClaim = "按合同约定";
 
   let testPMpa, medium, chlorideLimit, acceptance;
   if (mode === "hydrostatic") {
     testPMpa = roundPy(Math.max(0.05, pMpa * 1.25), 3);
-    medium = hasSs ? "洁净工业水 (不锈钢设备 Cl- <= 25 mg/L)" : "洁净工业水 (常温 >= 5 C)";
-    chlorideLimit = hasSs ? "Cl- <= 25 mg/L" : "N/A (CS/ND/Copper)";
+    if (hasAusteniticSs) {
+      medium = "洁净工业水 (不锈钢设备 Cl- <= 25 mg/L)";
+      chlorideLimit = "Cl- <= 25 mg/L";
+    } else if (hasDuplexOrNi) {
+      medium = "洁净工业水 (双相钢/镍基合金设备 Cl- <= 50 mg/L)";
+      chlorideLimit = "Cl- <= 50 mg/L";
+    } else if (hasTiOrCuni) {
+      medium = "洁净工业水 (钛/铜镍耐氯离子设备 Cl- <= 200 mg/L)";
+      chlorideLimit = "Cl- <= 200 mg/L";
+    } else {
+      medium = "洁净工业水 (常温 >= 5 C)";
+      chlorideLimit = "N/A (CS/ND/Copper)";
+    }
     acceptance = `保压 >= ${hold} min 期间无渗漏、无可见变形、压力表无压降；检验等级：${inspectionClaim}`;
   } else {
     testPMpa = roundPy(Math.max(0.005, pMpa * 1.10), 4);

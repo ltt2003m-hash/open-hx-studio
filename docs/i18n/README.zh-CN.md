@@ -1,83 +1,84 @@
 # OpenHX-Studio（简体中文）
 
-**工业换热器确定性物理求解内核 · Bell-Delaware 与 TEMA 流致振动 · 零依赖 ISO 10303-21 AP214 真 3D `.step` · 车间 CAM 工艺包 · 纯浏览器 3D 工作台**
+**工业换热器确定性物理内核（14/14 权威文献基准，最大误差 `0.02599%`）· 真 OCCT 8.0.1 B-Rep 实体实测（`BRepCheck_Analyzer: VALID`）· 13 材质全球库与一键 Strict 5-Alloy 车间模式 · 纯浏览器 3D 工作台**
 
 [![CI](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-GitHub_Pages-0ea5e9)](https://ltt2003m-hash.github.io/open-hx-studio/)
-[![STEP AP214](https://img.shields.io/badge/CAD_B--Rep-ISO_10303--21_AP214-10b981)](../WHITEPAPER_ZH.md)
+[![OCCT B-Rep](https://img.shields.io/badge/OCCT_8.0.1-BRepCheck_VALID-10b981)](../WHITEPAPER_ZH.md)
 [![MCP Stdio](https://img.shields.io/badge/AI_Agent-Local_MCP_JSON--RPC_2.0-8b5cf6)](../../src/open_hx/mcp_server.py)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](../../LICENSE)
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md)
 
-[工程物理白皮书（中文）](../WHITEPAPER_ZH.md) · [Physics Whitepaper (EN)](../WHITEPAPER_EN.md) · [5 组可复现工程案例](../CASE_STUDIES.md) · [系统架构说明](../ARCHITECTURE.md)
+[工程物理白皮书（中文）](../WHITEPAPER_ZH.md) · [Physics Whitepaper (EN)](../WHITEPAPER_EN.md) · [可复现工程案例](../CASE_STUDIES.md) · [系统架构说明](../ARCHITECTURE.md)
 
 <p align="center">
   <a href="https://ltt2003m-hash.github.io/open-hx-studio/">
     <img src="../assets/workbench_procurement.png" alt="OpenHX-Studio 零 CDN 三维换热器工作台" width="880" />
   </a>
   <br />
-  <sub>纯浏览器零 CDN 3D WebGL 工作台（EN / 中文 · SI ↔ IP）· <a href="https://ltt2003m-hash.github.io/open-hx-studio/">在线启动工作台</a> · <a href="../../web/assets/demo/open_hx_studio_demo.gif">查看动态演示 GIF</a></sub>
+  <sub>纯浏览器零 CDN 3D WebGL 工作台（EN / 中文 · SI ↔ IP · 13 材质库 / Strict 5-Alloy 车间切换）· <a href="https://ltt2003m-hash.github.io/open-hx-studio/">在线启动工作台</a> · <a href="../../web/assets/demo/open_hx_studio_demo.gif">查看动态演示 GIF</a></sub>
 </p>
 
 ---
 
-## 三种角色无缝协同工作台
+## 真实 OpenCASCADE (OCCT 8.0.1) B-Rep 实体与剖切实测
 
-1. **普通采购极速选型模式（零技术门槛）**：内置 5 键典型工业工况预设、4 项红绿灯结论卡、DN15–DN600 五国法兰卡尺反查与防偷工减料裸芯干重审计，支持一键导出纯离线 `.JSON`/`.TXT` 询价规格包。
-2. **工程研发试验模式（R&D Physics Sweep）**：完整 **Bell-Delaware** 壳程求解、**Gnielinski / Petukhov / Haaland / Colebrook** 管程换热与压降、**Briggs-Young / Gray-Webb** 空气侧关联式、**TEMA / Connors** 流致振动（含 $2 L_{bc}$ 折流窗跨距联动）、**ASME Sec VIII Div.1 / GB/T 150** 薄壁承压预校核（显式标注非替代法定压力容器设计签章），以及带可行域约束的参数敏感性扫描与试验数据对标。
-3. **车间现场制造工艺包（Workshop CAM）**：纯标准库/纯浏览器直出严格符合 **ISO 10303-21 AP214** 的真三维 B-Rep `.step` 实体、严格 `AC1009` R12 `.dxf`、2-流形水密 `.stl`、6m 定尺 1D 最优下料排料表、含异种钢 `ER309L` 过渡焊材的 TIG/SAW 工艺卡（WPS）、NN+2-opt 刀路优化的 Fanuc `G83`/`G81` CNC 钻孔 `.nc` 程序、双模式试压记录表与卡尺 GO/NO-GO 检具卡。
+本仓导出的每一份 ISO 10303-21 AP214 `.step` 文件均经真实 OpenCASCADE Technology 内核（`STEPControl_Reader` → `BRepCheck_Analyzer` → `BRepGProp` → `BRepBndLib` → `BRepAdaptor_Surface` → `BRepAlgoAPI_Cut`）实测验货：
 
-- **在线免安装 Web 工作台**：[https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/)
-- **仓库状态看板**：[https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html](https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html)
+<p align="center">
+  <img src="../assets/occt_coil_flanged_solid.png" alt="真 OCCT 8.0.1 7 实体带法兰盘管 B-Rep 实测图" width="430" />
+  <img src="../assets/occt_flange_section_cut.png" alt="真 OCCT BRepAlgoAPI_Cut GOST vs EN DN100 半剖装配对比图" width="430" />
+</p>
+<p align="center">
+  <img src="../assets/occt_brep_topology_audit.png" alt="五国法兰与带法兰盘管 OCCT 拓扑及体积误差实测表" width="868" />
+</p>
+
+| 实测样本 | 实体数 (`TopAbs_SOLID`) | `BRepCheck_Analyzer` | OCCT 解析体积 ($\text{mm}^3$) | 体积相对误差 | 识别圆柱孔特征 |
+| :--- | :---: | :---: | ---: | ---: | :--- |
+| 五国 DN15–DN600 全量 160 片法兰 | 单片 `1` | **`160/160 VALID`** | 解析一致 | **`<= 1.383e-15`** | 精确匹配主通径 + 全部螺栓孔 |
+| 盘管裸框体（5 实体） | `5` | **`VALID`** | `283,127,484.14` | `2.11e-16` | `0`（框架与集箱） |
+| 盘管 + 2× GOST DN100 法兰（7 实体） | `7` | **`VALID`** | `284,184,096.00` | `4.19e-16` | **`18`**（`2` 主孔 + `16` 螺栓孔） |
+| `BRepAlgoAPI_Cut` 22.5° 半剖装配体 | `2` 半剖体 | **`VALID`** | `264,152.96` / `281,235.37` | `50.00%` 精确 | 清晰呈现 GOST 215 vs EN 220 `+5.0 mm` 阶差 |
 
 ---
 
-## 快速安装与使用
+## 权威物理内核升级与 14/14 文献基准对照
+
+| 物理模块 | 传统简化算法 | OpenHX-Studio v1.1.0 权威 R2 内核 | 实测最大相对误差 |
+| :--- | :--- | :--- | :--- |
+| **水与饱和蒸汽物性** | 固定常数/简易拟合 | **IAPWS-IF97 Region 1** 与 **Region 4** 精确方程 | **`0.00000%`**（`BM-09`） |
+| **湿空气与乙二醇溶液** | 固定 `cp=1006, Pr=0.71` | **ASHRAE Fundamentals (2021) Ch.1 & Ch.31 / Melinder (2010)** + **Hyland-Wexler** | **`0.01931%`**（`BM-10`），`0.00%`（`BM-14`） |
+| **翅片管空气侧传热压降** | 单一经验公式 | **Wang et al. (2000)** Eqs. (10)–(18) + **Gray & Webb (1986)** + **Briggs-Young** | **`0.00031%`**（`BM-06`），`0.00%`（`BM-07`） |
+| **多排交叉逆流 $\varepsilon$-NTU** | 固定经验修正倍率 | **Shah & Sekulić (2003) Ch. 3** 1/2/3/4 排解析公式 + **Bowman (1940)** $F$ | **`0.00000%`**（`BM-05`） |
+| **壳程传热与压降** | 单一估算式 | **Bell-Delaware / Taborek (1983)** + **Kern (1950)** 经典方法 | **`0.00020%`**（`BM-04`），`0.00005%`（`BM-03`） |
+| **流致振动阻尼与稳定** | 固定阻尼常数 | **TEMA 10th + Connors (1970) + Pettigrew & Taylor (1991, 1994)** | **`0.00529%`**（`BM-12`） |
+| **第一/二定律与质量守恒** | 无内置守恒自检 | 自动审计能量平衡 $\epsilon_{\text{1st}} \le 10^{-6}$、$\dot{S}_{\text{gen}} \ge 0$、质量与 $\Delta P > 0$ | **`0.00000%`**（`BM-14`，14/14 全部通过，总最大误差 **`0.02599%`**） |
+
+---
+
+## 13 材质全球库与一键 `Strict 5-Alloy Shop Mode`
+
+- **默认开源全工业库 (`strict_5alloy_mode=False`)**：提供 **13 种国际标准材质**（`Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10`），内置随温度变化的 $k(T), E(T), \alpha(T), S(T)$ 曲线与氯离子/海水/硫酸/氟化物耐蚀边界。
+- **一键 `Strict 5-Alloy Shop Mode`（`--strict-5alloy` / `strict_5alloy_mode=True` / Web 顶部开关）**：立即过滤并锁定为车间 5 材质（`Copper`, `304`, `316L`, `20#`, `09CrCuSb`），尝试非 5 材质即刻抛出 `STRICT_5ALLOY_SHOP_MODE_VIOLATION` 拦截。
+- **非签章声明与常微压红线**：ASME Sec VIII Div.1 / GB/T 150.3 壁厚校核仅供**工程预估校核参考，严禁替代法定压力容器设计签章与监检**；烟气空预器严格守恒 `< 0.1 MPa` 与 `< 100 kPa` 双重硬红线；WPS 与试压文件统一标注 `"按合同约定"`。
+
+---
+
+## 快速安装与验证
 
 ```bash
-pip install git+https://github.com/ltt2003m-hash/open-hx-studio.git
+pip install open-hx-studio
+pip install "open-hx-studio[occt]"   # 可选：启用真实 OCCT B-Rep 验货内核
 
-# 翅片管热工核查与 6m 裸芯重量审计
-open-hx rate --length 1500 --height 900 --rows 4 --tube-mat 304 --fin-mat 304 --fin-bond hf_welded --steam-gauge 0.40
-open-hx weight --length 1500 --height 900 --rows 4 --tube-mat 304 --fin-mat 304
+open-hx benchmark --format md        # 运行 14 组权威文献基准
+open-hx materials --temp 150         # 查看 13 材质随温物性与耐蚀边界
+open-hx materials --strict-5alloy    # 切换至车间 5 材质红线模式
 
-# 管壳式 Bell-Delaware 壳程、TEMA 流致振动与 GB/T 150 预校核
-open-hx shellside --di 500 --tube-od 25 --tube-pitch 32 --baffle-spacing 250 --n-baffles 10 --mass-flow 18
-open-hx vibration --tube-od 25 --tube-wall 2 --tube-pitch 32 --span 250 --velocity 0.572 --eval-baffle-window
-open-hx pressure-check --standard GB_T_150 --material 09CrCuSb --pressure 0.05 --temp 180 --shell-id 1200 --shell-thk 6 --equipment-type preheater --dp-kpa 0.0757
-
-# 零依赖导出 AP214 .step、异种钢 WPS 与 CNC 钻孔 .nc
-open-hx export-step --target coil --out coil.step
-open-hx wps --tube-mat 304 --shell-mat 20# --tube-od 25 --tube-count 152 --process TIG --format txt
-open-hx gcode --dn 100 --standard GOST --plate-thk 20 --material 304 --format nc --out flange_drill.nc
+# 完整测试（含真实 OCCT B-Rep 门禁与 Playwright 桌面/移动端 E2E）
+OPEN_HX_REQUIRE_OCCT=1 python -m pytest -v
+node --test tests/kernel.test.mjs
 ```
-
-### 本地零依赖 MCP 服务端（`open-hx mcp`）
-
-```json
-{
-  "mcpServers": {
-    "open-hx-studio": {
-      "command": "open-hx",
-      "args": ["mcp"]
-    }
-  }
-}
-```
-
----
-
-## R4 强制白名单与合规红线
-
-- **严选 5 种白名单材质**：`Copper`（紫铜/`TP2`）、`304`、`316L`、`20#`（20#碳钢）、`09CrCuSb`（ND钢）；所有非白名单合金（如轻合金及特种耐蚀合金等）均会被确定性拒绝。
-- **严选 6 种翅片成型工艺**：`缠绕`（`tension_wound`）、`套片`（`plate_collar`）、`镶嵌`（`g_embedded`）、`整体轧制`（`integral_rolled`）、`高频焊`（`hf_welded`）、`钎焊`（`brazed`）。
-- **常微压与预热器压降双红线**：烟气空预器严格拦截设计压力 $\ge 0.1\text{ MPa}$ 或气侧压降 $\ge 100\text{ kPa}$；WPS 与试压文件统一标注 `"按合同约定"`。
-- **双端验证命令**：
-  ```bash
-  python -m pytest -v
-  node --test tests/kernel.test.mjs
-  ```
 
 <p align="center">
   <img src="../assets/workbench_rnd_sweep.png" alt="R&D 物理边界与敏感性扫描工作台" width="430" />

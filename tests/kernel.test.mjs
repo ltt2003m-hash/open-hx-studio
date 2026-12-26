@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   FLANGE_RECORDS,
+  INDUSTRIAL_13_KEYS,
+  SHOP_5ALLOY_KEYS,
   auditCompetingQuotes,
   calcLmtd,
   calcMultiAcidDewPoint,
@@ -14,10 +16,17 @@ import {
   chordToPcdMm,
   computeBareCoreWeight,
   fpiToFinPitchMm,
+  getMaterialPropsAtTemp,
+  listMaterials,
   matchFlangeCaliper,
   rateFinnedCoil,
   steamPropertiesFromGauge,
 } from "../web/js/hx_kernel.mjs";
+import {
+  calcWeldingWpsCard,
+  generateCncDrillingGcode,
+  generatePressureTestRecord,
+} from "../web/js/workshop_pkg.mjs";
 import {
   checkStlWatertight,
   generateCoilDxf,
@@ -105,29 +114,57 @@ test("OpenHX-Studio Browser ESM Kernel", async (t) => {
     assert.ok(generateCoilScad(spec, rec).includes("flange_thickness"));
   });
 
-  await t.test("enforces R4 material & fin-process whitelist and rejects Aluminum/TA2/2205/Hastelloy", () => {
+  await t.test("supports 13 industrial alloys and enforces Strict 5-Alloy Shop Mode switch", () => {
+    const all13 = listMaterials({ strict_5alloy_mode: false });
+    assert.equal(all13.length, 13);
+    assert.deepEqual(all13.map((m) => m.key), INDUSTRIAL_13_KEYS);
+    const shop5 = listMaterials({ strict_5alloy_mode: true });
+    assert.deepEqual(shop5.map((m) => m.key), SHOP_5ALLOY_KEYS);
+
+    const p625 = getMaterialPropsAtTemp("Inconel 625", 300.0);
+    assert.equal(p625.key, "Inconel 625");
+    assert.equal(p625.k_w_mk, 13.8);
+    assert.equal(p625.e_gpa, 190.0);
+    assert.equal(p625.allowable_stress_mpa, 224.0);
+
     const zh = rateFinnedCoil({ tube_material: "ND钢", fin_material: "紫铜", fin_bond_method: "整体轧制" });
     assert.ok(zh.total_duty_kw > 0);
-    for (const bad of ["Aluminum", "铝", "铝翅片", "1060铝", "1100", "20G", "20g", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy"]) {
-      assert.throws(() => rateFinnedCoil({ fin_material: bad }));
-      assert.throws(() => rateFinnedCoil({ tube_material: bad }));
+    const tiCoil = rateFinnedCoil({ tube_material: "TA2", fin_material: "Al1100", fin_bond_method: "integral_rolled" });
+    assert.ok(tiCoil.total_duty_kw > 0);
+
+    for (const nonShop of ["Aluminum", "铝", "铝翅片", "1060铝", "1100", "Al3003", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy", "Inconel 625", "CuNi 90/10"]) {
+      assert.throws(() => rateFinnedCoil({ fin_material: nonShop, strict_5alloy_mode: true }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
+      assert.throws(() => rateFinnedCoil({ tube_material: nonShop, strict_5alloy_mode: true }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
       assert.throws(() => computeBareCoreWeight({
         finned_length_mm: 1200, finned_height_mm: 800, rows: 4, tube_pitch_mm: 50,
-        tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: "304", fin_od_mm: 43.0, fin_pitch_mm: 3.2, fin_material: bad,
-      }));
+        tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: "304", fin_od_mm: 43.0, fin_pitch_mm: 3.2,
+        fin_material: nonShop, strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
       assert.throws(() => calcTubesideGnielinski({
         finned_length_mm: 1200, finned_height_mm: 800, rows: 4, tube_pitch_mm: 50,
-        tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: bad, liquid_flow_m3_h: 12.0,
-      }));
+        tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: nonShop, liquid_flow_m3_h: 12.0,
+        strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
       assert.throws(() => calcTubeVibrationTema({
         tube_od_mm: 25, tube_wall_mm: 2, tube_pitch_mm: 32, unsupported_span_mm: 500,
-        crossflow_velocity_m_s: 0.9, shell_fluid_rho_kg_m3: 995, tube_material: bad,
-        youngs_modulus_gpa: 110, tube_density_kg_m3: 4500,
-      }));
+        crossflow_velocity_m_s: 0.9, shell_fluid_rho_kg_m3: 995, tube_material: nonShop,
+        strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
       assert.throws(() => calcThinWallPrecheck({
-        material: bad, design_pressure_mpa: 0.05, shell_id_mm: 400, shell_thickness_mm: 6,
-      }));
+        material: nonShop, design_pressure_mpa: 0.05, shell_id_mm: 400, shell_thickness_mm: 6,
+        strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
+      assert.throws(() => calcWeldingWpsCard({
+        tube_material: nonShop, sheet_or_shell_material: "304", tube_od_mm: 21.3, tube_count: 40, strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
+      assert.throws(() => generateCncDrillingGcode({
+        holes: [{ x: 0, y: 0, d: 20 }], plate_thickness_mm: 20, material: nonShop, strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
+      assert.throws(() => generatePressureTestRecord({
+        equipment_name: "HX", design_pressure_mpa: 0.05, tube_material: nonShop, strict_5alloy_mode: true,
+      }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
     }
+    assert.throws(() => rateFinnedCoil({ fin_material: "20G" }));
     assert.throws(() => rateFinnedCoil({ fin_bond_method: "epoxy_bond" }));
   });
 });

@@ -1,5 +1,11 @@
 """OpenHX-Studio: Deterministic Industrial Heat-Exchanger Engineering Engine."""
 
+from .benchmarks import (
+    BENCHMARK_CASES,
+    format_benchmarks_csv,
+    format_benchmarks_markdown,
+    run_literature_benchmarks,
+)
 from .cad_export import (
     check_stl_watertight,
     generate_coil_dxf,
@@ -25,14 +31,38 @@ from .flange import (
     match_flange_caliper,
     render_flange_collision_svg,
 )
+from .materials import (
+    INDUSTRIAL_13_KEYS,
+    SHOP_5ALLOY_KEYS,
+    SSOT_5ALLOY_KEYS,
+    check_material_corrosion_compatibility,
+    format_materials_markdown,
+    get_material_props_at_temp,
+    get_material_spec,
+    list_materials,
+    load_industrial_materials,
+    resolve_material_key,
+)
+from .fluid_props import (
+    dry_air_properties,
+    glycol_freezing_point_c,
+    glycol_water_properties,
+    hyland_wexler_dew_point_c,
+    hyland_wexler_pws_kpa,
+    if97_region1_water,
+    moist_air_properties,
+    water_properties,
+)
 from .mcp_server import MCP_TOOLS, handle_jsonrpc_message, run_mcp_server
 from .step_export import generate_coil_step, generate_flange_step, validate_step_ap214
 from .thermo import (
     analyze_operating_envelope,
     calc_airside_gray_webb,
+    calc_airside_wang_2000,
     calc_epsilon_ntu,
     calc_lmtd,
     calc_shellside_bell_delaware,
+    calc_shellside_kern,
     calc_thin_wall_precheck,
     calc_tube_vibration_tema,
     calc_tubeside_gnielinski,
@@ -58,7 +88,7 @@ from .workshop_pkg import (
     parse_and_validate_gcode,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "__version__",
@@ -67,7 +97,9 @@ __all__ = [
     "calc_wet_coil_psychrometrics",
     "calc_tubeside_gnielinski",
     "calc_airside_gray_webb",
+    "calc_airside_wang_2000",
     "calc_shellside_bell_delaware",
+    "calc_shellside_kern",
     "calc_tube_vibration_tema",
     "calc_thin_wall_precheck",
     "rate_finned_coil",
@@ -80,11 +112,33 @@ __all__ = [
     "if97_psat_mpa",
     "if97_tsat_c",
     "if97_hfg_kj_kg",
+    "if97_region1_water",
+    "water_properties",
+    "glycol_freezing_point_c",
+    "glycol_water_properties",
+    "hyland_wexler_pws_kpa",
+    "hyland_wexler_dew_point_c",
+    "dry_air_properties",
+    "moist_air_properties",
     "steam_properties_from_gauge",
+    "BENCHMARK_CASES",
+    "run_literature_benchmarks",
+    "format_benchmarks_markdown",
+    "format_benchmarks_csv",
     "calc_multi_acid_dew_point",
     "load_materials_matrix",
     "select_corrosion_material",
     "check_regulatory_scope",
+    "INDUSTRIAL_13_KEYS",
+    "SHOP_5ALLOY_KEYS",
+    "SSOT_5ALLOY_KEYS",
+    "load_industrial_materials",
+    "resolve_material_key",
+    "list_materials",
+    "get_material_spec",
+    "get_material_props_at_temp",
+    "check_material_corrosion_compatibility",
+    "format_materials_markdown",
     "load_flange_records",
     "chord_to_pcd_mm",
     "match_flange_caliper",

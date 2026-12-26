@@ -1,0 +1,55 @@
+{
+  "name": "open-hx-studio",
+  "version": "1.1.0",
+  "description": "Deterministic industrial heat-exchanger physics kernel (IAPWS-IF97, ASHRAE, Wang 2000, Kern, Bell-Delaware, TEMA/Pettigrew FIV, 14 literature benchmarks), 13-alloy industrial library with Strict 5-Alloy Shop Mode, DN15-DN600 5-standard flange CAD/STEP generator, and workshop CAM package.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://ltt2003m-hash.github.io/open-hx-studio/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ltt2003m-hash/open-hx-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ltt2003m-hash/open-hx-studio/issues"
+  },
+  "keywords": [
+    "heat-exchanger",
+    "thermal-engineering",
+    "finned-tube",
+    "bell-delaware",
+    "kern",
+    "wang-2000",
+    "tema-vibration",
+    "iapws-if97",
+    "ashrae",
+    "step-ap214",
+    "dxf",
+    "stl",
+    "flange-standards",
+    "esm"
+  ],
+  "main": "./web/js/hx_kernel.mjs",
+  "exports": {
+    ".": "./web/js/hx_kernel.mjs",
+    "./cad": "./web/js/cad_export.mjs",
+    "./step": "./web/js/step_export.mjs",
+    "./workshop": "./web/js/workshop_pkg.mjs",
+    "./flanges": "./web/js/flange_data.mjs",
+    "./materials": "./web/js/materials_data.mjs"
+  },
+  "files": [
+    "web/js/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/kernel.test.mjs"
+  },
+  "devDependencies": {
+    "occt-import-js": "^0.0.23"
+  }
+}

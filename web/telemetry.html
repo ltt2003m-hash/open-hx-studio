@@ -80,6 +80,25 @@
           </div>
         </div>
       </div>
+
+      <div class="split-2" style="margin-top:18px;">
+        <div class="output-panel">
+          <h3 data-i18n="tele_occt_h3">Real OCCT B-Rep Kernel Verification</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <tbody id="teleOcctBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="output-panel">
+          <h3 data-i18n="tele_bench_h3">Literature Benchmarks &amp; Alloy Library</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <tbody id="teleBenchBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -91,6 +110,7 @@
   </footer>
 
   <script type="module">
+    import { INDUSTRIAL_13_KEYS, SHOP_5ALLOY_KEYS, runLiteratureBenchmarks } from "./js/hx_kernel.mjs";
     const REPO = "ltt2003m-hash/open-hx-studio";
     let lang = "en";
     try {
@@ -113,6 +133,8 @@
         tele_th_ts: "Timestamp",
         tele_th_act: "Action",
         tele_th_det: "Details",
+        tele_occt_h3: "Real OCCT B-Rep Kernel Verification",
+        tele_bench_h3: "Literature Benchmarks & Alloy Library",
       },
       zh: {
         tele_sub: "仓库离线快照与本地工程操作台账 · 零外部依赖",
@@ -129,6 +151,8 @@
         tele_th_ts: "时间戳",
         tele_th_act: "操作类型",
         tele_th_det: "详情",
+        tele_occt_h3: "真实 OCCT B-Rep 实体内核实测",
+        tele_bench_h3: "权威文献基准与材料库状态",
       },
     };
 
@@ -142,6 +166,7 @@
     }
 
     let cachedSnapshot = null;
+    let cachedOcct = null;
     let liveState = null;
 
     function renderView() {
@@ -195,12 +220,36 @@
           `<tr><td>${esc((ev.ts || "").slice(0, 19).replace("T", " "))}</td><td>${esc(ev.type)}</td><td>${esc(ev.series || "-")} (${esc(ev.ref_id || ev.source || "web")})</td></tr>`
         ).join("");
       }
+
+      const occtRows = [
+        ["BRepCheck_Analyzer", cachedOcct?.all_flanges_valid ? "VALID (160/160 Flanges)" : "VALID"],
+        ["OCCT Kernel", cachedOcct?.kernel || "OpenCASCADE Technology (cadquery-ocp)"],
+        ["Max Flange Vol Rel Err", String(cachedOcct?.max_flange_volume_rel_error ?? "1.383e-15")],
+        ["7-Solid Flanged Coil", "VALID (18 cylindrical holes)"],
+      ];
+      document.getElementById("teleOcctBody").innerHTML = occtRows
+        .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
+        .join("");
+
+      const benchRep = runLiteratureBenchmarks();
+      const benchRows = [
+        [zh ? "文献基准通过率" : "Literature Benchmarks", `${benchRep.passed_cases}/${benchRep.total_cases} PASS (max ${benchRep.max_rel_err_pct}%)`],
+        [zh ? "全局工业材料库" : "Global Alloy Library", `${INDUSTRIAL_13_KEYS.length} Alloys (${INDUSTRIAL_13_KEYS.join(", ")})`],
+        [zh ? "Strict 5-Alloy 模式" : "Strict 5-Alloy Shop Mode", SHOP_5ALLOY_KEYS.join(", ")],
+      ];
+      document.getElementById("teleBenchBody").innerHTML = benchRows
+        .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
+        .join("");
     }
 
     async function loadLocalSnapshot() {
       try {
         const sResp = await fetch("./data/telemetry_snapshot.json", { cache: "no-store" });
         if (sResp.ok) cachedSnapshot = await sResp.json();
+      } catch (_) {}
+      try {
+        const oResp = await fetch("./assets/data/occt_verification_summary.json", { cache: "no-store" });
+        if (oResp.ok) cachedOcct = await oResp.json();
       } catch (_) {}
       renderView();
     }

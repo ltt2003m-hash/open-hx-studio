@@ -8,45 +8,17 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, Optional
 
+from .materials import list_materials, resolve_material_key
+
 TUBE_DENSITIES_KG_M3: Dict[str, float] = {
-    "Copper": 8960.0,
-    "304": 7930.0,
-    "316L": 7980.0,
-    "20#": 7850.0,
-    "09CrCuSb": 7850.0,
+    m["key"]: float(m["density_kg_m3"]) for m in list_materials(strict_5alloy_mode=False)
 }
 
 FIN_DENSITIES_KG_M3: Dict[str, float] = dict(TUBE_DENSITIES_KG_M3)
 
-_CANON_MATERIALS: Dict[str, str] = {
-    "COPPER": "Copper",
-    "TP2": "Copper",
-    "CU": "Copper",
-    "紫铜": "Copper",
-    "304": "304",
-    "SUS304": "304",
-    "S30408": "304",
-    "316L": "316L",
-    "SUS316L": "316L",
-    "S31603": "316L",
-    "20#": "20#",
-    "20#碳钢": "20#",
-    "CARBON_STEEL_20": "20#",
-    "09CRCUSB": "09CrCuSb",
-    "ND": "09CrCuSb",
-    "ND钢": "09CrCuSb",
-}
 
-
-def _canon_material(val: Any, name: str) -> str:
-    if not isinstance(val, str) or not val.strip():
-        raise ValueError(f"{name} must be a non-empty whitelist material string.")
-    key = val.strip().upper().replace(" ", "")
-    if key in _CANON_MATERIALS:
-        return _CANON_MATERIALS[key]
-    raise ValueError(
-        f"Unsupported {name} {val!r}. Allowed whitelist: Copper/TP2/紫铜, 304, 316L, 20#/20#碳钢, 09CrCuSb/ND钢."
-    )
+def _canon_material(val: Any, name: str, *, strict_5alloy_mode: bool = False) -> str:
+    return resolve_material_key(val, strict_5alloy_mode=strict_5alloy_mode, field_name=name)
 
 
 def _pos_float(val: Any, name: str) -> float:
@@ -72,10 +44,11 @@ def compute_bare_core_weight(
     fin_thickness_mm: float = 0.35,
     fin_material: str = "Copper",
     fpi: Optional[float] = None,
+    strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
     """Compute theoretical bare-core dry metal weight (kg), 6m stock tube cut-list, and surface area (m2)."""
-    t_mat = _canon_material(tube_material, "tube_material")
-    f_mat = _canon_material(fin_material, "fin_material")
+    t_mat = _canon_material(tube_material, "tube_material", strict_5alloy_mode=strict_5alloy_mode)
+    f_mat = _canon_material(fin_material, "fin_material", strict_5alloy_mode=strict_5alloy_mode)
     if isinstance(rows, bool) or not isinstance(rows, int) or rows < 1:
         raise ValueError("rows must be an integer >= 1.")
 
@@ -177,10 +150,17 @@ def compute_bare_core_weight(
     }
 
 
-def audit_competing_quotes(quote_a_spec: Dict[str, Any], quote_b_spec: Dict[str, Any]) -> Dict[str, Any]:
+def audit_competing_quotes(
+    quote_a_spec: Dict[str, Any],
+    quote_b_spec: Dict[str, Any],
+    *,
+    strict_5alloy_mode: bool = False,
+) -> Dict[str, Any]:
     """Compare Quote A vs Quote B bare-core metal weight and surface area to flag corner-cutting."""
-    a = compute_bare_core_weight(**quote_a_spec)
-    b = compute_bare_core_weight(**quote_b_spec)
+    spec_a = {**quote_a_spec, "strict_5alloy_mode": bool(quote_a_spec.get("strict_5alloy_mode", strict_5alloy_mode))}
+    spec_b = {**quote_b_spec, "strict_5alloy_mode": bool(quote_b_spec.get("strict_5alloy_mode", strict_5alloy_mode))}
+    a = compute_bare_core_weight(**spec_a)
+    b = compute_bare_core_weight(**spec_b)
 
     mass_delta_kg = round(b["bare_core_mass_kg"] - a["bare_core_mass_kg"], 2)
     mass_delta_pct = round((mass_delta_kg / a["bare_core_mass_kg"]) * 100.0, 2) if a["bare_core_mass_kg"] > 0 else 0.0

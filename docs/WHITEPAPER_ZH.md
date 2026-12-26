@@ -1,129 +1,64 @@
 # OpenHX-Studio 工程物理与计算几何白皮书（简体中文）
 
-**版本**: 1.0.0 · **跨端一致性**: Python (`src/open_hx/`) $\leftrightarrow$ Browser/Node ESM (`web/js/`) 误差 $\le 10^{-6}$
+**版本**: 1.1.0 · **跨端一致性**: Python (`src/open_hx/`) $\leftrightarrow$ Browser/Node ESM (`web/js/`) 误差 $\le 10^{-6}$ · **真 B-Rep 验货**: OpenCASCADE (`OCP 8.0.1`) `BRepCheck_Analyzer: VALID`
 
-> **适用域与法定合规声明**：本仓库所有承压壁厚与最大允许工作压力（MAWP）校核均为**工程预估校核**，严禁替代法定压力容器设计签章、规范有限元应力分析或特种设备监督检验（ASME Sec VIII / GB/T 150 / TSG 21 / PED 2014/68/EU）。烟气空预器等设备严格守恒常微压 $< 0.1\text{ MPa}$ 设计压力与 $< 100\text{ kPa}$ 气侧压降红线。
-
----
-
-## 1. 热工水力第一性原理求解内核
-
-### 1.1 对数平均温差（LMTD）与效能–传热单元数（$\varepsilon$-NTU）
-
-对于逆流、顺流与错流换热器：
-
-$$\Delta T_{\text{lm}} = \frac{\Delta T_1 - \Delta T_2}{\ln(\Delta T_1 / \Delta T_2)}$$
-
-当 $|\Delta T_1 - \Delta T_2| < 10^{-9}$ 时自动采用 L'Hôpital 连续极限 $\Delta T_{\text{lm}} \to \Delta T_1$。多管程及错流工况采用 **Bowman-Mueller-Nagle (1940)** 温差修正系数 $F$（`bowman_f_factor`，$Q = U A F \Delta T_{\text{lm,cf}}$），并在发生 $\Delta T_1 \le 0$ 或 $\Delta T_2 \le 0$（包括逆流温度交叉 $T_{h,\text{out}} \le T_{c,\text{in}}$）时触发热力学第二定律拦截（抛出 `ValueError`）。
-
-对于两侧不混合错流（$N_r \ge 4$ 按 Kays & London 关联式）：
-
-$$\varepsilon = 1 - \exp\!\left[\frac{\text{NTU}^{0.22}}{C_r}\left(\exp(-C_r\,\text{NTU}^{0.78}) - 1\right)\right], \quad C_r = \frac{C_{\min}}{C_{\max}}$$
-
-### 1.2 IAPWS-IF97 Region 4 饱和蒸汽与 Buck (1981) 湿空气表冷模型
-
-- **饱和蒸汽加热**：内置 **IAPWS-IF97 Region 4** 饱和压力–温度方程与汽化潜热 $h_{fg}(T)$。
-- **湿空气饱和水蒸气分压**：采用 **Buck (1981)** 公式：
-  $$P_{ws}(T) = 611.21 \exp\!\left[\left(18.678 - \frac{T}{234.5}\right)\left(\frac{T}{257.14 + T}\right)\right] \quad [\text{Pa}]$$
-- **湿工况焓差法**：当壁温 $T_s < T_{\text{dp,in}}$ 时自动分解显热 $Q_s$ 与潜热 $Q_l$、计算冷凝水析出量（$\text{kg/h}$），并在迎面风速 $V_{\text{face}} > 2.6\text{ m/s}$ 时触发带水飞沫告警。
-
-### 1.3 管程对流与粗糙管摩擦（`Gnielinski / Petukhov / Haaland / Colebrook`）
-
-设管内径 $D_i = d_o - 2 t_w$，$\text{Re} = \frac{\rho u D_i}{\mu}$，$\text{Pr} = \frac{c_p \mu}{k}$，相对粗糙度 $\varepsilon / D_i$：
-
-- **层流区（$\text{Re} < 2300$）**：
-  $$f = \frac{64}{\max(10.0, \text{Re})}, \quad \text{Nu}_{\text{lam}} = 3.66 + \frac{0.0668\,\text{Gz}}{1 + 0.04\,\text{Gz}^{2/3}}, \quad \text{Gz} = \frac{D_i}{L_{\text{eff}}}\,\text{Re}\,\text{Pr}$$
-- **过渡区（$2300 \le \text{Re} < 4000$）**：在层流锚点（$\text{Re}=2300$）与当前选定摩擦模型对应的湍流锚点（$\text{Re}=4000$）之间按 $\alpha = (\text{Re}-2300)/1700$ 线性光滑过渡。
-- **湍流区（$\text{Re} \ge 4000$）**：
-  - **Petukhov (1970)** 光滑管：$f = (0.790 \ln\text{Re} - 1.64)^{-2}$
-  - **Haaland (1983)** 显式粗糙管：
-    $$f = \left[-1.8 \log_{10}\!\left(\left(\frac{\varepsilon/D_i}{3.7}\right)^{1.11} + \frac{6.9}{\text{Re}}\right)\right]^{-2}$$
-  - **Colebrook-White (1939)** 隐式粗糙管：以 Haaland 解为初值 $x_0 = 1/\sqrt{f_{\text{Haaland}}}$，执行 8 步 Newton-Raphson 迭代求解 $g(x) = x + 2\log_{10}\!\left(\frac{\varepsilon/D_i}{3.7} + \frac{2.51}{\text{Re}}x\right) = 0$。
-  - **Gnielinski (1976)** 传热系数（可选入口段修正 $1 + (D_i/L_{\text{eff}})^{2/3}$）：
-    $$\text{Nu} = \frac{(f/8)(\text{Re} - 1000)\text{Pr}}{1 + 12.7\sqrt{f/8}(\text{Pr}^{2/3} - 1)}$$
-
-**物理适用域告警（`validity_warnings`）**：$2300 \le \text{Re} \le 5\times 10^6$（分别输出 `RE_LOW_LAMINAR`、$[2300,3000)$ `RE_TRANSITIONAL` 与 `RE_HIGH_OUT_OF_RANGE`），$0.5 \le \text{Pr} \le 2000$。同时按白名单材质施加管内经济/防冲刷流速上下限（紫铜 `Copper`: $0.6\text{–}1.8\text{ m/s}$、`304`: $0.8\text{–}3.0\text{ m/s}$、`316L`: $0.8\text{–}3.5\text{ m/s}$、`20#`: $0.8\text{–}2.8\text{ m/s}$、`09CrCuSb`: $0.8\text{–}2.8\text{ m/s}$）。
-
-### 1.4 空气侧翅片管关联式（`Briggs-Young / Robinson-Briggs` 与 `Gray-Webb`）
-
-- **默认螺旋/轧制翅片模式（`briggs_young`）**：
-  - **Briggs & Young (1963)** 传热与 **Robinson & Briggs (1966)** 压降：
-    $$\text{Nu}_d = 0.134\,\text{Re}_d^{0.681}\,\text{Pr}^{1/3}\left(\frac{s_f}{h_f}\right)^{0.200}\left(\frac{s_f}{t_f}\right)^{0.1134}, \quad f_{RB} = 9.465\,\text{Re}_d^{-0.316}\left(\frac{p_t}{d_o}\right)^{-0.927}\left(\frac{p_t}{p_{\text{diag}}}\right)^{0.515}$$
-  - **适用域**：$1100 \le \text{Re}_d \le 18000$，$1.5 \le p_t/d_o \le 4.0$，$0.1 \le h_f/d_o \le 1.0$。
-- **整体套片/板式翅片模式（`gray_webb`, Gray & Webb 1986）**：
-  $$j_4 = 0.14\,\text{Re}_d^{-0.328}\left(\frac{p_t}{p_l}\right)^{-0.502}\left(\frac{s_f}{d_o}\right)^{0.0312}$$
-  当 $N_r < 4$ 时乘以排数修正系数 $0.991\left[2.24\,\text{Re}_d^{-0.092}(N_r/4)^{-0.031}\right]^{0.607(4-N_r)}$；摩擦因子按翅片面积与光管基面凸加权组合（杜绝双重扣减翅片厚度）：
-  $$f_f = 0.508\,\text{Re}_d^{-0.521}\left(\frac{p_t}{d_o}\right)^{1.318}, \quad f_t = 0.192\left(\frac{p_t}{d_o}\right)^{-0.40}\text{Re}_d^{-0.15}, \quad f = f_f\frac{A_{\text{fin}}}{A_{\text{tot}}} + f_t\left(1 - \frac{A_{\text{fin}}}{A_{\text{tot}}}\right)$$
-  - **锁定基准核验点**：在 $d_o=16.0\text{ mm}, p_t=38.0\text{ mm}, p_l=33.0\text{ mm}, d_f=34.0\text{ mm}, p_f=2.5\text{ mm}, t_f=0.25\text{ mm}, N_r=4, \text{Re}_d=3000$ 下：$j_4 = 0.0088776$（`0.008878`），$f_f = 0.0245137$（`0.024514`），$f_t = 0.0408759$（`0.040876`）。
-  - **适用域**：$500 \le \text{Re}_d \le 24700$，$1.97 \le p_t/d_o \le 2.55$，$1.70 \le p_l/d_o \le 2.58$，$0.08 \le s_f/d_o \le 0.64$。
-- **翅片效率与接触热阻**：采用 **Schmidt (1949)** 环形翅片效率，并对 6 种白名单成型工艺计入差异化接触热阻。
+> **适用域与法定合规声明**：本仓库所有承压壁厚与最大允许工作压力（MAWP）校核均为 **ENGINEERING PRE-ESTIMATE ONLY — DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP（仅供工程预估校核参考，严禁替代法定压力容器设计签章、规范有限元应力分析或特种设备监督检验 ASME Sec VIII / GB/T 150 / TSG 21 / PED 2014/68/EU）**。仅含内压薄膜预估，未含外压/真空失稳、开孔补强与疲劳校核；烟气空预器等设备严格守恒常微压 $< 0.1\text{ MPa}$ 设计压力与 $< 100\text{ kPa}$ 气侧压降红线。
 
 ---
 
-## 2. Bell-Delaware 壳程热工水力模型
+## 1. 变温物性与第一性原理热工水力求解内核
 
-严格依据 **Bell (1963)** / **Taborek (1983)**（*HEDH* 与 Serth *Process Heat Transfer* Table 5.2）实现，覆盖 $30^\circ$ 正三角、$45^\circ$ 转角正方形与 $90^\circ$ 正方形排管：
+### 1.1 权威变温物性模型（`fluid_props.py` & `hx_kernel.mjs`）
 
-- **理想管束与横流面积 $S_m$**：按 Taborek 5 段分段 $\text{Re}_s$ 幂律系数计算理想 Colburn 因子 $j_i$ 与摩擦因子 $f_i$，求得 $h_{\text{id}} = j_i c_p G_s \text{Pr}_s^{-2/3}(\mu_s/\mu_w)^{0.14}$。
-- **五项传热修正因子**：
-  - $J_c$：折流板缺口几何修正（$0.55 + 0.72 F_c$）；
-  - $J_l$：管–折流板间隙（$S_{tb}$）与壳–折流板间隙（$S_{sb}$）旁路漏流修正；
-  - $J_b$：管束外缘（$D_s - D_{\text{otl}}$）与分程隔板通道旁路修正，计入防冲/密封条对数 $N_{ss}^+$；
-  - $J_s$：进出口不等折流板间距（$L_{bi}, L_{bo}$）端部修正；
-  - $J_r$：低雷诺数（$\text{Re}_s \in [20, 100]$）层流温度梯度修正。
-  - 最终壳程传热系数：$h_s = h_{\text{id}} J_c J_l J_b J_s J_r$。
-- **三项压降修正因子（$R_l, R_b, R_s$）**：
-  $$\Delta P_s = \left[(N_b - 1)\Delta P_{bi} R_b + N_b \Delta P_{wi}\right] R_l + 2\Delta P_{bi}\left(1 + \frac{N_{cw}}{N_{cc}}\right) R_b R_s$$
-- **适用域告警**：$10 \le \text{Re}_s \le 10^5$，$0.5 \le \text{Pr}_s \le 1000$，$1.20 \le p_t/d_o \le 2.50$，$15\% \le B_c \le 45\%$，$0.2 D_i \le L_{bc} \le 1.0 D_i$。
+OpenHX-Studio v1.1.0 全面淘汰固定常数物性近似（如固定空气 `cp=1006, Pr=0.71`），接入随温度/压力变化的标准物性方程：
 
----
+- **水与饱和蒸汽 — IAPWS-IF97 Region 1 & Region 4**：
+  - **Region 4**（$0.01\text{–}373.946^\circ\text{C}$）：精确饱和压力 $P_{\text{sat}}(T)$、$T_{\text{sat}}(P)$、Clapeyron 潜热 $h_{fg}(T)$ 与饱和汽液密度。
+  - **Region 1**（$0\text{–}350^\circ\text{C}$, $0.1\text{–}25\text{ MPa}$）：完整 34 项无量纲 Gibbs 自由能 $\gamma(\pi, \tau)$ 求解压缩液态水比容 $v(P,T)$、密度 $\rho(P,T)$、焓 $h(P,T)$ 与定压比热 $c_p(P,T)$（$T=300\text{ K}, P=3\text{ MPa}$ 验证点 $\rho = 997.85294\text{ kg/m}^3$、$c_p = 4.173012\text{ kJ/(kg}\cdot\text{K)}$ 与 IAPWS Table 5 误差 `0.00000%`），配合 IAPWS 粘度与导热系数关联式。
+- **乙二醇-水溶液（`0–60 wt%`, `-35..120 °C`）— ASHRAE Fundamentals (2021) Ch. 31 / Melinder (2010)**：内置冰点曲线与 $T_{\text{fluid}} \le T_{\text{freeze}} + 2^\circ\text{C}$ 防冻硬拦截/告警。
+- **湿空气与干空气 — ASHRAE Fundamentals (2021) Ch. 1 + Hyland & Wexler (1983)**：采用 Hyland-Wexler 饱和水蒸气分压、NASA/ASHRAE 多项式 $c_{p,a}(T)$、Sutherland 粘度 $\mu_a(T)$、Eucken/ASHRAE 导热系数 $k_a(T)$ 与实时变温 $\text{Pr}_a(T)$。
 
-## 3. TEMA / Connors 流致振动与折流窗跨距联动
+### 1.2 LMTD、Bowman $F$ 与 Shah & Sekulić 多排解析 $\varepsilon$-NTU
 
-依据 **TEMA RGP-RCB-4.53** 与 **Connors (1970)** 流体弹性失稳准则：
+- 对数平均温差在 $|\Delta T_1 - \Delta T_2| < 10^{-9}$ 时采用 L'Hôpital 极限，发生温度交叉直接抛出 `ValueError`。
+- 多排交叉逆流（`cross_counterflow`）全面升级为 **Shah & Sekulić (2003) Ch. 3 Table 3.3** 精确 1/2/3/4 排混合与非混合解析公式（彻底替代无依据经验倍率）。
 
-- **附加质量与有效线密度**：$m_{\text{eff}} = m_{\text{tube}} + m_{\text{fluid}} + C_m \rho_s \frac{\pi}{4} d_o^2$，其中 $C_m = \frac{(D_e/d_o)^2+1}{(D_e/d_o)^2-1}$。
-- **固有频率与 $2 L_{bc}$ 折流窗跨距校核**：
-  $$f_n = \frac{\lambda_1^2}{2\pi L_{\text{span}}^2}\sqrt{\frac{E I}{m_{\text{eff}}}}$$
-  开启 `eval_baffle_window=True` 时，除核算内部跨距 $L_{bc}$ 外，**强制同时校核折流窗区无支撑跨距 $2 L_{bc}$（两端简支 $\lambda_1^2 = 9.8696$）**，并取控制性的最小 $f_n$ 与最低临界流速 $V_{\text{crit}}$。
-- **失稳判定与涡激共振**：$V_{\text{crit}} = K_c f_n d_o \sqrt{\frac{m_{\text{eff}}\delta_n}{\rho_s d_o^2}}$（$K_c=2.4$），$R_{FE} = V_{\text{gap}}/V_{\text{crit}}$（$<0.70$ `PASS`、$[0.70,0.85)$ `WARN`、$\ge 0.85$ `FAIL`）；当卡门涡街脱落频率与固有频率比 $f_{vs}/f_n \in [0.5, 1.5]$ 时触发 `VORTEX_RESONANCE_RISK` 告警。
+### 1.3 管内对流与风侧关联式（`Wang 2000` / `Gray-Webb` / `Briggs-Young`）
+
+- **管内**：**VDI Heat Atlas (2010) Ch. G1 / Gnielinski (1976)** 配 **Petukhov / Haaland / Colebrook-White**（8 步 Newton-Raphson）。
+- **风侧**：新增 **Wang, Chi & Chang (2000)** (*Int. J. Heat Mass Transfer* 43: 2693–2700, Eqs. 10–18) 平直翅片通用 $j/f$ 关联式（`air_correlation="wang_2000"`），与 **Gray & Webb (1986)**、**Briggs & Young (1963) / Robinson & Briggs (1966)** 并行支持；**Schmidt (1949)** 环形翅片效率联动变温 $k_{\text{fin}}(T)$ 与 6 种翅片结合工艺接触热阻。
+
+### 1.4 耦合守恒审计（`conservation_audit`）
+
+每次耦合求解自动输出第一定律能量平衡误差（$\epsilon_{\text{1st}} \le 10^{-6}$）、第二定律最小温差与熵产率（$\Delta T_{\min} > 0, \dot{S}_{\text{gen}} \ge 0$）、干空气/凝结水质量守恒与压降正定性判定。
 
 ---
 
-## 4. 多酸露点腐蚀与白名单选材矩阵
+## 2. 壳程与流致振动（Bell-Delaware / Kern / Pettigrew & Taylor）
 
-- **硫酸露点**：并行计算 **Verhoff-Banchero (1974)**、**Okkes (1987)** 与 **ZareNezhad (2009)** 露点温度；
-- **盐酸露点与氯离子点蚀**：集成 **Kiang (1981)** $\text{HCl}$ 露点及水侧 $\text{Cl}^- > 50\text{ ppm}$ 点蚀判据；
-- **R4 强制白名单（严格 5 材质 + 6 工艺）**：
-  - 允许材质：`Copper`（紫铜 / `TP2`，$T_{\max}=220^\circ\text{C}$）、`304`（$T_{\max}=420^\circ\text{C}$）、`316L`（$T_{\max}=450^\circ\text{C}$）、`20#`（20#碳钢，$T_{\max}=380^\circ\text{C}$）、`09CrCuSb`（ND钢，$T_{\max}=400^\circ\text{C}$）。
-  - 允许翅片工艺：`tension_wound`（缠绕）、`plate_collar`（套片）、`g_embedded`（镶嵌）、`integral_rolled`（整体轧制）、`hf_welded`（高频焊）、`brazed`（钎焊）。
-  - 其余非白名单合金（如轻合金及特种耐蚀合金等）一律直接抛出 `ValueError` / `Error` 拦截。
+- **壳程对比**：除完整的 **Bell-Delaware / Taborek (1983)**（5 项传热因子 $J_c, J_l, J_b, J_s, J_r$ + 3 项压降因子 $R_l, R_b, R_s$）外，新增经典 **D.Q. Kern (1950)** 模型（`calc_shellside_kern`）。
+- **流致振动**：在 **TEMA RGP-RCB-4.53** 与 **Connors (1970)** 基础上引入 **Pettigrew & Taylor (1991, 1994)** 阻尼分解（结构阻尼 $\delta_s$ + 液体黏性阻尼 $\delta_v$ + 挤压膜阻尼 $\delta_{sf}$），校核内部跨距 $L_{bc}$ 与折流窗 $2 L_{bc}$ 跨距、Connors ($K_c=2.4$) / Pettigrew ($K_c=3.0$) 临界流速、涡激频率比 $f_{vs}/f_n$ 与声学驻波频率 $f_{ac}$。
 
 ---
 
-## 5. ASME Sec VIII Div.1 / GB/T 150 薄壁承压预校核与红线拦截
+## 3. 13 材质全球工业库与一键 `Strict 5-Alloy Shop Mode`
 
-- **温度分段线性插值许用应力 $S(T)$**：内置上述 5 种白名单材质从 $20^\circ\text{C}$ 到各自最高许用温度 $T_{\max}$ 的分段线性许用应力表，越界温度直接报错拦截。
-- **双标准薄膜壁厚与 MAWP 公式**：
-  - `ASME_VIII_DIV1`：筒体（UG-27）$t_{\text{req}} = \frac{P R_i}{S E - 0.6 P} + CA$；2:1 椭圆封头（UG-32）$t_{\text{req}} = \frac{P D_i}{2 S E - 0.2 P} + CA$；平盖（UG-34）$t_{\text{req}} = D_i\sqrt{\frac{0.33 P}{S E}} + CA$。
-  - `GB_T_150`：中径公式 $t_{\text{req}} = \frac{P D_i}{2 S E - P} + CA$；2:1 椭圆封头 $t_{\text{req}} = \frac{P D_i}{2 S E - 0.5 P} + CA$。
-- **烟气空预器 `<0.1 MPa` 与 `<100 kPa` 双重硬红线**：当 `equipment_type == "preheater"` 时，只要设计压力 $\ge 0.1\text{ MPa}$ **或** 气体压降 $\ge 100\text{ kPa}$，内核直接拒绝求解并报错。
+- **多酸露点交叉验证**：并行计算 **Verhoff-Banchero (1974)**、**Okkes (1987)** 与 **ZareNezhad (2009)**，输出共识露点 `h2so4_consensus_c` 与模型离散带宽 `h2so4_spread_c`（$>12^\circ\text{C}$ 触发告警），并联动 **Kiang (1981)** HCl 露点。
+- **13 材质全球工业库（开源默认 `strict_5alloy_mode=False`）**：完整收录 `Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10` 的权威标准出处、密度 $\rho$、$T_{\max}$、温度相关 $k(T), E(T), \alpha(T), S(T)$ 曲线及氯离子/海水/硫酸/氟化物耐蚀边界。
+- **一键 `Strict 5-Alloy Shop Mode`（`strict_5alloy_mode=True` / `--strict-5alloy` / Web 顶部开关）**：立即锁定为车间 5 材质（`Copper`, `304`, `316L`, `20#`, `09CrCuSb`），任何非 5 材质均触发 `STRICT_5ALLOY_SHOP_MODE_VIOLATION` 拦截。
 
 ---
 
-## 6. 零依赖 ISO 10303-21 (AP214) B-Rep STEP 与车间制造包
+## 4. 真实 OCCT (OCP 8.0.1) B-Rep 实体实测与车间制造包
 
-### 6.1 分半圆柱解析 B-Rep 实体建模与拓扑自检
+本仓纯 Python 与浏览器 ESM 导出的分半圆柱解析 AP214 `.step`（无任何样条近似）均已通过真实 OpenCASCADE Technology 内核（`cadquery-ocp 8.0.1`）实测：
 
-无需任何第三方 CAD 内核（纯 Python 标准库与纯浏览器 JS ESM），生成严格符合 ISO 10303-21 AP214 的真三维 B-Rep `.step` 文件：
-- 将每个圆柱体沿 $\theta \in [0,\pi]$ 与 $[\pi,2\pi]$ 分解为两段解析 `CYLINDRICAL_SURFACE`（外表面 `same_sense = .T.`，内孔/螺栓孔 `same_sense = .F.`），彻底规避整圆自交拓扑缺陷；
-- 各独立零件（芯体包络、左右集箱、安装槽钢、法兰盘）各自输出为独立的 `MANIFOLD_SOLID_BREP` / `CLOSED_SHELL`；
-- 内置 `validate_step_ap214` 校验器逐壳检验：`EDGE_CURVE` 严格 `1 .T. + 1 .F.` 配对、广义欧拉-庞加莱不变量 $V - E + F - R = 2(S - G)$、顶点到曲线/曲面几何残差 $< 10^{-5}\text{ mm}$ 与有符号体积 $> 0$。
-- 与严格 **AutoCAD R12 (`AC1009`)** `.dxf`（仅含 `"0"` 图层）及 100% 2-流形水密 `.stl` 协同并存。
+<p align="center">
+  <img src="assets/occt_coil_flanged_solid.png" alt="真 OCCT 8.0.1 7 实体带法兰盘管 B-Rep 实测图" width="430" />
+  <img src="assets/occt_flange_section_cut.png" alt="真 OCCT BRepAlgoAPI_Cut 半剖装配对比图" width="430" />
+</p>
 
-### 6.2 车间直接交付能力
-
-1. **6m 定尺一维最优下料排料**：支持混排、锯缝（$4.0\text{ mm}$）、可回用余料阈值（$\ge 300\text{ mm}$）及超 6m 管对接焊自动分段提示（`SPLICE_BUTT_WELD_REQUIRED`）。
-2. **焊材消耗与 TIG/SAW WPS 工艺卡**：针对不锈钢与碳钢/ND 钢异种金属接头（`304`/`316L` $\leftrightarrow$ `20#`/`09CrCuSb`）强制指定 `ER309L` 过渡焊材并输出稀释率与预热/层间温度控制要点，检验声明固定标注 `"按合同约定"`。
-3. **CNC 钻孔 G-Code（`.nc`）**：盘片边界与孔距干涉检验、按白名单材质自动匹配转速与进给、Fanuc `G83` 深孔啄钻/`G81` 浅孔循环，以及 NN + 2-opt 最短空行程刀路优化。
-4. **双模式试压保压记录表 & 现场卡尺检具卡**：覆盖水压试验（含不锈钢 $\text{Cl}^- \le 25\text{ mg/L}$ 限制）与常微压气密/煤油渗透试验，以及管板/折流板孔径、法兰与外框 `A×B×C×D` GO/NO-GO 检具卡。
+- **五国 DN15–DN600 全量 160 片法兰**：`BRepCheck_Analyzer(shape, True).IsValid() == True` 100% 通过，解析体积最大相对误差 **`1.383e-15`**。
+- **7 实体带法兰盘管（修复法兰孔圆心平移后）**：`7` 个独立 `TopAbs_SOLID`（`0` 游离壳），体积 `284,184,096.00 mm³`（误差 `4.19e-16`），`BRepAdaptor_Surface` 精确识别全部 **`18` 个同轴圆柱孔**（`2` 主通径 + `16` 螺栓孔）。
+- **布尔半剖装配验证（`BRepAlgoAPI_Cut`, $22.5^\circ$ 剖面）**：精准切穿对角螺栓孔，实测 GOST DN100 (`264,152.96 mm³`) 与 EN DN100 (`281,235.37 mm³`) 严格等于全实体的 `50.00%`，并清晰揭示 `+5.0 mm` 外径卡尺差异。
+- **14/14 权威文献基准实测**：全部 14 组算例（`BM-01` .. `BM-14`）在 Python 与浏览器 ESM 中 100% 通过，最大相对误差 **`0.02599%`**（明细见 [CASE_STUDIES.md](CASE_STUDIES.md)）。

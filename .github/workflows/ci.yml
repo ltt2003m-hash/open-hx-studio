@@ -20,27 +20,153 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install package, pytest & Playwright Chromium
+      - name: Install package, dev tools & Playwright Chromium
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" playwright
+          pip install -e ".[dev]"
           python -m playwright install chromium
           sudo python -m playwright install-deps chromium || true
-      - name: Run pytest (R1/R2 physics, Python/ESM parity <= 1e-6, 160 STLs, Playwright E2E, non-video manifest)
+      - name: Run full pytest suite (physics, benchmarks, 13-alloy/5-alloy, parity, compliance, E2E)
         run: python -m pytest -v
       - name: Run Node ESM tests
         run: node --test tests/kernel.test.mjs
-      - name: Verify CLI commands, R1/R2 AP214 STEP, CNC G-Code, R12 DXF & Watertight STL
+      - name: Verify CLI commands, benchmarks, 13/5 alloys, AP214 STEP, CNC G-Code, R12 DXF & Watertight STL
         run: |
           open-hx --version
+          open-hx benchmark --format json > /tmp/bench.json
+          open-hx materials --format json > /tmp/mats_all.json
+          open-hx materials --strict-5alloy --format json > /tmp/mats_shop.json
+          open-hx rate --tube-mat TA2 --fin-mat Al1100 --air-correlation wang_2000 > /tmp/rate.json
+          open-hx dewpoint --h2o 10 --so3 15 > /tmp/dew.json
+          open-hx flange --dn 100 --standard GOST > /tmp/flange_info.json
+          open-hx collision --dn 100 --std-a GOST --std-b EN > /tmp/collision.json
+          open-hx weight --tube-mat 304 --fin-mat 304 > /tmp/weight.json
           open-hx shellside --di 500 --n-baffles 10 > /tmp/shell.json
           open-hx vibration --eval-baffle-window > /tmp/vib.json
+          open-hx pressure-check --standard GB_T_150 --material 09CrCuSb --pressure 0.05 --temp 180 --shell-id 1200 --shell-thk 6 --equipment-type preheater --dp-kpa 0.08 > /tmp/pcheck.json
+          open-hx sweep --param airflow_m3_h --values 10000,15000,20000 > /tmp/sweep.json
           open-hx export-coil --format dxf --out /tmp/coil.dxf
           open-hx export-coil --format stl --out /tmp/coil.stl
           open-hx export-step --target coil --out /tmp/coil.step
+          open-hx export-step --target flange --dn 100 --standard GOST --out /tmp/flange.step
           open-hx export-flange --dn 100 --standard GOST --format stl --out /tmp/flange.stl
+          open-hx nesting --part TUBE_A:1450:8 --part TUBE_B:980:6 > /tmp/nesting.json
+          open-hx wps --tube-mat 304 --shell-mat 20# --tube-od 25 --tube-count 40 --format json > /tmp/wps.json
           open-hx gcode --dn 100 --standard GOST --plate-thk 22 --material 304 --format nc --out /tmp/flange.nc
-          python -c "from pathlib import Path; from open_hx import validate_r12_dxf, check_stl_watertight, validate_step_ap214, parse_and_validate_gcode; assert validate_r12_dxf(Path('/tmp/coil.dxf').read_text())['valid']; assert check_stl_watertight(Path('/tmp/coil.stl').read_text())['watertight']; assert check_stl_watertight(Path('/tmp/flange.stl').read_text())['watertight']; assert validate_step_ap214(Path('/tmp/coil.step').read_text())['valid']; assert parse_and_validate_gcode(Path('/tmp/flange.nc').read_text())['holes_parsed'] == 8"
-      - name: Verify open-hx-mcp JSON-RPC stdio server
+          open-hx pressure-test --name HX-CI --pressure 0.6 --format json > /tmp/ptest.json
+          open-hx caliper-card --equipment-type coil --format json > /tmp/caliper.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from open_hx import validate_r12_dxf, check_stl_watertight, validate_step_ap214, parse_and_validate_gcode
+
+          bench = json.loads(Path("/tmp/bench.json").read_text())
+          assert bench["all_passed"] is True and bench["total_cases"] >= 14
+          assert json.loads(Path("/tmp/mats_all.json").read_text())["count"] == 13
+          assert json.loads(Path("/tmp/mats_shop.json").read_text())["count"] == 5
+          assert validate_r12_dxf(Path("/tmp/coil.dxf").read_text())["valid"]
+          assert check_stl_watertight(Path("/tmp/coil.stl").read_text())["watertight"]
+          assert check_stl_watertight(Path("/tmp/flange.stl").read_text())["watertight"]
+          assert validate_step_ap214(Path("/tmp/coil.step").read_text())["valid"]
+          assert validate_step_ap214(Path("/tmp/flange.step").read_text())["valid"]
+          assert parse_and_validate_gcode(Path("/tmp/flange.nc").read_text())["holes_parsed"] == 8
+          PY
+      - name: Verify open-hx mcp & open-hx-mcp JSON-RPC stdio server
         run: |
-          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx-mcp | python -c "import sys, json; rows=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(rows)==2 and len(rows[1]['result']['tools'])==17"
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx mcp | python - <<'PY'
+          import json, sys
+          rows = [json.loads(line) for line in sys.stdin if line.strip()]
+          assert len(rows) == 2
+          assert rows[0]["result"]["serverInfo"]["version"] == "1.1.0"
+          tools = rows[1]["result"]["tools"]
+          assert len(tools) >= 18, f"Expected >= 18 MCP tools, got {len(tools)}"
+          PY
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx-mcp | python -c "import sys, json; rows=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(rows)==2 and len(rows[1]['result']['tools'])>=18"
+      - name: Verify Python wheel/sdist build & packaging hygiene
+        run: |
+          rm -rf dist build *.egg-info
+          python -m build
+          python - <<'PY'
+          import tarfile, zipfile
+          from pathlib import Path
+
+          wheels = list(Path("dist").glob("open_hx_studio-*.whl"))
+          sdists = list(Path("dist").glob("open_hx_studio-*.tar.gz"))
+          assert len(wheels) == 1 and len(sdists) == 1
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+              for j in ("materials_5std.json", "materials_industrial.json", "flanges_dn15_dn600_5std.json"):
+                  assert f"open_hx/data/{j}" in names, f"Missing {j} in wheel"
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              names = tf.getnames()
+              assert not any("/web/assets/" in n for n in names), "web/assets must be pruned from sdist"
+              assert not any("/docs/assets/" in n for n in names), "docs/assets must be pruned from sdist"
+          PY
+
+  occt-brep-gate:
+    runs-on: ubuntu-latest
+    env:
+      OPEN_HX_REQUIRE_OCCT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install package with real OCCT kernel (cadquery-ocp)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,occt]"
+      - name: Run mandatory OCCT B-Rep & STEP/Workshop gates
+        run: python -m pytest -v tests/test_occt_brep.py tests/test_r2_step_workshop.py
+      - name: Verify CLI exported STEP files directly through real OCCT BRepCheck_Analyzer
+        run: |
+          open-hx export-step --target coil --out /tmp/occt_coil.step
+          open-hx export-step --target coil --dn 100 --standard GOST --out /tmp/occt_coil_flanged.step
+          open-hx export-step --target flange --dn 100 --standard GOST --out /tmp/occt_flange.step
+          python - <<'PY'
+          import math
+          from pathlib import Path
+          from open_hx.cad_export import _coil_geom
+          from open_hx.flange import match_flange_caliper
+          from open_hx.occt_verify import verify_step_with_occt
+
+          g = _coil_geom({"finned_length_mm": 1200.0, "finned_height_mm": 800.0, "rows": 4, "tube_pitch_mm": 50.0, "tube_od_mm": 21.3})
+          bare_vol = g["fl"] * g["fh"] * g["depth"] + 2.0 * g["header_w"] * (g["fh"] - 20.0) * (g["depth"] - 20.0) + 2.0 * g["fl"] * 24.0 * g["depth"]
+          r_coil = verify_step_with_occt(
+              Path("/tmp/occt_coil.step"),
+              expected_solid_count=5,
+              expected_volume_mm3=bare_vol,
+              volume_rel_tol=1e-4,
+          )
+          assert r_coil["valid"] and r_coil["brep_check_valid"] and r_coil["free_shell_count"] == 0
+
+          gost100 = match_flange_caliper(dn_mm=100, standard="GOST", pressure_class="PN16")[0]
+          fl_vol = (math.pi / 4.0) * (gost100["od_mm"] ** 2 - gost100["dn_mm"] ** 2 - gost100["bolt_count"] * gost100["bolt_hole_mm"] ** 2) * float(gost100.get("thickness_mm", 20.0))
+          r_flanged = verify_step_with_occt(
+              Path("/tmp/occt_coil_flanged.step"),
+              expected_solid_count=7,
+              expected_volume_mm3=bare_vol + 2.0 * fl_vol,
+              expected_cylinder_holes=[
+                  {"r_mm": 0.5 * gost100["dn_mm"], "count": 2},
+                  {"r_mm": 0.5 * gost100["bolt_hole_mm"], "count": 2 * gost100["bolt_count"]},
+              ],
+              volume_rel_tol=1e-4,
+          )
+          assert r_flanged["valid"] and r_flanged["brep_check_valid"] and r_flanged["free_shell_count"] == 0
+
+          r_flange = verify_step_with_occt(
+              Path("/tmp/occt_flange.step"),
+              expected_solid_count=1,
+              expected_volume_mm3=fl_vol,
+              expected_cylinder_holes=[
+                  {"r_mm": 0.5 * gost100["dn_mm"], "count": 1},
+                  {"r_mm": 0.5 * gost100["bolt_hole_mm"], "count": gost100["bolt_count"]},
+              ],
+              volume_rel_tol=1e-4,
+          )
+          assert r_flange["valid"] and r_flange["brep_check_valid"] and r_flange["free_shell_count"] == 0
+          print("OCCT CLI gate passed:", r_coil["volume_rel_error"], r_flanged["volume_rel_error"], r_flange["volume_rel_error"])
+          PY

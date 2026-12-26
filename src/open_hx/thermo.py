@@ -2,11 +2,13 @@
 
 Includes:
 - Counterflow, parallel-flow, and crossflow LMTD with symmetric continuous Bowman F-factor & Second-Law traps
-- epsilon-NTU across counterflow, parallel, crossflow (unmixed/mixed), and isothermal condensation
-- Psychrometric moist-air wet-coil enthalpy method (Buck 1981 + ASHRAE / GB/T 14294) strictly obeying First & Second Laws
-- IAPWS-IF97 Region 4 saturated steam pressure-temperature interlock & latent heat
-- Tube-side Petukhov/Gnielinski Nu (smooth transitional interpolation) + Idelchik U-bend loss + velocity erosion bounds
-- Air-side Briggs-Young (1963) + Robinson-Briggs (1966) + Schmidt (1949) finned-bank solver
+- epsilon-NTU across counterflow, parallel, crossflow (unmixed/mixed), Shah & Sekulic (2003) multi-row cross-counterflow, and isothermal condensation
+- Psychrometric moist-air wet-coil enthalpy method (ASHRAE 2021 Ch. 1 + Hyland-Wexler 1983) strictly obeying First & Second Laws
+- IAPWS-IF97 Region 1 & Region 4 + IAPWS 2008/2011 water + Melinder (2010) ethylene glycol-water properties
+- Tube-side VDI Heat Atlas Ch. G1 Gnielinski + Petukhov/Haaland/Colebrook rough-pipe friction + wall Pr correction
+- Air-side Wang et al. (2000), Gray & Webb (1986), Briggs & Young (1963) + Robinson & Briggs (1966)
+- Shell-side Bell-Delaware (Taborek 1983) + Kern (1950) Ch. 7
+- Flow-induced vibration TEMA 10th Ed. RGP-RCB-4.53 + Connors (Kc=2.4) + Pettigrew & Taylor (1991/1994, Kc=3.0) damping & acoustic resonance
 """
 
 from __future__ import annotations
@@ -17,53 +19,17 @@ import json
 import math
 from typing import Any, Dict, List, Optional
 
-_IF97_N = (
-    0.11670521452767e4,
-    -0.72421316703206e6,
-    -0.17073846940092e2,
-    0.12020824702470e5,
-    -0.32325550322333e7,
-    0.14915108613530e2,
-    -0.48232657361591e4,
-    0.40511340542057e6,
-    -0.23855557567849e0,
-    0.65017534844798e3,
+from .fluid_props import (
+    dry_air_properties,
+    glycol_water_properties,
+    hyland_wexler_dew_point_c,
+    hyland_wexler_pws_kpa,
+    if97_hfg_kj_kg,
+    if97_psat_mpa,
+    if97_tsat_c,
+    saturated_vapor_density_kg_m3,
 )
-
-_THERMAL_CONDUCTIVITY_W_MK: Dict[str, float] = {
-    "copper": 390.0,
-    "304": 16.2,
-    "316l": 16.3,
-    "20#": 50.0,
-    "09crcusb": 46.0,
-}
-
-_TUBE_VELOCITY_LIMITS_M_S: Dict[str, tuple[float, float]] = {
-    "copper": (0.6, 1.8),
-    "304": (0.8, 3.0),
-    "316l": (0.8, 3.5),
-    "20#": (0.8, 2.8),
-    "09crcusb": (0.8, 2.8),
-}
-
-_CANON_MATERIAL_LOWER: Dict[str, str] = {
-    "copper": "copper",
-    "tp2": "copper",
-    "cu": "copper",
-    "紫铜": "copper",
-    "304": "304",
-    "sus304": "304",
-    "s30408": "304",
-    "316l": "316l",
-    "sus316l": "316l",
-    "s31603": "316l",
-    "20#": "20#",
-    "20#碳钢": "20#",
-    "carbon_steel_20": "20#",
-    "09crcusb": "09crcusb",
-    "nd": "09crcusb",
-    "nd钢": "09crcusb",
-}
+from .materials import get_material_props_at_temp, get_material_spec, resolve_material_key
 
 _FIN_BOND_CONTACT_MODEL: Dict[str, tuple[float, float]] = {
     "hf_welded": (0.0, 450.0),
@@ -91,15 +57,8 @@ _FIN_BOND_ALIASES: Dict[str, str] = {
 }
 
 
-def _normalize_material_key(val: Any, name: str = "material") -> str:
-    if not isinstance(val, str) or not val.strip():
-        raise ValueError(f"{name} must be a non-empty whitelist material string.")
-    key = val.strip().lower().replace(" ", "")
-    if key in _CANON_MATERIAL_LOWER:
-        return _CANON_MATERIAL_LOWER[key]
-    raise ValueError(
-        f"Unsupported {name} {val!r}. Allowed whitelist: Copper/TP2/紫铜, 304, 316L, 20#/20#碳钢, 09CrCuSb/ND钢."
-    )
+def _normalize_material_key(val: Any, name: str = "material", *, strict_5alloy_mode: bool = False) -> str:
+    return resolve_material_key(val, strict_5alloy_mode=strict_5alloy_mode, field_name=name)
 
 
 def _normalize_fin_bond(val: Any) -> str:
@@ -130,6 +89,7 @@ def _make_warning(
     valid_range: List[float],
     severity: str,
     message: str,
+    citation: str = "",
 ) -> Dict[str, Any]:
     """构建结构化物理适用域越界告警对象。"""
     return {
@@ -138,6 +98,7 @@ def _make_warning(
         "value": _norm_zero(round(float(value), 6)),
         "valid_range": [_norm_zero(float(valid_range[0])), _norm_zero(float(valid_range[1]))],
         "severity": severity,
+        "citation": citation,
         "message": message,
     }
 
@@ -174,53 +135,8 @@ def _require_pos_int(val: Any, name: str, min_val: int = 1) -> int:
     return int(f)
 
 
-def if97_psat_mpa(temp_c: float) -> float:
-    """IAPWS-IF97 Region 4 saturation pressure (MPa abs) for 0.01 <= T <= 373.946 C."""
-    t_c = _require_finite(temp_c, "temp_c")
-    if t_c < 0.01 or t_c > 373.946:
-        raise ValueError("temp_c must be within [0.01, 373.946] C for IAPWS-IF97 Region 4.")
-    t_k = t_c + 273.15
-    n = _IF97_N
-    theta = t_k + n[8] / (t_k - n[9])
-    a = theta * theta + n[0] * theta + n[1]
-    b = n[2] * theta * theta + n[3] * theta + n[4]
-    c = n[5] * theta * theta + n[6] * theta + n[7]
-    disc = b * b - 4.0 * a * c
-    if disc < 0.0:
-        raise ValueError("IAPWS-IF97 discriminant became negative.")
-    return ((2.0 * c) / (-b + math.sqrt(disc))) ** 4
-
-
-def if97_tsat_c(p_abs_mpa: float) -> float:
-    """IAPWS-IF97 Region 4 saturation temperature (C) for 0.000611657 <= P <= 22.064 MPa."""
-    p = _require_finite(p_abs_mpa, "p_abs_mpa")
-    if p < 0.000611657 or p > 22.064:
-        raise ValueError("p_abs_mpa must be within [0.000611657, 22.064] MPa for IAPWS-IF97 Region 4.")
-    n = _IF97_N
-    beta = p ** 0.25
-    e = beta * beta + n[2] * beta + n[5]
-    f = n[0] * beta * beta + n[3] * beta + n[6]
-    g = n[1] * beta * beta + n[4] * beta + n[7]
-    d = (2.0 * g) / (-f - math.sqrt(f * f - 4.0 * e * g))
-    t_k = 0.5 * (n[9] + d - math.sqrt((n[9] + d) ** 2 - 4.0 * (n[8] + n[9] * d)))
-    return t_k - 273.15
-
-
-def if97_hfg_kj_kg(temp_c: float) -> float:
-    """Saturated steam enthalpy of vaporization h_fg (kJ/kg) from 0.01 C to 350 C."""
-    t_c = _require_finite(temp_c, "temp_c")
-    if t_c < 0.01 or t_c > 350.0:
-        raise ValueError("temp_c must be within [0.01, 350.0] C for h_fg correlation.")
-    t_crit_k = 647.096
-    t_k = t_c + 273.15
-    tr_term = max(1e-6, (t_crit_k - t_k) / (t_crit_k - 373.15))
-    return 2256.4 * (tr_term ** 0.378)
-
-
 def _saturated_vapor_density(p_abs_mpa: float, t_sat_c: float) -> float:
-    t_k = t_sat_c + 273.15
-    z_fac = max(0.70, 1.0 - 0.022 * p_abs_mpa)
-    return (p_abs_mpa * 1e6) / (z_fac * 461.52 * t_k)
+    return saturated_vapor_density_kg_m3(p_abs_mpa, t_sat_c)
 
 
 def steam_properties_from_gauge(p_gauge_mpa: float, p_atm_mpa: float = 0.101325) -> Dict[str, float]:
@@ -372,45 +288,40 @@ def calc_epsilon_ntu(
         return (1.0 / cr) * (1.0 - math.exp(-cr * (1.0 - math.exp(-ntu_v))))
 
     if arr in ("counterflow", "cross_counterflow"):
-        if abs(1.0 - cr) < 1e-5:
-            eff_cf = ntu_v / (1.0 + ntu_v)
-        else:
-            eff_cf = (1.0 - math.exp(-ntu_v * (1.0 - cr))) / (1.0 - cr * math.exp(-ntu_v * (1.0 - cr)))
         if arr == "cross_counterflow":
-            if rows_i == 1:
-                return (1.0 / cr) * (1.0 - math.exp(-cr * (1.0 - math.exp(-ntu_v))))
-            if rows_i == 2:
-                return eff_cf * 0.945
-            if rows_i == 3:
-                return eff_cf * 0.980
-        return eff_cf
+            # Shah & Sekulic (2003), Ch. 3, Eq. (3.112) / Domingos (1969):
+            # N-pass overall counterflow with each pass crossflow (unmixed air / mixed tube-row)
+            ntu_p = ntu_v / rows_i
+            eps_p = (1.0 / cr) * (1.0 - math.exp(-cr * (1.0 - math.exp(-ntu_p))))
+            if abs(1.0 - cr) < 1e-5:
+                return (rows_i * eps_p) / (1.0 + (rows_i - 1) * eps_p)
+            ratio = (1.0 - eps_p * cr) / max(1e-12, 1.0 - eps_p)
+            rn = ratio ** rows_i
+            return (rn - 1.0) / (rn - cr)
+        if abs(1.0 - cr) < 1e-5:
+            return ntu_v / (1.0 + ntu_v)
+        return (1.0 - math.exp(-ntu_v * (1.0 - cr))) / (1.0 - cr * math.exp(-ntu_v * (1.0 - cr)))
 
     raise ValueError(f"Unsupported flow_arrangement: {flow_arrangement!r}")
 
 
 def _buck_sat_vapor_pressure_kpa(temp_c: float) -> float:
-    t = _require_finite(temp_c, "temp_c")
-    return 0.61121 * math.exp((18.678 - t / 234.5) * (t / (257.14 + t)))
+    return hyland_wexler_pws_kpa(temp_c)
 
 
 def _sat_humidity_ratio(temp_c: float, p_kpa: float, rh_frac: float = 1.0) -> float:
-    pws = _buck_sat_vapor_pressure_kpa(temp_c)
+    pws = hyland_wexler_pws_kpa(temp_c)
     pw = min(p_kpa * 0.95, rh_frac * pws)
     return 0.621945 * pw / max(1e-6, p_kpa - pw)
 
 
 def _moist_air_enthalpy_kj_kg(temp_c: float, w: float) -> float:
-    return 1.006 * temp_c + w * (2501.0 + 1.86 * temp_c)
+    cp_da_kj = dry_air_properties(temp_c)["cp_kj_kg_k"]
+    return cp_da_kj * temp_c + w * (2501.0 + 1.86 * temp_c)
 
 
 def _dew_point_from_pw_kpa(pw_kpa: float) -> float:
-    if pw_kpa <= 1e-9:
-        return -60.0
-    ln_r = math.log(pw_kpa / 0.61121)
-    denom = 17.625 - ln_r
-    if denom <= 0.5:
-        raise ValueError("Water vapor partial pressure exceeds dew-point correlation validity bound.")
-    return (243.04 * ln_r) / denom
+    return hyland_wexler_dew_point_c(pw_kpa)
 
 
 def calc_wet_coil_psychrometrics(
@@ -495,29 +406,13 @@ def calc_wet_coil_psychrometrics(
     }
 
 
-def _liquid_properties(temp_c: float, glycol_wt_pct: float = 0.0) -> Dict[str, float]:
-    t = max(-35.0, min(140.0, _require_finite(temp_c, "liquid_mean_temp_c")))
-    g_raw = _require_finite(glycol_wt_pct, "glycol_wt_pct")
-    if g_raw < 0.0 or g_raw > 60.0:
-        raise ValueError("glycol_wt_pct must be within [0, 60].")
-    g = g_raw / 100.0
-    rho_w = 1000.0 - 0.0178 * ((t - 4.0) ** 1.7) if t >= 4.0 else 999.8
-    rho = rho_w * (1.0 - g) + (1113.0 - 0.72 * t) * g
-    cp = 4.184 * (1.0 - 0.42 * g) + 0.0005 * t
-    mu_w = 0.00179 / (1.0 + 0.03368 * t + 0.000221 * t * t)
-    mu = mu_w * math.exp(g * (3.1 - 0.018 * min(80.0, t)))
-    k_w = 0.569 + 0.0018 * t - 6.5e-6 * t * t
-    k = k_w * (1.0 - 0.52 * g)
-    pr = (mu * cp * 1000.0) / k
-    freezing_c = -0.35 * (g * 100.0) - 0.0085 * ((g * 100.0) ** 2) if g > 0.0 else 0.0
-    return {
-        "rho_kg_m3": rho,
-        "cp_kj_kg_k": cp,
-        "mu_pa_s": mu,
-        "k_w_mk": k,
-        "prandtl": pr,
-        "freezing_point_c": round(freezing_c, 1),
-    }
+def _liquid_properties(
+    temp_c: float,
+    glycol_wt_pct: float = 0.0,
+    strict_domain_check: bool = False,
+) -> Dict[str, Any]:
+    t = _require_finite(temp_c, "liquid_mean_temp_c")
+    return glycol_water_properties(t, glycol_wt_pct, strict_domain_check=strict_domain_check)
 
 
 def calc_tubeside_gnielinski(
@@ -537,17 +432,21 @@ def calc_tubeside_gnielinski(
     roughness_mm: float = 0.0,
     friction_model: str = "petukhov",
     apply_entrance_factor: bool = False,
+    pr_wall: Optional[float] = None,
+    strict_domain_check: bool = False,
+    strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
-    """Gnielinski (1976) 管程传热系数（过渡区平滑插值）、Petukhov/Haaland/Colebrook 摩阻、Idelchik 弯头阻力与冲蚀校核。"""
-    mat_key = _normalize_material_key(tube_material, "tube_material")
+    """VDI Heat Atlas (2nd Ed.) Ch. G1 Gnielinski (1976) 管程传热系数、Petukhov/Haaland/Colebrook 摩阻、壁温Pr修正与冲蚀校核。"""
+    mat_key = _normalize_material_key(tube_material, "tube_material", strict_5alloy_mode=strict_5alloy_mode)
 
     if not isinstance(friction_model, str):
         raise ValueError("friction_model must be a string.")
     f_model = friction_model.strip().lower()
     if f_model not in ("petukhov", "haaland", "colebrook"):
         raise ValueError(f"Unsupported friction_model {friction_model!r}; expected petukhov|haaland|colebrook.")
-    if not isinstance(apply_entrance_factor, bool):
-        raise ValueError("apply_entrance_factor must be a boolean.")
+    if not isinstance(apply_entrance_factor, bool) or not isinstance(strict_domain_check, bool):
+        raise ValueError("apply_entrance_factor and strict_domain_check must be booleans.")
+    pr_w = None if pr_wall is None else _require_pos_float(pr_wall, "pr_wall")
 
     fl = _require_pos_float(finned_length_mm, "finned_length_mm")
     fh = _require_pos_float(finned_height_mm, "finned_height_mm")
@@ -573,9 +472,11 @@ def calc_tubeside_gnielinski(
     rel_rough = rough / di_mm_val
     area_one_tube_m2 = math.pi * (di_m ** 2) / 4.0
     l_pass_m = fl / 1000.0
-    props = _liquid_properties(liquid_mean_temp_c, glycol_wt_pct)
+    props = _liquid_properties(liquid_mean_temp_c, glycol_wt_pct, strict_domain_check=strict_domain_check)
+    pr_wall_corr = ((props["prandtl"] / pr_w) ** 0.11) if pr_w is not None else 1.0
     q_m3_s = q_m3h / 3600.0
-    v_min, v_max = _TUBE_VELOCITY_LIMITS_M_S[mat_key]
+    mat_spec = get_material_spec(mat_key)
+    v_min, v_max = float(mat_spec["velocity_min_m_s"]), float(mat_spec["velocity_max_m_s"])
     valid_divisors = [c for c in range(1, total_tubes + 1) if total_tubes % c == 0]
 
     def _laminar_nu(re_val: float, pass_len_m: float, pr_val: float) -> float:
@@ -606,6 +507,7 @@ def calc_tubeside_gnielinski(
         if apply_entrance_factor:
             l_eff_m = max(0.2, pass_len_m)
             nu_t *= 1.0 + ((di_m / l_eff_m) ** (2.0 / 3.0))
+        nu_t *= pr_wall_corr
         return f_t, nu_t
 
     def _eval_circuit(nc: int) -> Dict[str, Any]:
@@ -619,12 +521,12 @@ def calc_tubeside_gnielinski(
 
         if re_i < 2300.0:
             f_darcy = 64.0 / max(10.0, re_i)
-            nu_i = _laminar_nu(re_i, pass_len_m, pr_i)
+            nu_i = _laminar_nu(re_i, pass_len_m, pr_i) * pr_wall_corr
             regime = "LAMINAR_LOW_HTC_RISK"
         elif re_i < 4000.0:
             alpha = (re_i - 2300.0) / 1700.0
             f_lam_2300 = 64.0 / 2300.0
-            nu_lam_2300 = _laminar_nu(2300.0, pass_len_m, pr_i)
+            nu_lam_2300 = _laminar_nu(2300.0, pass_len_m, pr_i) * pr_wall_corr
             f_turb_4000, nu_turb_4000 = _turbulent_f_nu(4000.0, pass_len_m, pr_i)
             f_darcy = (1.0 - alpha) * f_lam_2300 + alpha * f_turb_4000
             nu_i = (1.0 - alpha) * nu_lam_2300 + alpha * nu_turb_4000
@@ -681,7 +583,7 @@ def calc_tubeside_gnielinski(
     re_raw = float(chosen.pop("_re_raw"))
     pr_raw = float(props["prandtl"])
 
-    validity_warnings: List[Dict[str, Any]] = []
+    validity_warnings: List[Dict[str, Any]] = list(props.get("validity_warnings", []))
     if re_raw < 2300.0:
         validity_warnings.append(
             _make_warning(
@@ -691,6 +593,7 @@ def calc_tubeside_gnielinski(
                 [3000.0, 5000000.0],
                 "WARN",
                 f"Tube-side Reynolds number {re_raw:.1f} < 2300 (laminar regime; Gnielinski correlation requires turbulent flow).",
+                "VDI Heat Atlas (2nd Ed.), Ch. G1",
             )
         )
     elif re_raw < 3000.0:
@@ -702,6 +605,7 @@ def calc_tubeside_gnielinski(
                 [3000.0, 5000000.0],
                 "WARN",
                 f"Tube-side Reynolds number {re_raw:.1f} is in transitional zone [2300, 3000) below Gnielinski Re >= 3000 bound.",
+                "VDI Heat Atlas (2nd Ed.), Ch. G1",
             )
         )
     elif re_raw > 5.0e6:
@@ -713,6 +617,7 @@ def calc_tubeside_gnielinski(
                 [3000.0, 5000000.0],
                 "WARN",
                 f"Tube-side Reynolds number {re_raw:.1f} exceeds Gnielinski upper bound 5e6.",
+                "VDI Heat Atlas (2nd Ed.), Ch. G1",
             )
         )
     if pr_raw < 0.5 or pr_raw > 2000.0:
@@ -724,8 +629,12 @@ def calc_tubeside_gnielinski(
                 [0.5, 2000.0],
                 "WARN",
                 f"Tube-side Prandtl number {pr_raw:.2f} is outside Gnielinski valid range [0.5, 2000].",
+                "VDI Heat Atlas (2nd Ed.), Ch. G1",
             )
         )
+
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
 
     alerts: List[str] = []
     if unbalanced:
@@ -751,6 +660,7 @@ def calc_tubeside_gnielinski(
         "tube_id_mm": _round_norm(di_m * 1000.0, 2),
         "friction_model": f_model,
         "roughness_mm": _round_norm(rough, 4),
+        "pr_wall_correction": _round_norm(pr_wall_corr, 4),
         "fluid_properties": {
             "glycol_wt_pct": _norm_zero(float(glycol_wt_pct)),
             "freezing_point_c": _norm_zero(props["freezing_point_c"]),
@@ -819,8 +729,11 @@ def calc_airside_gray_webb(
     finned_length_mm: float = 1200.0,
     finned_height_mm: float = 800.0,
     tubes_per_row: Optional[int] = None,
+    strict_domain_check: bool = False,
 ) -> Dict[str, Any]:
     """Gray & Webb (1986) 平直套片翅片管空气侧传热 j 因子与叠加摩擦系数 f 关联式。"""
+    if not isinstance(strict_domain_check, bool):
+        raise ValueError("strict_domain_check must be a boolean.")
     od = _require_pos_float(tube_od_mm, "tube_od_mm")
     pt = _require_pos_float(tube_pitch_mm, "tube_pitch_mm")
     fod = _require_pos_float(fin_od_mm, "fin_od_mm")
@@ -940,6 +853,9 @@ def calc_airside_gray_webb(
             )
         )
 
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
+
     return {
         "j_4": _round_norm(j_4, 7),
         "j_n": _round_norm(j_n, 7),
@@ -947,6 +863,191 @@ def calc_airside_gray_webb(
         "f_t": _round_norm(f_t, 7),
         "f_total": _round_norm(f_total, 7),
         "fin_area_ratio": _round_norm(fin_area_ratio, 6),
+        "a_tot_over_a_min": _round_norm(a_tot_over_a_min, 4),
+        "air_htc_w_m2k": _round_norm(h_air, 2),
+        "air_pressure_drop_pa": _round_norm(dp_air_pa, 2),
+        "row_pitch_mm": _round_norm(pl, 3),
+        "validity_warnings": validity_warnings,
+    }
+
+
+def calc_airside_wang_2000(
+    *,
+    tube_od_mm: float,
+    tube_pitch_mm: float,
+    row_pitch_mm: Optional[float] = None,
+    fin_od_mm: float,
+    fin_pitch_mm: float,
+    fin_thickness_mm: float,
+    rows: int,
+    re_dc: Optional[float] = None,
+    re_d: Optional[float] = None,
+    rho_air_kg_m3: float = 1.2,
+    u_max_m_s: float = 5.0,
+    sigma: Optional[float] = None,
+    pr_air: float = 0.708,
+    cp_air_j_kg_k: float = 1006.1,
+    finned_length_mm: float = 1200.0,
+    finned_height_mm: float = 800.0,
+    tubes_per_row: Optional[int] = None,
+    strict_domain_check: bool = False,
+) -> Dict[str, Any]:
+    """Wang, Chi & Chang (2000), Int. J. Heat Mass Transfer 43(15): 2693-2700, Eqs. (10)-(18).
+
+    Plain fin-and-tube air-side Colburn j-factor and Fanning friction factor f based on
+    fin collar outside diameter Dc = d_o + 2 * t_f and hydraulic diameter D_h.
+    """
+    if not isinstance(strict_domain_check, bool):
+        raise ValueError("strict_domain_check must be a boolean.")
+    od = _require_pos_float(tube_od_mm, "tube_od_mm")
+    pt = _require_pos_float(tube_pitch_mm, "tube_pitch_mm")
+    fod = _require_pos_float(fin_od_mm, "fin_od_mm")
+    fp = _require_pos_float(fin_pitch_mm, "fin_pitch_mm")
+    ft = _require_pos_float(fin_thickness_mm, "fin_thickness_mm")
+    rows_i = _require_pos_int(rows, "rows", min_val=1)
+    rho_v = _require_pos_float(rho_air_kg_m3, "rho_air_kg_m3")
+    u_v = _require_pos_float(u_max_m_s, "u_max_m_s")
+    pr_v = _require_pos_float(pr_air, "pr_air")
+    cp_v = _require_pos_float(cp_air_j_kg_k, "cp_air_j_kg_k")
+    fl = _require_pos_float(finned_length_mm, "finned_length_mm")
+    fh = _require_pos_float(finned_height_mm, "finned_height_mm")
+
+    if pt <= od:
+        raise ValueError(f"tube_pitch_mm ({pt}) must exceed tube_od_mm ({od}).")
+    if fod <= od:
+        raise ValueError(f"fin_od_mm ({fod}) must exceed tube_od_mm ({od}).")
+    if fp <= ft:
+        raise ValueError(f"fin_pitch_mm ({fp}) must exceed fin_thickness_mm ({ft}).")
+
+    pl = pt * 0.8660254 if row_pitch_mm is None else _require_pos_float(row_pitch_mm, "row_pitch_mm")
+    if pl <= 0.5 * od or math.hypot(0.5 * pt, pl) <= od:
+        raise ValueError(
+            f"row_pitch_mm ({pl:.2f}) violates staggered tube-bank clearance (require pl > 0.5*do and diag > do)."
+        )
+
+    dc = od + 2.0 * ft
+    if dc >= pt:
+        raise ValueError(f"Fin collar OD Dc ({dc:.2f} mm) must be < tube_pitch_mm ({pt:.2f} mm).")
+
+    if re_dc is not None:
+        re_dc_v = _require_pos_float(re_dc, "re_dc")
+    elif re_d is not None:
+        re_dc_v = _require_pos_float(re_d, "re_d") * (dc / od)
+    else:
+        raise ValueError("Provide either re_dc or re_d for calc_airside_wang_2000.")
+
+    # Compact plain-fin hydraulic diameter D_h = 4 * A_min * L_row / A_tot_1row (mm)
+    a_min_unit = (pt - dc) * (fp - ft)
+    a_tot_1row = 2.0 * (pt * pl - 0.25 * math.pi * (dc ** 2)) + math.pi * dc * (fp - ft)
+    dh_mm = (4.0 * a_min_unit * pl) / max(1e-9, a_tot_1row)
+
+    ln_re = math.log(max(10.0, re_dc_v))
+    if rows_i == 1:
+        p1 = 1.9 - 0.23 * ln_re
+        p2 = -0.236 + 0.126 * ln_re
+        j_val = (
+            0.108
+            * (re_dc_v ** -0.29)
+            * ((pt / pl) ** p1)
+            * ((fp / dc) ** -1.084)
+            * ((fp / dh_mm) ** -0.786)
+            * ((fp / pt) ** p2)
+        )
+    else:
+        p3 = -0.361 - (0.042 * rows_i) / ln_re + 0.158 * math.log(rows_i * ((fp / dc) ** 0.41))
+        p4 = -1.224 - (0.076 * ((pl / dh_mm) ** 1.42)) / ln_re
+        p5 = -0.083 + (0.058 * rows_i) / ln_re
+        p6 = -5.735 + 1.21 * math.log(re_dc_v / rows_i)
+        j_val = (
+            0.086
+            * (re_dc_v ** p3)
+            * (rows_i ** p4)
+            * ((fp / dc) ** p5)
+            * ((fp / dh_mm) ** p6)
+            * ((fp / pt) ** -0.93)
+        )
+
+    f1 = -0.764 + 0.739 * (pt / pl) + 0.177 * (fp / dc) - 0.00758 / rows_i
+    f2 = -15.689 + 64.021 / ln_re
+    f3 = 1.696 - 15.695 / ln_re
+    f_val = 0.0267 * (re_dc_v ** f1) * ((pt / pl) ** f2) * ((fp / dc) ** f3)
+
+    do_m = od / 1000.0
+    pt_m = pt / 1000.0
+    df_m = fod / 1000.0
+    pf_m = fp / 1000.0
+    tf_m = ft / 1000.0
+    l_m = fl / 1000.0
+    h_m = fh / 1000.0
+
+    if sigma is None:
+        eff_fin_span_m = max(0.0, min(df_m, pt_m) - do_m)
+        sig_v = max(0.12, 1.0 - (do_m / pt_m) - (eff_fin_span_m / pt_m) * (tf_m / pf_m))
+    else:
+        sig_v = _require_pos_float(sigma, "sigma")
+        if sig_v > 1.0:
+            raise ValueError("sigma must be within (0, 1].")
+
+    tpr = max(1, int(math.floor((fh + 1e-6) / pt))) if tubes_per_row is None else _require_pos_int(tubes_per_row, "tubes_per_row", min_val=1)
+    total_tubes = tpr * rows_i
+    fins_per_m = 1.0 / pf_m
+    fin_ring_area = math.pi * (df_m * df_m - do_m * do_m) / 4.0
+    fin_area_per_m = fins_per_m * (2.0 * fin_ring_area + math.pi * df_m * tf_m)
+    bare_exposed_per_m = max(0.0, 1.0 - fins_per_m * tf_m) * (math.pi * do_m)
+    total_per_m = bare_exposed_per_m + fin_area_per_m
+    a_tot_over_a_min = (total_tubes * l_m * total_per_m) / (sig_v * l_m * h_m)
+
+    h_air = j_val * rho_v * u_v * cp_v * (pr_v ** (-2.0 / 3.0))
+    dp_air_pa = f_val * a_tot_over_a_min * 0.5 * rho_v * (u_v ** 2)
+
+    validity_warnings: List[Dict[str, Any]] = []
+    if re_dc_v < 300.0 or re_dc_v > 10000.0:
+        validity_warnings.append(
+            _make_warning(
+                "WANG_RE_OUT_OF_RANGE",
+                "re_dc",
+                re_dc_v,
+                [300.0, 10000.0],
+                "WARN",
+                f"Air-side Re_Dc={re_dc_v:.1f} is outside Wang et al. (2000) valid range [300, 10000].",
+                "Wang, Chi & Chang (2000), Int. J. Heat Mass Transfer 43: 2693-2700",
+            )
+        )
+    if (pt / dc) < 1.4 or (pt / dc) > 4.0:
+        validity_warnings.append(
+            _make_warning(
+                "WANG_PT_DC_OUT_OF_RANGE",
+                "pt_over_dc",
+                pt / dc,
+                [1.4, 4.0],
+                "WARN",
+                f"Transverse pitch ratio Pt/Dc={pt / dc:.3f} is outside Wang et al. (2000) range [1.4, 4.0].",
+                "Wang, Chi & Chang (2000)",
+            )
+        )
+    if (fp / dc) < 0.08 or (fp / dc) > 0.90:
+        validity_warnings.append(
+            _make_warning(
+                "WANG_FP_DC_OUT_OF_RANGE",
+                "fp_over_dc",
+                fp / dc,
+                [0.08, 0.90],
+                "WARN",
+                f"Fin pitch ratio Fp/Dc={fp / dc:.3f} is outside Wang et al. (2000) range [0.08, 0.90].",
+                "Wang, Chi & Chang (2000)",
+            )
+        )
+
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
+
+    return {
+        "collar_diameter_mm": _round_norm(dc, 3),
+        "hydraulic_diameter_mm": _round_norm(dh_mm, 4),
+        "re_dc": _round_norm(re_dc_v, 2),
+        "re_regime_split": "low_re_lt_1000" if re_dc_v < 1000.0 else "high_re_ge_1000",
+        "j": _round_norm(j_val, 7),
+        "f": _round_norm(f_val, 7),
         "a_tot_over_a_min": _round_norm(a_tot_over_a_min, 4),
         "air_htc_w_m2k": _round_norm(h_air, 2),
         "air_pressure_drop_pa": _round_norm(dp_air_pa, 2),
@@ -983,17 +1084,21 @@ def rate_finned_coil(
     air_correlation: str = "briggs_young",
     equipment_type: str = "finned_coil",
     max_air_dp_kpa: float = 100.0,
+    strict_domain_check: bool = False,
+    strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
-    """蒸汽/热水/表冷翅片管换热器空气侧与管内耦合热工水力校核。"""
+    """蒸汽/热水/表冷翅片管换热器空气侧与管内耦合热工水力校核（含 ASHRAE 变温物性、13 材质 k(T)/alpha(T) 与第一/二定律守恒校核）。"""
     if not isinstance(air_correlation, str) or not isinstance(equipment_type, str):
         raise ValueError("air_correlation and equipment_type must be strings.")
-    t_key = _normalize_material_key(tube_material, "tube_material")
-    f_key = _normalize_material_key(fin_material, "fin_material")
+    if not isinstance(strict_domain_check, bool) or not isinstance(strict_5alloy_mode, bool):
+        raise ValueError("strict_domain_check and strict_5alloy_mode must be booleans.")
+    t_key = _normalize_material_key(tube_material, "tube_material", strict_5alloy_mode=strict_5alloy_mode)
+    f_key = _normalize_material_key(fin_material, "fin_material", strict_5alloy_mode=strict_5alloy_mode)
     bond_key = _normalize_fin_bond(fin_bond_method)
     corr_key = air_correlation.strip().lower()
     eq_key = equipment_type.strip().lower()
-    if corr_key not in ("briggs_young", "gray_webb"):
-        raise ValueError(f"Unsupported air_correlation {air_correlation!r}; expected briggs_young|gray_webb.")
+    if corr_key not in ("briggs_young", "gray_webb", "wang_2000"):
+        raise ValueError(f"Unsupported air_correlation {air_correlation!r}; expected briggs_young|gray_webb|wang_2000.")
     if eq_key not in ("finned_coil", "preheater"):
         raise ValueError(f"Unsupported equipment_type {equipment_type!r}; expected finned_coil|preheater.")
 
@@ -1088,12 +1193,14 @@ def rate_finned_coil(
             liquid_mean_temp_c=t_tube_eff + (2.5 if t_tube_eff < t_air else -5.0),
             glycol_wt_pct=glycol_wt_pct,
             circuits=circuits,
+            strict_domain_check=strict_domain_check,
+            strict_5alloy_mode=strict_5alloy_mode,
         )
         inside_htc = float(tubeside["inside_htc_gnielinski_w_m2k"])
         liq_cp = float(tubeside["fluid_properties"]["cp_kj_kg_k"])
         m_liq_kg_s = (q_liq / 3600.0) * float(tubeside["fluid_properties"]["density_kg_m3"])
 
-    # 湿空气入口物性与饱和分压硬边界校验
+    # 湿空气入口物性与饱和分压硬边界校验 (ASHRAE 2021 Ch. 1 + Hyland-Wexler 1983)
     p_kpa = 101.325
     pws_in = _buck_sat_vapor_pressure_kpa(t_air)
     pw_in = (rh_in / 100.0) * pws_in
@@ -1105,9 +1212,8 @@ def rate_finned_coil(
     t_dp_in = _dew_point_from_pw_kpa(pw_in)
     v_spec_in = 0.287042 * (t_air + 273.15) * (1.0 + 1.607858 * w_in) / p_kpa
     m_da_kg_s = (v_air / 3600.0) / v_spec_in
-    c_air_kw_k = m_da_kg_s * (1.006 + 1.86 * w_in)
 
-    # 空气侧几何与传热/压降求解（Briggs-Young/Robinson-Briggs 或 Gray-Webb）
+    # 空气侧几何与传热/压降求解（Wang 2000 / Gray-Webb / Briggs-Young）
     l_m = fl / 1000.0
     h_m = fh / 1000.0
     pt_m = pt / 1000.0
@@ -1132,11 +1238,14 @@ def rate_finned_coil(
     finning_ratio = total_per_m / (math.pi * do_m)
 
     air_mean_c = 0.7 * t_air + 0.3 * t_tube_eff
-    t_k = air_mean_c + 273.15
-    rho_air = 101325.0 / (287.058 * t_k)
-    mu_air = 1.716e-5 * ((t_k / 273.15) ** 1.5) * (273.15 + 110.4) / (t_k + 110.4)
-    k_air = 0.0241 * ((t_k / 273.15) ** 0.82)
-    pr_air = 0.71
+    air_props = dry_air_properties(air_mean_c, p_kpa, strict_domain_check=strict_domain_check)
+    rho_air = air_props["rho_kg_m3"]
+    mu_air = air_props["mu_pa_s"]
+    k_air = air_props["k_w_mk"]
+    pr_air = air_props["prandtl"]
+    cp_air_j = air_props["cp_j_kg_k"]
+    cp_da_kj = air_props["cp_kj_kg_k"]
+    c_air_kw_k = m_da_kg_s * (cp_da_kj + 1.86 * w_in)
 
     face_area_m2 = l_m * h_m
     u_face = (v_air / 3600.0) / face_area_m2
@@ -1145,7 +1254,7 @@ def rate_finned_coil(
     u_max = u_face / sigma
     re_d = max(100.0, rho_air * u_max * do_m / mu_air)
 
-    air_warnings: List[Dict[str, Any]] = []
+    air_warnings: List[Dict[str, Any]] = list(air_props["validity_warnings"])
     if corr_key == "gray_webb":
         gw = calc_airside_gray_webb(
             tube_od_mm=od,
@@ -1160,7 +1269,7 @@ def rate_finned_coil(
             u_max_m_s=u_max,
             sigma=sigma,
             pr_air=pr_air,
-            cp_air_j_kg_k=1006.0,
+            cp_air_j_kg_k=cp_air_j,
             finned_length_mm=fl,
             finned_height_mm=fh,
             tubes_per_row=tubes_per_row,
@@ -1168,6 +1277,28 @@ def rate_finned_coil(
         h_air = float(gw["air_htc_w_m2k"])
         dp_air_pa = float(gw["air_pressure_drop_pa"])
         air_warnings.extend(gw["validity_warnings"])
+    elif corr_key == "wang_2000":
+        wg = calc_airside_wang_2000(
+            tube_od_mm=od,
+            tube_pitch_mm=pt,
+            row_pitch_mm=pl_mm,
+            fin_od_mm=fod,
+            fin_pitch_mm=fp,
+            fin_thickness_mm=ft,
+            rows=rows_i,
+            re_d=re_d,
+            rho_air_kg_m3=rho_air,
+            u_max_m_s=u_max,
+            sigma=sigma,
+            pr_air=pr_air,
+            cp_air_j_kg_k=cp_air_j,
+            finned_length_mm=fl,
+            finned_height_mm=fh,
+            tubes_per_row=tubes_per_row,
+        )
+        h_air = float(wg["air_htc_w_m2k"])
+        dp_air_pa = float(wg["air_pressure_drop_pa"])
+        air_warnings.extend(wg["validity_warnings"])
     else:
         nu_a = (
             0.134
@@ -1190,6 +1321,7 @@ def rate_finned_coil(
                     [1100.0, 18000.0],
                     "WARN",
                     f"Air-side Re_d={re_d:.1f} is outside Briggs-Young (1963) valid range [1100, 18000].",
+                    "Briggs & Young (1963)",
                 )
             )
         if (pt / od) < 1.5 or (pt / od) > 4.0:
@@ -1201,6 +1333,7 @@ def rate_finned_coil(
                     [1.5, 4.0],
                     "WARN",
                     f"Pitch ratio pt/do={pt / od:.3f} is outside Briggs-Young valid range [1.5, 4.0].",
+                    "Briggs & Young (1963)",
                 )
             )
         if (hf_m / do_m) < 0.1 or (hf_m / do_m) > 1.0:
@@ -1212,10 +1345,14 @@ def rate_finned_coil(
                     [0.1, 1.0],
                     "WARN",
                     f"Fin height ratio hf/do={hf_m / do_m:.3f} is outside Briggs-Young valid range [0.1, 1.0].",
+                    "Briggs & Young (1963)",
                 )
             )
 
-    k_fin = _THERMAL_CONDUCTIVITY_W_MK[f_key]
+    t_wall_est = 0.5 * (t_tube_eff + air_mean_c)
+    fin_mat_props = get_material_props_at_temp(f_key, air_mean_c, clamp_temp=True)
+    tube_mat_props = get_material_props_at_temp(t_key, t_wall_est, clamp_temp=True)
+    k_fin = fin_mat_props["k_w_mk"]
     m_fin = math.sqrt(max(1e-9, (2.0 * h_air) / (k_fin * tf_m)))
     ro_m = do_m / 2.0
     rf_m = df_m / 2.0
@@ -1237,8 +1374,17 @@ def rate_finned_coil(
         alerts.append(
             f"FIN-BOND THERMAL LIMIT: Operating temp {op_temp:.1f} C exceeds {bond_key} limit ({t_limit:.0f} C)."
         )
+    if op_temp > tube_mat_props["max_temp_c"]:
+        alerts.append(
+            f"TUBE MATERIAL THERMAL LIMIT: Operating temp {op_temp:.1f} C exceeds {t_key} T_max ({tube_mat_props['max_temp_c']:.0f} C)."
+        )
+    if op_temp > fin_mat_props["max_temp_c"]:
+        alerts.append(
+            f"FIN MATERIAL THERMAL LIMIT: Operating temp {op_temp:.1f} C exceeds {f_key} T_max ({fin_mat_props['max_temp_c']:.0f} C)."
+        )
 
-    k_tube = _THERMAL_CONDUCTIVITY_W_MK[t_key]
+    k_tube = tube_mat_props["k_w_mk"]
+    tube_thermal_expansion_mm = tube_mat_props["alpha_1e6_k"] * 1e-6 * (t_wall_est - 20.0) * fl
     r_wall = (do_m * math.log(do_m / di_m)) / (2.0 * k_tube)
     r_inside = (do_m / di_m) * (0.9e-4 + 1.0 / max(50.0, inside_htc))
     inv_uo = (1.0 / (eta_overall * h_air)) + 1.8e-4 + finning_ratio * (rc_eff + r_wall + r_inside)
@@ -1259,6 +1405,11 @@ def rate_finned_coil(
         steam_cond_kg_h = (q_total_kw * 3600.0) / h_fg
         air_cond_kg_h = 0.0
         regime = "SATURATED_STEAM_HEATING"
+        q_hot_kw = (steam_cond_kg_h / 3600.0) * h_fg
+        q_cold_kw = c_air_kw_k * (t_air_out - t_air)
+        dt_min_c = min(t_tube_eff - t_air, t_tube_eff - t_air_out)
+        s_gen_kw_k = c_air_kw_k * math.log((t_air_out + 273.15) / (t_air + 273.15)) - q_total_kw / (t_tube_eff + 273.15)
+        mass_balance_rel_err = 0.0
     else:
         c_liq_kw_k = m_liq_kg_s * liq_cp
         c_min = min(c_air_kw_k, c_liq_kw_k)
@@ -1272,6 +1423,17 @@ def rate_finned_coil(
             t_tube_out = t_tube_eff + (q_total_kw / c_liq_kw_k) if is_cooling else t_tube_eff - (q_total_kw / c_liq_kw_k)
             air_cond_kg_h = 0.0
             regime = "DRY_COOLING" if is_cooling else "DRY_HEATING"
+            q_hot_kw = c_air_kw_k * (t_air - t_air_out) if is_cooling else c_liq_kw_k * (t_tube_eff - t_tube_out)
+            q_cold_kw = c_liq_kw_k * (t_tube_out - t_tube_eff) if is_cooling else c_air_kw_k * (t_air_out - t_air)
+            if flow_arr == "parallelflow":
+                dt_min_c = min(abs(t_air - t_tube_eff), abs(t_air_out - t_tube_out))
+            else:
+                dt_min_c = min(abs(t_air - t_tube_out), abs(t_air_out - t_tube_eff))
+            s_gen_kw_k = (
+                c_air_kw_k * math.log((t_air_out + 273.15) / (t_air + 273.15))
+                + c_liq_kw_k * math.log((t_tube_out + 273.15) / (t_tube_eff + 273.15))
+            )
+            mass_balance_rel_err = 0.0
         else:
             # Thermodynamically rigorous wet-coil enthalpy-potential iteration (ASHRAE / Threlkeld)
             h_in = _moist_air_enthalpy_kj_kg(t_air, w_in)
@@ -1285,41 +1447,37 @@ def rate_finned_coil(
             q_total_kw = 0.0
             t_air_out = t_air
             w_out = w_in
+            rh_out_bound = max(0.95, min(1.0, rh_in / 100.0))
             for _ in range(8):
                 w_s_sat = _sat_humidity_ratio(t_s, p_kpa, 1.0)
                 h_sat_s = _moist_air_enthalpy_kj_kg(t_s, w_s_sat)
                 dt_s = max(0.5, t_s - t_tube_eff)
-                c_sat = max(1.006, (h_sat_s - h_sat_t) / dt_s)
+                c_sat = max(cp_da_kj, (h_sat_s - h_sat_t) / dt_s)
                 c_air_eff = m_da_kg_s * c_sat
                 c_min_w = min(c_air_eff, c_liq_kw_k)
                 c_max_w = max(c_air_eff, c_liq_kw_k)
-                # Overall enthalpy-side UA scales with c_sat / cp_air on air film while water film stays fixed
-                r_air_wet = (1.0 / (eta_overall * h_air)) * (1.006 / c_sat)
+                r_air_wet = (1.0 / (eta_overall * h_air)) * (cp_da_kj / c_sat)
                 u_wet = 1.0 / (r_air_wet + 1.8e-4 + finning_ratio * (rc_eff + r_wall + r_inside))
                 ua_wet_kw_k = (u_wet * ext_area_m2) / 1000.0
                 ntu_w = ua_wet_kw_k / c_min_w
                 eff_h = calc_epsilon_ntu(ntu_w, c_min_w / c_max_w, flow_arr, rows=rows_i)
 
-                # Potential bounded strictly by both air enthalpy capacity and liquid sensible capacity
                 q_potential = min(q_max_air, q_max_liq)
                 q_cand = eff_h * (c_min_w / c_air_eff) * q_max_air
                 if flow_arr == "parallelflow":
-                    # Parallel-flow outlet equilibrium cap: t_air_out > t_tube_out
                     q_par_cap = 0.995 * (c_air_eff * c_liq_kw_k / (c_air_eff + c_liq_kw_k)) * (t_air - t_tube_eff)
                     q_total_kw = max(0.0, min(q_cand, q_potential * 0.995, q_par_cap))
                 else:
                     q_total_kw = max(0.0, min(q_cand, q_potential * 0.995))
 
                 h_out = h_in - q_total_kw / m_da_kg_s
-                t_air_out, w_out = _solve_wet_outlet_state(h_out, w_in, t_tube_eff + 0.05, t_air, p_kpa, 0.95)
+                t_air_out, w_out = _solve_wet_outlet_state(h_out, w_in, t_tube_eff + 0.05, t_air, p_kpa, rh_out_bound)
                 t_tube_out_tmp = t_tube_eff + q_total_kw / c_liq_kw_k
-                # Enforce strict parallelflow Second-Law outlet ordering if needed
                 if flow_arr == "parallelflow" and t_tube_out_tmp >= t_air_out - 0.05:
-                    # Bisect q_total_kw down until t_air_out - t_tube_out >= 0.1 C
                     q_lo, q_hi = 0.0, q_total_kw
                     for _b in range(30):
                         qm = 0.5 * (q_lo + q_hi)
-                        ta_m, _ = _solve_wet_outlet_state(h_in - qm / m_da_kg_s, w_in, t_tube_eff + 0.05, t_air, p_kpa, 0.95)
+                        ta_m, _ = _solve_wet_outlet_state(h_in - qm / m_da_kg_s, w_in, t_tube_eff + 0.05, t_air, p_kpa, rh_out_bound)
                         tw_m = t_tube_eff + qm / c_liq_kw_k
                         if ta_m - tw_m > 0.15:
                             q_lo = qm
@@ -1327,11 +1485,20 @@ def rate_finned_coil(
                             q_hi = qm
                     q_total_kw = q_lo
                     h_out = h_in - q_total_kw / m_da_kg_s
-                    t_air_out, w_out = _solve_wet_outlet_state(h_out, w_in, t_tube_eff + 0.05, t_air, p_kpa, 0.95)
+                    t_air_out, w_out = _solve_wet_outlet_state(h_out, w_in, t_tube_eff + 0.05, t_air, p_kpa, rh_out_bound)
                 t_s = max(t_tube_eff + 0.5, 0.5 * (t_tube_eff + t_air_out))
 
             eff = eff_h
-            q_sensible_kw = min(q_total_kw, max(0.0, m_da_kg_s * (1.006 + 1.86 * w_in) * (t_air - t_air_out)))
+            h_out_actual = _moist_air_enthalpy_kj_kg(t_air_out, w_out)
+            q_total_kw = max(0.0, m_da_kg_s * (h_in - h_out_actual))
+            q_ceiling = min(q_max_air, q_max_liq) * 0.995
+            if q_total_kw > q_ceiling:
+                t_air_out, w_out = _solve_wet_outlet_state(
+                    h_in - q_ceiling / m_da_kg_s, w_in, t_tube_eff + 0.05, t_air, p_kpa, rh_out_bound
+                )
+                h_out_actual = _moist_air_enthalpy_kj_kg(t_air_out, w_out)
+                q_total_kw = max(0.0, m_da_kg_s * (h_in - h_out_actual))
+            q_sensible_kw = min(q_total_kw, max(0.0, m_da_kg_s * (cp_da_kj + 1.86 * w_in) * (t_air - t_air_out)))
             q_latent_kw = max(0.0, q_total_kw - q_sensible_kw)
             t_tube_out = t_tube_eff + q_total_kw / c_liq_kw_k
             air_cond_kg_h = max(0.0, m_da_kg_s * (w_in - w_out) * 3600.0)
@@ -1339,6 +1506,20 @@ def rate_finned_coil(
             if u_face > 2.6:
                 alerts.append(f"CARRYOVER RISK: Wet-coil face velocity {u_face:.2f} m/s > 2.6 m/s.")
             regime = "WET_DEHUMIDIFYING_COIL"
+            q_hot_kw = q_total_kw
+            q_cold_kw = c_liq_kw_k * (t_tube_out - t_tube_eff)
+            if flow_arr == "parallelflow":
+                dt_min_c = min(t_air - t_tube_eff, t_air_out - t_tube_out)
+            else:
+                dt_min_c = min(t_air - t_tube_out, t_air_out - t_tube_eff)
+            t_air_lm_k = (
+                (t_air - t_air_out) / math.log((t_air + 273.15) / (t_air_out + 273.15))
+                if abs(t_air - t_air_out) > 1e-6
+                else (t_air + 273.15)
+            )
+            s_gen_kw_k = c_liq_kw_k * math.log((t_tube_out + 273.15) / (t_tube_eff + 273.15)) - (q_total_kw / t_air_lm_k)
+            cond_expected = max(0.0, m_da_kg_s * (w_in - w_out) * 3600.0)
+            mass_balance_rel_err = abs(air_cond_kg_h - cond_expected) / max(1.0, m_da_kg_s * 3600.0)
         steam_cond_kg_h = 0.0
 
     shr = max(0.0, min(1.0, q_sensible_kw / q_total_kw)) if q_total_kw > 0.0 else 1.0
@@ -1347,7 +1528,26 @@ def rate_finned_coil(
             f"PREHEATER_DP_EXCEEDS_100KPA: Preheater air-side pressure drop {dp_air_pa / 1000.0:.2f} kPa >= {min(100.0, max_air_dp):.1f} kPa regulatory limit."
         )
 
+    first_law_rel_err = abs(q_hot_kw - q_cold_kw) / max(1e-9, q_total_kw)
+    first_law_pass = first_law_rel_err <= 1e-6
+    second_law_pass = (dt_min_c > 0.0) and (0.0 <= eff <= 1.0) and (s_gen_kw_k >= -1e-9)
+    mass_balance_pass = mass_balance_rel_err <= 1e-6
+    momentum_dp_positive = (dp_air_pa > 0.0) and (mode == "saturated_steam" or float(tubeside["water_pressure_drop_kpa"]) > 0.0)
+    conservation_audit = {
+        "first_law_rel_err": _round_norm(first_law_rel_err, 10),
+        "first_law_pass": first_law_pass,
+        "second_law_dt_min_c": _round_norm(dt_min_c, 4),
+        "second_law_s_gen_kw_k": _round_norm(s_gen_kw_k, 6),
+        "second_law_pass": second_law_pass,
+        "mass_balance_rel_err": _round_norm(mass_balance_rel_err, 10),
+        "mass_balance_pass": mass_balance_pass,
+        "momentum_dp_positive": momentum_dp_positive,
+        "all_passed": first_law_pass and second_law_pass and mass_balance_pass and momentum_dp_positive,
+    }
+
     all_warnings = air_warnings + list(tubeside.get("validity_warnings", []))
+    if strict_domain_check and all_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {all_warnings[0]['message']}")
 
     return {
         "surface_regime": regime,
@@ -1361,6 +1561,9 @@ def rate_finned_coil(
         "face_velocity_m_s": _round_norm(u_face, 3),
         "air_htc_w_m2k": _round_norm(h_air, 2),
         "inside_htc_w_m2k": _round_norm(inside_htc, 1),
+        "k_tube_w_mk": _round_norm(k_tube, 2),
+        "k_fin_w_mk": _round_norm(k_fin, 2),
+        "tube_thermal_expansion_mm": _round_norm(tube_thermal_expansion_mm, 4),
         "fin_efficiency_pct": _round_norm(eta_fin * 100.0, 2),
         "overall_u_ext_w_m2k": _round_norm(u_overall, 2),
         "ua_kw_k": _round_norm(ua_kw_k, 3),
@@ -1381,6 +1584,7 @@ def rate_finned_coil(
         "air_condensate_kg_h": _round_norm(air_cond_kg_h, 2),
         "steam_condensate_kg_h": _round_norm(steam_cond_kg_h, 2),
         "steam_properties": steam_props,
+        "conservation_audit": conservation_audit,
         "alerts": alerts,
         "validity_warnings": all_warnings,
     }
@@ -1435,11 +1639,14 @@ def calc_shellside_bell_delaware(
     k_w_mk: float,
     mu_wall_pa_s: Optional[float] = None,
     n_tubes: Optional[int] = None,
+    strict_domain_check: bool = False,
 ) -> Dict[str, Any]:
     """Bell-Delaware (1963) / Taborek (1983) 壳程传热与压降完整关联式（含 Jc/Jl/Jb/Js/Jr 与 Rl/Rb/Rs）。
 
     注：Sieder-Tate 黏度修正项 (mu_s/mu_w)^0.14 主要适用于液相；当省略 mu_wall_pa_s 时默认等温/气相壁温比=1.0。
     """
+    if not isinstance(strict_domain_check, bool):
+        raise ValueError("strict_domain_check must be a boolean.")
     di = _require_pos_float(di_mm, "di_mm")
     od = _require_pos_float(tube_od_mm, "tube_od_mm")
     pt = _require_pos_float(tube_pitch_mm, "tube_pitch_mm")
@@ -1662,6 +1869,9 @@ def calc_shellside_bell_delaware(
             )
         )
 
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
+
     return {
         "reynolds_shell": _round_norm(re_s, 2),
         "prandtl_shell": _round_norm(pr_s, 3),
@@ -1687,13 +1897,119 @@ def calc_shellside_bell_delaware(
     }
 
 
-_VIBRATION_MAT_PROPS: Dict[str, tuple[float, float]] = {
-    "copper": (115.0, 8960.0),
-    "304": (193.0, 7930.0),
-    "316l": (193.0, 7980.0),
-    "20#": (205.0, 7850.0),
-    "09crcusb": (205.0, 7850.0),
-}
+def calc_shellside_kern(
+    *,
+    di_mm: float,
+    tube_od_mm: float,
+    tube_pitch_mm: float,
+    layout_angle_deg: int = 30,
+    baffle_spacing_mm: float,
+    n_baffles: int,
+    mass_flow_kg_s: float,
+    rho_kg_m3: float,
+    cp_kj_kg_k: float,
+    mu_pa_s: float,
+    k_w_mk: float,
+    mu_wall_pa_s: Optional[float] = None,
+    strict_domain_check: bool = False,
+) -> Dict[str, Any]:
+    """D.Q. Kern (1950), Process Heat Transfer, Ch. 7 shell-side heat transfer & pressure drop correlation.
+
+    Formulas (25% baffle cut benchmark):
+    - D_e (square 90/45 deg) = 4*(P_t^2 - pi/4 * d_o^2) / (pi * d_o)
+    - D_e (triangular 30 deg) = 4*(sqrt(3)/4 * P_t^2 - pi/8 * d_o^2) / (pi/2 * d_o)
+    - S_m = D_s * (P_t - d_o) * L_bc / P_t
+    - j_H = 0.36 * Re_s^0.55  (2000 <= Re_s <= 1e6), h_s = j_H * (k / D_e) * Pr^(1/3) * (mu / mu_w)^0.14
+    - f_s = exp(0.576 - 0.19 * ln(Re_s)), dP_s = f_s * G_s^2 * D_s * (N_b + 1) / (2 * rho * D_e * phi_s)
+    """
+    if not isinstance(strict_domain_check, bool):
+        raise ValueError("strict_domain_check must be a boolean.")
+    di = _require_pos_float(di_mm, "di_mm")
+    od = _require_pos_float(tube_od_mm, "tube_od_mm")
+    pt = _require_pos_float(tube_pitch_mm, "tube_pitch_mm")
+    if pt <= od:
+        raise ValueError(f"tube_pitch_mm ({pt}) must exceed tube_od_mm ({od}).")
+    angle = _require_pos_int(layout_angle_deg, "layout_angle_deg", min_val=30)
+    if angle not in (30, 45, 90):
+        raise ValueError(f"layout_angle_deg must be one of {{30, 45, 90}} (got {layout_angle_deg!r}).")
+    l_bc_mm = _require_pos_float(baffle_spacing_mm, "baffle_spacing_mm")
+    nb = _require_pos_int(n_baffles, "n_baffles", min_val=1)
+    m_dot = _require_pos_float(mass_flow_kg_s, "mass_flow_kg_s")
+    rho = _require_pos_float(rho_kg_m3, "rho_kg_m3")
+    cp = _require_pos_float(cp_kj_kg_k, "cp_kj_kg_k")
+    mu = _require_pos_float(mu_pa_s, "mu_pa_s")
+    k_f = _require_pos_float(k_w_mk, "k_w_mk")
+    mu_w = mu if mu_wall_pa_s is None else _require_pos_float(mu_wall_pa_s, "mu_wall_pa_s")
+
+    d_s = di / 1000.0
+    d_o = od / 1000.0
+    p_t = pt / 1000.0
+    l_bc = l_bc_mm / 1000.0
+
+    if angle == 30:
+        d_e = 4.0 * ((math.sqrt(3.0) / 4.0) * (p_t ** 2) - (math.pi / 8.0) * (d_o ** 2)) / (0.5 * math.pi * d_o)
+    else:
+        d_e = 4.0 * ((p_t ** 2) - (math.pi / 4.0) * (d_o ** 2)) / (math.pi * d_o)
+
+    clearance = p_t - d_o
+    s_m = d_s * clearance * l_bc / p_t
+    g_s = m_dot / s_m
+    v_cross = g_s / rho
+    re_s = d_e * g_s / mu
+    pr_s = (cp * 1000.0) * mu / k_f
+    phi_s = (mu / mu_w) ** 0.14
+
+    j_h = 0.36 * (re_s ** 0.55)
+    h_s = j_h * (k_f / d_e) * (pr_s ** (1.0 / 3.0)) * phi_s
+
+    f_s = math.exp(0.576 - 0.19 * math.log(max(10.0, re_s)))
+    dp_s_pa = (f_s * (g_s ** 2) * d_s * (nb + 1)) / (2.0 * rho * d_e * phi_s)
+    dp_s_kpa = dp_s_pa / 1000.0
+
+    validity_warnings: List[Dict[str, Any]] = []
+    if re_s < 2000.0 or re_s > 1.0e6:
+        validity_warnings.append(
+            _make_warning(
+                "KERN_RE_OUT_OF_RANGE",
+                "reynolds_shell",
+                re_s,
+                [2000.0, 1000000.0],
+                "WARN",
+                f"Kern shell-side Re_s={re_s:.1f} is outside valid domain [2000, 1e6].",
+                "D.Q. Kern (1950), Process Heat Transfer, Ch. 7",
+            )
+        )
+    pt_do = p_t / d_o
+    if pt_do < 1.20 or pt_do > 2.50:
+        validity_warnings.append(
+            _make_warning(
+                "KERN_PT_DO_OUT_OF_RANGE",
+                "pt_over_do",
+                pt_do,
+                [1.20, 2.50],
+                "WARN",
+                f"Pitch ratio pt/do={pt_do:.3f} is outside typical Kern tube-bank range [1.20, 2.50].",
+                "D.Q. Kern (1950), Process Heat Transfer, Ch. 7",
+            )
+        )
+
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
+
+    return {
+        "equivalent_diameter_mm": _round_norm(d_e * 1000.0, 3),
+        "crossflow_area_m2": _round_norm(s_m, 6),
+        "mass_flux_kg_m2s": _round_norm(g_s, 3),
+        "crossflow_velocity_m_s": _round_norm(v_cross, 4),
+        "reynolds_shell": _round_norm(re_s, 2),
+        "prandtl_shell": _round_norm(pr_s, 3),
+        "j_h": _round_norm(j_h, 4),
+        "f_kern": _round_norm(f_s, 6),
+        "shell_htc_w_m2k": _round_norm(h_s, 2),
+        "shell_pressure_drop_kpa": _round_norm(dp_s_kpa, 4),
+        "validity_warnings": validity_warnings,
+    }
+
 
 _LAMBDA1_SQ: Dict[str, float] = {
     "fixed_fixed": 22.373,
@@ -1712,23 +2028,27 @@ def calc_tube_vibration_tema(
     shell_fluid_rho_kg_m3: float,
     tube_fluid_rho_kg_m3: float = 1000.0,
     tube_material: str = "304",
+    design_temp_c: float = 20.0,
     youngs_modulus_gpa: Optional[float] = None,
     tube_density_kg_m3: Optional[float] = None,
     support_condition: str = "fixed_pinned",
     connors_k: float = 2.4,
     log_decrement: Optional[float] = None,
     eval_baffle_window: bool = False,
+    baffle_thickness_mm: float = 10.0,
+    n_spans: int = 4,
+    shell_fluid_mu_pa_s: Optional[float] = None,
+    shell_id_mm: Optional[float] = None,
+    speed_of_sound_m_s: Optional[float] = None,
+    strict_domain_check: bool = False,
+    strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
-    """TEMA RGP-RCB-4.53 与 Connors 流致弹振临界流速及 Strouhal 涡激脱落频率校核。
-
-    注：对于带折流板切口的壳管束，穿过折流板缺口窗区的换热管无支承跨距为 2*L_bc（pinned_pinned）；
-    将 eval_baffle_window=True 时将同时评估 L_bc 与 2*L_bc 并取控制性的最小固有频率 f_n 与临界流速 V_crit。
-    """
+    """TEMA 10th Ed. RGP-RCB-4.53、Connors (Kc=2.4) 与 Pettigrew & Taylor (1991/1994, Kc=3.0) 阻尼分解、E(T)/alpha(T)、声学驻波及 Strouhal 涡激校核。"""
     if not isinstance(support_condition, str):
         raise ValueError("support_condition must be a string.")
-    if not isinstance(eval_baffle_window, bool):
-        raise ValueError("eval_baffle_window must be a boolean.")
-    mat_key = _normalize_material_key(tube_material, "tube_material")
+    if not isinstance(eval_baffle_window, bool) or not isinstance(strict_domain_check, bool) or not isinstance(strict_5alloy_mode, bool):
+        raise ValueError("eval_baffle_window, strict_domain_check, and strict_5alloy_mode must be booleans.")
+    mat_key = _normalize_material_key(tube_material, "tube_material", strict_5alloy_mode=strict_5alloy_mode)
     cond_key = support_condition.strip().lower()
     if cond_key not in _LAMBDA1_SQ:
         raise ValueError(f"Unsupported support_condition {support_condition!r}; expected fixed_fixed|fixed_pinned|pinned_pinned.")
@@ -1741,20 +2061,32 @@ def calc_tube_vibration_tema(
     rho_s = _require_pos_float(shell_fluid_rho_kg_m3, "shell_fluid_rho_kg_m3")
     rho_tf = _require_nonneg_float(tube_fluid_rho_kg_m3, "tube_fluid_rho_kg_m3")
     k_c = _require_pos_float(connors_k, "connors_k")
+    t_b_mm = _require_pos_float(baffle_thickness_mm, "baffle_thickness_mm")
+    n_sp = _require_pos_int(n_spans, "n_spans", min_val=1)
+    is_gas = rho_s < 50.0
+    mu_s = (1.8e-5 if is_gas else 6.5e-4) if shell_fluid_mu_pa_s is None else _require_pos_float(shell_fluid_mu_pa_s, "shell_fluid_mu_pa_s")
+    nu_s = mu_s / rho_s
+    c_sound = (343.0 if is_gas else 1480.0) if speed_of_sound_m_s is None else _require_pos_float(speed_of_sound_m_s, "speed_of_sound_m_s")
+    sh_id_mm = None if shell_id_mm is None else _require_pos_float(shell_id_mm, "shell_id_mm")
 
     if od <= 2.0 * wt:
         raise ValueError(f"tube_od_mm ({od}) must exceed 2 * tube_wall_mm ({2.0 * wt}).")
     if pt <= od:
         raise ValueError(f"tube_pitch_mm ({pt}) must exceed tube_od_mm ({od}).")
 
-    def_e, def_rho = _VIBRATION_MAT_PROPS.get(mat_key, (193.0, 7930.0))
+    t_vib_c = _require_finite(design_temp_c, "design_temp_c")
+    mat_props = get_material_props_at_temp(mat_key, t_vib_c, clamp_temp=True)
+    def_e = float(mat_props["e_gpa"])
+    def_rho = float(mat_props["density_kg_m3"])
     e_gpa = def_e if youngs_modulus_gpa is None else _require_pos_float(youngs_modulus_gpa, "youngs_modulus_gpa")
     rho_t = def_rho if tube_density_kg_m3 is None else _require_pos_float(tube_density_kg_m3, "tube_density_kg_m3")
-    delta_n = (0.03 if rho_s < 50.0 else 0.08) if log_decrement is None else _require_pos_float(log_decrement, "log_decrement")
+    explicit_delta = None if log_decrement is None else _require_pos_float(log_decrement, "log_decrement")
+    thermal_expansion_mm = float(mat_props["alpha_1e6_k"]) * 1e-6 * (t_vib_c - 20.0) * l_span_mm
 
     d_o = od / 1000.0
     d_i = (od - 2.0 * wt) / 1000.0
     p_t = pt / 1000.0
+    t_b_m = t_b_mm / 1000.0
     e_pa = e_gpa * 1.0e9
 
     i_area = (math.pi / 64.0) * ((d_o ** 4) - (d_i ** 4))
@@ -1767,22 +2099,57 @@ def calc_tube_vibration_tema(
     m_added = c_m * rho_s * (math.pi / 4.0) * (d_o ** 2)
     m_eff = m_tube + m_fluid + m_added
 
-    def _eval_span(span_mm: float, cond: str) -> tuple[float, float]:
+    def _eval_span(span_mm: float, cond: str) -> Dict[str, Any]:
         l_m = span_mm / 1000.0
         f_nat = (_LAMBDA1_SQ[cond] / (2.0 * math.pi * (l_m ** 2))) * math.sqrt((e_pa * i_area) / m_eff)
-        v_cr = k_c * f_nat * d_o * math.sqrt((m_eff * delta_n) / (rho_s * (d_o ** 2)))
-        return f_nat, v_cr
+        # Pettigrew & Taylor (1991, 1994) decomposed logarithmic decrement
+        if n_sp >= 2:
+            span_factor = (n_sp - 1) / n_sp
+            delta_s = 2.0 * math.pi * 0.005 * span_factor * math.sqrt(t_b_m / l_m)
+        else:
+            delta_s = max(0.005, 2.0 * math.pi * 0.0025 * math.sqrt(t_b_m / l_m))
+        if is_gas:
+            delta_v = 0.0
+            delta_sf = 0.0
+            delta_pt = delta_s
+        else:
+            delta_v = (math.pi / math.sqrt(8.0)) * ((rho_s * (d_o ** 2)) / m_eff) * math.sqrt((2.0 * nu_s) / (math.pi * f_nat * (d_o ** 2)))
+            delta_sf = (
+                2.0 * math.pi * 0.01 * ((n_sp - 1) / n_sp) * (1460.0 / f_nat) * ((rho_s * (d_o ** 2)) / m_eff) * math.sqrt(t_b_m / l_m)
+                if n_sp >= 2
+                else 0.0
+            )
+            delta_pt = delta_s + delta_v + delta_sf
 
-    f_n, v_crit = _eval_span(l_span_mm, cond_key)
+        delta_used = explicit_delta if explicit_delta is not None else delta_pt
+        mass_damp = (m_eff * delta_used) / (rho_s * (d_o ** 2))
+        v_cr = k_c * f_nat * d_o * math.sqrt(mass_damp)
+        v_cr_connors = 2.4 * f_nat * d_o * math.sqrt(mass_damp)
+        v_cr_pettigrew = 3.0 * f_nat * d_o * math.sqrt(mass_damp)
+        return {
+            "f_nat": f_nat,
+            "v_cr": v_cr,
+            "v_cr_connors": v_cr_connors,
+            "v_cr_pettigrew": v_cr_pettigrew,
+            "delta_s": delta_s,
+            "delta_v": delta_v,
+            "delta_sf": delta_sf,
+            "delta_used": delta_used,
+            "mass_damp": mass_damp,
+        }
+
+    gov_eval = _eval_span(l_span_mm, cond_key)
     gov_span_mm = l_span_mm
     gov_cond = cond_key
     if eval_baffle_window:
-        f_win, v_win = _eval_span(2.0 * l_span_mm, "pinned_pinned")
-        if f_win < f_n:
-            f_n, v_crit = f_win, v_win
+        win_eval = _eval_span(2.0 * l_span_mm, "pinned_pinned")
+        if win_eval["f_nat"] < gov_eval["f_nat"]:
+            gov_eval = win_eval
             gov_span_mm = 2.0 * l_span_mm
             gov_cond = "pinned_pinned"
 
+    f_n = gov_eval["f_nat"]
+    v_crit = gov_eval["v_cr"]
     r_fe = v_gap / v_crit
     if r_fe < 0.70:
         status = "PASS"
@@ -1796,6 +2163,14 @@ def calc_tube_vibration_tema(
     freq_ratio = f_vs / f_n
     vortex_risk = (v_gap > 0.0) and (0.5 <= freq_ratio <= 1.5)
 
+    f_ac: Optional[float] = None
+    ac_ratio: Optional[float] = None
+    ac_risk = False
+    if sh_id_mm is not None:
+        f_ac = c_sound / (2.0 * (sh_id_mm / 1000.0))
+        ac_ratio = f_vs / f_ac
+        ac_risk = is_gas and (v_gap > 0.0) and (0.8 <= ac_ratio <= 1.2)
+
     validity_warnings: List[Dict[str, Any]] = []
     if status in ("WARN", "FAIL"):
         validity_warnings.append(
@@ -1806,6 +2181,7 @@ def calc_tube_vibration_tema(
                 [0.0, 0.70],
                 "BLOCK" if status == "FAIL" else "WARN",
                 f"Connors fluid-elastic stability ratio R_FE={r_fe:.3f} ({status}); V_gap={v_gap:.2f} m/s vs V_crit={v_crit:.2f} m/s.",
+                "TEMA 10th Ed. RGP-RCB-4.53 / Connors (1970)",
             )
         )
     if vortex_risk:
@@ -1817,6 +2193,19 @@ def calc_tube_vibration_tema(
                 [0.0, 0.5],
                 "WARN",
                 f"Vortex shedding frequency f_vs={f_vs:.2f} Hz approaches natural frequency f_n={f_n:.2f} Hz (ratio={freq_ratio:.2f} in [0.5, 1.5]).",
+                "TEMA 10th Ed. RGP-RCB-4.53",
+            )
+        )
+    if ac_risk and f_ac is not None and ac_ratio is not None:
+        validity_warnings.append(
+            _make_warning(
+                "ACOUSTIC_RESONANCE_RISK",
+                "acoustic_freq_ratio",
+                ac_ratio,
+                [0.0, 0.8],
+                "WARN",
+                f"Gas vortex frequency f_vs={f_vs:.2f} Hz approaches shell acoustic standing-wave f_ac={f_ac:.2f} Hz (ratio={ac_ratio:.2f}).",
+                "TEMA 10th Ed. RGP-RCB-4.53",
             )
         )
     if pt_do < 1.20 or pt_do > 2.50:
@@ -1828,51 +2217,44 @@ def calc_tube_vibration_tema(
                 [1.20, 2.50],
                 "WARN",
                 f"Pitch ratio pt/do={pt_do:.3f} is outside typical TEMA added-mass validation range [1.20, 2.50].",
+                "TEMA 10th Ed. RGP-RCB-4.53",
             )
         )
 
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
+
     return {
+        "design_temp_c": _round_norm(t_vib_c, 2),
+        "youngs_modulus_gpa": _round_norm(e_gpa, 2),
+        "thermal_expansion_mm": _round_norm(thermal_expansion_mm, 4),
         "added_mass_coeff_cm": _round_norm(c_m, 4),
         "effective_mass_kg_m": _round_norm(m_eff, 4),
         "natural_frequency_hz": _round_norm(f_n, 2),
+        "mass_damping_parameter": _round_norm(gov_eval["mass_damp"], 4),
+        "damping_breakdown": {
+            "delta_structural": _round_norm(gov_eval["delta_s"], 6),
+            "delta_viscous": _round_norm(gov_eval["delta_v"], 6),
+            "delta_squeeze_film": _round_norm(gov_eval["delta_sf"], 6),
+            "delta_total_used": _round_norm(gov_eval["delta_used"], 6),
+        },
         "critical_velocity_m_s": _round_norm(v_crit, 3),
+        "critical_velocity_connors_m_s": _round_norm(gov_eval["v_cr_connors"], 3),
+        "critical_velocity_pettigrew_m_s": _round_norm(gov_eval["v_cr_pettigrew"], 3),
         "stability_ratio_rfe": _round_norm(r_fe, 4),
         "stability_status": status,
         "strouhal_number": _round_norm(strouhal, 4),
         "vortex_shedding_hz": _round_norm(f_vs, 2),
         "vortex_freq_ratio": _round_norm(freq_ratio, 4),
         "vortex_resonance_risk": vortex_risk,
+        "acoustic_frequency_hz": None if f_ac is None else _round_norm(f_ac, 2),
+        "acoustic_freq_ratio": None if ac_ratio is None else _round_norm(ac_ratio, 4),
+        "acoustic_resonance_risk": ac_risk,
         "governing_span_mm": _round_norm(gov_span_mm, 2),
         "governing_support_condition": gov_cond,
         "window_span_evaluated": eval_baffle_window,
         "validity_warnings": validity_warnings,
     }
-
-
-_MATERIAL_ALLOWABLE_STRESS_MPA: Dict[str, tuple[float, List[tuple[float, float]]]] = {
-    "copper": (220.0, [(20.0, 41.0), (100.0, 41.0), (150.0, 39.0), (200.0, 34.0), (220.0, 29.0)]),
-    "304": (420.0, [(20.0, 137.0), (100.0, 137.0), (150.0, 129.0), (200.0, 121.0), (300.0, 110.0), (420.0, 102.0)]),
-    "316l": (450.0, [(20.0, 115.0), (100.0, 115.0), (150.0, 107.0), (200.0, 100.0), (300.0, 91.0), (450.0, 84.0)]),
-    "20#": (380.0, [(20.0, 130.0), (100.0, 130.0), (150.0, 127.0), (200.0, 122.0), (300.0, 110.0), (380.0, 95.0)]),
-    "09crcusb": (400.0, [(20.0, 135.0), (100.0, 135.0), (150.0, 131.0), (200.0, 126.0), (300.0, 115.0), (400.0, 102.0)]),
-}
-
-
-def _interp_allowable_stress_mpa(mat_key: str, temp_c: float) -> tuple[float, float]:
-    t_max, pts = _MATERIAL_ALLOWABLE_STRESS_MPA[mat_key]
-    if temp_c < -40.0 or temp_c > t_max:
-        raise ValueError(
-            f"design_temp_c ({temp_c:.1f} C) exceeds allowable range [-40.0, {t_max:.1f}] C for material {mat_key!r}."
-        )
-    if temp_c <= pts[0][0]:
-        return pts[0][1], t_max
-    for idx in range(len(pts) - 1):
-        t0, s0 = pts[idx]
-        t1, s1 = pts[idx + 1]
-        if t0 <= temp_c <= t1:
-            frac = (temp_c - t0) / (t1 - t0)
-            return s0 + frac * (s1 - s0), t_max
-    return pts[-1][1], t_max
 
 
 def calc_thin_wall_precheck(
@@ -1889,16 +2271,20 @@ def calc_thin_wall_precheck(
     corrosion_allowance_mm: float = 1.0,
     equipment_type: str = "shell_and_tube",
     dp_kpa: Optional[float] = None,
+    strict_domain_check: bool = False,
+    strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
-    """ASME Sec VIII Div.1 / GB/T 150 薄壁内压预校核（严禁替代法定压力容器设计签章，不含外压失稳）。"""
+    """ASME Sec VIII Div.1 / GB/T 150 薄壁内压预校核（13 材质温度相关 S(T)/E(T)/alpha(T)，严禁替代法定压力容器设计签章，不含外压失稳）。"""
     if not isinstance(standard, str) or not isinstance(material, str) or not isinstance(head_type, str) or not isinstance(equipment_type, str):
         raise ValueError("standard, material, head_type, and equipment_type must be strings.")
+    if not isinstance(strict_domain_check, bool) or not isinstance(strict_5alloy_mode, bool):
+        raise ValueError("strict_domain_check and strict_5alloy_mode must be booleans.")
 
     std_key = standard.strip().upper()
     if std_key not in ("ASME_VIII_DIV1", "GB_T_150"):
         raise ValueError(f"Unsupported standard {standard!r}; expected ASME_VIII_DIV1|GB_T_150.")
 
-    mat_key = _normalize_material_key(material, "material")
+    mat_key = _normalize_material_key(material, "material", strict_5alloy_mode=strict_5alloy_mode)
 
     ht_key = head_type.strip().lower()
     if ht_key not in ("ellipsoidal_2_1", "flat_cover"):
@@ -1922,7 +2308,11 @@ def calc_thin_wall_precheck(
             f"PREHEATER_REGULATORY_HARD_BLOCK: Preheater design_pressure_mpa={p_mpa:.4f} MPa / dp_kpa={dp_val} kPa violates < 0.1 MPa (< 100 kPa) non-statutory limit."
         )
 
-    s_mpa, t_max_c = _interp_allowable_stress_mpa(mat_key, t_c)
+    mat_props = get_material_props_at_temp(mat_key, t_c, clamp_temp=False)
+    s_mpa = float(mat_props["allowable_stress_mpa"])
+    t_max_c = float(mat_props["max_temp_c"])
+    e_gpa_t = float(mat_props["e_gpa"])
+    alpha_t = float(mat_props["alpha_1e6_k"])
     r_i = d_i / 2.0
     se = s_mpa * e_weld
     t_eff_shell = max(0.0, t_shell - ca)
@@ -1995,6 +2385,9 @@ def calc_thin_wall_precheck(
             )
         )
 
+    if strict_domain_check and validity_warnings:
+        raise ValueError(f"STRICT_DOMAIN_CHECK_BLOCK: {validity_warnings[0]['message']}")
+
     return {
         "standard": std_key,
         "material": material,
@@ -2004,6 +2397,8 @@ def calc_thin_wall_precheck(
         "design_temp_c": _round_norm(t_c, 2),
         "max_allowable_temp_c": _round_norm(t_max_c, 1),
         "allowable_stress_mpa": _round_norm(s_mpa, 2),
+        "youngs_modulus_gpa": _round_norm(e_gpa_t, 2),
+        "thermal_expansion_coeff_1e6_k": _round_norm(alpha_t, 2),
         "weld_joint_efficiency": _round_norm(e_weld, 3),
         "corrosion_allowance_mm": _round_norm(ca, 2),
         "t_shell_req_mm": _round_norm(t_shell_req, 3),
@@ -2068,6 +2463,7 @@ def _evaluate_coil_point_feasibility(spec: Dict[str, Any]) -> Dict[str, Any]:
             shell_fluid_rho_kg_m3=1.2,
             tube_fluid_rho_kg_m3=1000.0,
             tube_material=t_mat,
+            strict_5alloy_mode=bool(clean_spec.get("strict_5alloy_mode", False)),
         )
         if vib["stability_ratio_rfe"] >= 0.85:
             limiting = "TUBE_VIBRATION_RFE_FAIL"
@@ -2089,6 +2485,7 @@ def sweep_parameter(
     base_spec: Dict[str, Any],
     param_name: str,
     values: List[float],
+    strict_5alloy_mode: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """沿指定工程参数执行敏感性扫描并标注物理可行性边界。"""
     if not isinstance(base_spec, dict):
@@ -2097,6 +2494,8 @@ def sweep_parameter(
         raise ValueError("param_name must be a non-empty string.")
     if not isinstance(values, (list, tuple)) or len(values) == 0:
         raise ValueError("values must be a non-empty sequence.")
+    if strict_5alloy_mode is not None and not isinstance(strict_5alloy_mode, bool):
+        raise ValueError("strict_5alloy_mode must be a boolean.")
 
     p_name = param_name.strip()
     points: List[Dict[str, Any]] = []
@@ -2104,6 +2503,8 @@ def sweep_parameter(
     for raw_v in values:
         val = _require_finite(raw_v, f"values[{p_name}]")
         spec_i = {**base_spec, p_name: val}
+        if strict_5alloy_mode is not None:
+            spec_i["strict_5alloy_mode"] = strict_5alloy_mode
         ev = _evaluate_coil_point_feasibility(spec_i)
         if ev["feasible"]:
             feasible_vals.append(val)

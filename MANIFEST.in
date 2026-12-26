@@ -1,0 +1,17 @@
+include README.md
+include LICENSE
+include CHANGELOG.md
+include pyproject.toml
+include package.json
+recursive-include src/open_hx/data *.json
+recursive-include web/js *.mjs
+include web/index.html
+include web/app.js
+include web/styles.css
+include web/telemetry.html
+recursive-include tests *.py *.mjs
+prune web/assets
+prune docs/assets
+prune scripts
+prune .github
+global-exclude __pycache__ *.py[cod] .DS_Store

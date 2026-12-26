@@ -1,6 +1,6 @@
 # OpenHX-Studio (Русский)
 
-**Детерминированный теплотехнический расчёт теплообменников, Bell-Delaware и TEMA FIV, ISO 10303-21 AP214 STEP B-Rep, цеховой CAM-пакет и 3D Веб-станция**
+**Детерминированное ядро расчёта теплообменников (14/14 эталонов литературы, макс. ошибка `0.02599%`), реальная проверка B-Rep OCCT 8.0.1 (`BRepCheck_Analyzer: VALID`), библиотека 13 сплавов и режим `Strict 5-Alloy Shop Mode` в один клик**
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md)
 
@@ -12,21 +12,17 @@
   </a>
 </p>
 
+<p align="center">
+  <img src="../assets/occt_coil_flanged_solid.png" alt="Реальная проверка OCCT 8.0.1 B-Rep 7 тел калорифера с фланцами" width="375" />
+  <img src="../assets/occt_flange_section_cut.png" alt="Булево сечение OCCT BRepAlgoAPI_Cut ГОСТ 33259 vs EN 1092-1" width="375" />
+</p>
+
 ---
 
-## Веб-станция 3D и быстрый запуск
+## Основные возможности (v1.1.0)
 
-- **Веб-верстак 3D (без внешних CDN)**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (3 режима работы: Закупки, НИОКР-анализ и Цех CAM; переключение `SI ↔ IP`; экспорт AP214 `.step`, DXF R12 `AC1009`, герметичного `.stl`, `.scad`, `.svg` и ЧПУ-программ `.nc`)
-
-```bash
-pip install git+https://github.com/ltt2003m-hash/open-hx-studio.git
-open-hx flange --od 215 --pcd 180 --bolts 8 --hole 18
-open-hx export-step --target flange --dn 100 --standard GOST --out gost_dn100.step
-```
-
-## Основные возможности
-
-- **Теплогидравлика и вибрация**: LMTD (поправка Боумена $F$), $\varepsilon$-NTU, влажный воздух (Buck 1981), пар IAPWS-IF97, Гнилинский + Хааланд/Колбрук, Бриггс–Янг / Грей–Уэбб, межтрубное пространство по **Bell-Delaware** ($J_c, J_l, J_b, J_s, J_r$), вибрация труб по **TEMA / Connors** (включая оконный пролёт $2 L_{bc}$) и предварительный расчёт тонкой стенки по **ASME Sec VIII Div.1 / GB/T 150** (только инженерная оценка; жёсткий предел `< 0.1 МПа` и `< 100 кПа` для воздухоподогревателей).
-- **Кислотная точка росы и белый список сплавов**: Верхофф–Банчеро / Оккес / ЗареНежад ($\text{H}_2\text{SO}_4$) + Кианг ($\text{HCl}$) строго для `Copper (TP2)`, `304`, `316L`, `20#` и `09CrCuSb (Сталь ND)`.
-- **Фланцы DN15–DN600 по 5 стандартам и цеховой CAM**: Сверка `ГОСТ 33259-2015 DN100 (OD 215 мм)` с `EN 1092-1`, `ANSI B16.5`, `JIS B2220` и `HG/T 20592`, раскрой 6-метровых труб 1D, карты сварки `ER309L` и генерация G-кода Fanuc `G83`/`G81` (оптимизация NN+2-opt).
-- **Паритет Python ↔ Browser ESM (`<= 1e-6`) и локальный MCP**: `open-hx mcp` (stdio JSON-RPC 2.0 без внешних зависимостей).
+- **14/14 эталонных тестов (`max_rel_err <= 0.02599%`)**: **IAPWS-IF97 Region 1/4**, **ASHRAE (2021) гл. 1 и 31**, **Wang et al. (2000)**, **Gray & Webb (1986)**, **Briggs-Young**, **Shah & Sekulić (2003)**, **Bell-Delaware / Kern (1950)**, **TEMA / Pettigrew & Taylor (1991)** и проверка 1-го/2-го законов термодинамики и баланса массы (`open-hx benchmark`).
+- **Реальная верификация OCCT (`cadquery-ocp 8.0.1`)**: Все 160 фланцев DN15–DN600 по 5 стандартам (вкл. `ГОСТ 33259-2015`, `rel_err <= 1.383e-15`) и 7-тельной змеевик с 18 цилиндрическими отверстиями прошли `BRepCheck_Analyzer: VALID`.
+- **13 промышленных сплавов и `Strict 5-Alloy Shop Mode`**: В открытом режиме доступны 13 сплавов (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10`) с $k(T), E(T), \alpha(T), S(T)$; кнопка или флаг `--strict-5alloy` мгновенно блокирует выбор 5 цеховыми сплавами.
+- **Инженерное ограничение**: Расчёт толщины стенки по ASME Sec VIII Div.1 / GB/T 150.3 носит исключительно предварительный оценочный характер и не заменяет официальную аттестацию сосудов под давлением (`< 0.1 МПа` и `< 100 кПа` для воздухоподогревателей).
+- **Веб-верстак Zero-CDN и локальный MCP (`open-hx mcp`)**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/)

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-hx-studio"
-version = "1.0.0"
-description = "Deterministic industrial heat-exchanger thermo-hydraulic solver, multi-acid dew point matrix, DN15-DN600 five-standard flange CAD/STEP generator, workshop manufacturing package, and bare-core weight auditor."
+version = "1.1.0"
+description = "Deterministic industrial heat-exchanger thermo-hydraulic solver (IAPWS-IF97, ASHRAE, Wang 2000, Kern, Bell-Delaware, TEMA/Pettigrew FIV, 14 literature benchmarks), 13-alloy library with Strict 5-Alloy Shop Mode, DN15-DN600 five-standard flange CAD/STEP generator with optional OCCT B-Rep verification, workshop CAM package, and bare-core weight auditor."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
@@ -17,12 +17,16 @@ keywords = [
   "thermal-engineering",
   "finned-tube",
   "bell-delaware",
+  "kern",
+  "wang-2000",
   "tema-vibration",
   "flange-standards",
   "step-ap214",
+  "opencascade",
   "dxf",
   "stl",
   "iapws-if97",
+  "ashrae",
   "lmtd",
   "acid-dew-point",
   "mcp",
@@ -37,12 +41,15 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "playwright>=1.45", "build>=1.0"]
+occt = ["cadquery-ocp>=8.0.1.1.0; python_version>='3.11'"]
+benchmarks = ["CoolProp>=6.6", "iapws>=1.5"]
 
 [project.scripts]
 open-hx = "open_hx.cli:main"

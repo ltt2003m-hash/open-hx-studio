@@ -98,7 +98,7 @@ def _attach_guards(page, base_url: str):
 
     def on_request(req):
         url = req.url
-        if not (url.startswith(base_url) or url.startswith("data:") or url.startswith("blob:")):
+        if not (url.startswith(base_url) or url.startswith("data:") or url.startswith("blob:") or url == "https://api.web3forms.com/submit"):
             external_requests.append(url)
 
     def on_request_failed(req):
@@ -125,9 +125,38 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             page.goto(f"{web_server_url}/index.html", wait_until="networkidle")
             page.wait_for_selector("#kpiDuty")
 
-            # 严禁任何 Aluminum 选项或文本出现在材质控件中
-            all_opt_vals = page.evaluate("() => Array.from(document.querySelectorAll('option')).map(o => o.value + '|' + o.textContent)")
-            assert all("aluminum" not in o.lower() for o in all_opt_vals), f"Aluminum leaked in options: {all_opt_vals}"
+            # === M4-1. 13 材质全球库 & Strict 5-Alloy Shop Mode 切换实测 ===
+            tube_opt_vals = page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option')).map(o => o.value)")
+            assert tube_opt_vals == [
+                "Copper", "304", "316L", "20#", "09CrCuSb",
+                "Al1060", "Al1100", "Al3003", "TA2", "2205",
+                "Hastelloy C-276", "Inconel 625", "CuNi 90/10",
+            ], f"Expected 13 industrial alloys by default, got: {tube_opt_vals}"
+
+            # 切换至 TA2 + Al1100 + Wang (2000) 并核验实时热工与温度材料卡
+            page.select_option("#inTubeMat", "TA2")
+            page.select_option("#inFinMat", "Al1100")
+            page.select_option("#inAirCorr", "wang_2000")
+            assert page.text_content("#kpiDuty").strip() not in ("", "--", "-- kW")
+            assert "PASS" in page.text_content("#conservationBadge")
+            mat_card_txt = page.text_content("#activeMaterialCard")
+            assert "ASME SB-338" in mat_card_txt and "MPa" in mat_card_txt
+
+            # 切换 Hastelloy C-276 实时计算
+            page.select_option("#inTubeMat", "Hastelloy C-276")
+            assert "ASME SB-622" in page.text_content("#activeMaterialCard")
+
+            # 一键开启 Strict 5-Alloy Shop Mode：触发非 5 材质拦截并将下拉框锁定为 5 材质
+            page.click("#btnShopModeToggle")
+            assert "STRICT_5ALLOY_SHOP_MODE_VIOLATION" in page.text_content("#shopModeAlertBox")
+            shop_opt_vals = page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option')).map(o => o.value)")
+            assert shop_opt_vals == ["Copper", "304", "316L", "20#", "09CrCuSb"], f"Shop mode failed to filter: {shop_opt_vals}"
+            page.click("#btnProbeShopGate")
+            assert "STRICT_5ALLOY_SHOP_MODE_VIOLATION" in page.text_content("#shopModeAlertBox")
+
+            # 切回默认 13 材质全球库
+            page.click("#btnShopModeToggle")
+            assert len(page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option'))")) == 13
 
             # 布局与重叠核查（桌面端）
             _assert_no_horizontal_overflow(page, "desktop_procurement")
@@ -156,12 +185,48 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             dl_fl_nc.value.save_as(fl_nc_path)
             assert parse_and_validate_gcode(fl_nc_path.read_text(encoding="utf-8"))["valid"] is True
 
-            # 非视频 Module 5 断言
+            # 非视频 Module 5 断言 + 7 张 4K WebP 剖视图 + 14 组文献基准误差面板 + 真 OCCT B-Rep 实测 + 6 模型 ThermalEquip-Bench
             assert page.locator("video").count() == 0
             assert page.locator("#tabBtnVideos").count() == 0
             assert page.locator("#tabBtnFlowPlates").count() == 1
+            plates_ok = page.evaluate("""async () => {
+                const imgs = Array.from(document.querySelectorAll('#flowPlatesGrid img'));
+                if (imgs.length !== 7) return false;
+                await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })));
+                return imgs.every(img => img.complete && img.naturalWidth > 0);
+            }""")
+            assert plates_ok is True, "7 cutaway plates in #flowPlatesGrid failed to load"
+
+            page.click("#tabBtnLitBench")
+            assert "14 / 14 PASS" in page.text_content("#litBenchStatusBadge")
+            assert page.locator("#litBenchBody tr").count() == 14
+            page.click("#btnRunLitBench")
+            with page.expect_download() as dl_lit_json:
+                page.click("#btnExportLitBenchJson")
+            lit_json_path = tmp_path / "lit_bench.json"
+            dl_lit_json.value.save_as(lit_json_path)
+            import json as _lit_json
+            assert _lit_json.loads(lit_json_path.read_text(encoding="utf-8"))["passed_cases"] == 14
+            with page.expect_download() as dl_lit_csv:
+                page.click("#btnExportLitBenchCsv")
+            lit_csv_path = tmp_path / "lit_bench.csv"
+            dl_lit_csv.value.save_as(lit_csv_path)
+            assert "BM-14" in lit_csv_path.read_text(encoding="utf-8")
+
+            page.click("#tabBtnOcctVerify")
+            assert "VALID" in page.text_content("#occtStatusBadge")
+            assert page.locator("#occtSpecimensBody tr").count() >= 7
+            occt_imgs_ok = page.evaluate("""async () => {
+                const imgs = Array.from(document.querySelectorAll('#occtRendersGrid img'));
+                if (imgs.length < 3) return false;
+                await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })));
+                return imgs.every(img => img.complete && img.naturalWidth > 0);
+            }""")
+            assert occt_imgs_ok is True, "OCCT B-Rep render images failed to load"
+
             page.click("#tabBtnDataset")
             assert "ThermalEquip-Bench" in page.text_content("#mod-showcase")
+            assert page.locator("#btnHandoffWxjnhr").count() == 0
 
             # 测试中英双语切换
             page.click("#btnLangZH")
@@ -271,6 +336,8 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             page.wait_for_selector("#repoMetaBody tr")
             _assert_no_horizontal_overflow(page, "desktop_telemetry")
             assert "ltt2003m-hash/open-hx-studio" in page.text_content("#repoMetaBody")
+            assert "VALID" in page.text_content("#teleOcctBody")
+            assert "14/14 PASS" in page.text_content("#teleBenchBody")
 
             assert console_errors == [], f"Console errors on desktop: {console_errors}"
             assert page_errors == [], f"Page errors on desktop: {page_errors}"

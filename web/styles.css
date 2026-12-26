@@ -807,6 +807,105 @@ h3 {
   display: block;
 }
 
+/* M4: Shop Mode Toggle, 13-Material Cards, Literature Benchmarks & OCCT B-Rep Panels */
+.shop-mode-btn {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.12);
+  color: #a7f3d0;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 6px 10px;
+}
+
+.shop-mode-btn.shop-active {
+  border-color: var(--amber);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3);
+}
+
+.shop-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.shop-mode-bar.shop-active {
+  border-color: rgba(245, 158, 11, 0.6);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.mat-prop-card {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: rgba(8, 13, 20, 0.72);
+}
+
+.mat-prop-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mat-prop-cell {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 0;
+}
+
+.mat-prop-cell .lbl {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.mat-prop-cell .val {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  word-break: break-word;
+}
+
+.occt-verify-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.occt-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.btn-xs {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-family: var(--mono);
+  border-radius: 5px;
+}
+
 footer {
   border-top: 1px solid var(--border);
   margin-top: 30px;
@@ -819,10 +918,12 @@ footer {
   .verdict-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .video-grid-3 {
+  .video-grid-3,
+  .occt-grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .form-grid-3 {
+  .form-grid-3,
+  .mat-prop-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -851,6 +952,8 @@ footer {
   .form-grid-3,
   .verdict-grid,
   .video-grid-3,
+  .occt-grid-3,
+  .mat-prop-grid,
   .kpi-strip {
     grid-template-columns: minmax(0, 1fr);
   }

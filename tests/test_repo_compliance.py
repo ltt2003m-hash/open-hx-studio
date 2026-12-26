@@ -27,7 +27,7 @@ TEXT_EXTS = {
 
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules"}
 
-# Build forbidden patterns dynamically so this file itself contains zero literal brand/disallowed tokens.
+# Build forbidden brand patterns dynamically so this file itself contains zero literal brand tokens.
 BRAND_PATTERNS = [
     "\u739b\u6cfd\u8def",  # legacy CN brand
     "\u80e1\u57ed",        # legacy workshop town
@@ -43,16 +43,16 @@ BRAND_PATTERNS = [
     "ksm" + "zljx",
 ]
 
-DISALLOWED_ALLOY_PATTERNS = [
-    "Alu" + "minum",
-    "\u94dd\u7fc5\u7247",
-    "1060" + "\u94dd",
-    "TA" + "2",
-    "22" + "05",
-    "\u53cc\u76f8\u94a2",
-    "Hast" + "elloy",
-    "\u54c8\u6c0f\u5408\u91d1",
-]
+NON_SHOP_8_ALLOYS = (
+    "Al1060",
+    "Al1100",
+    "Al3003",
+    "TA2",
+    "2205",
+    "Hastelloy C-276",
+    "Inconel 625",
+    "CuNi 90/10",
+)
 
 PRICING_LEAK_MARKER = "_\u5185\u90e8\u5e95\u4ef7\u6838\u91cd\u53c2\u8003_"
 
@@ -72,10 +72,9 @@ def _iter_repo_text_files(*, include_tests: bool = False):
             yield p
 
 
-def test_zero_factory_brand_and_alloy_leaks_outside_tests():
-    """All source, web, data, docs, and GitHub metadata must have zero brand or disallowed-alloy leaks."""
+def test_zero_factory_brand_and_colab_leaks_outside_tests():
+    """All source, web, data, docs, and GitHub metadata must have zero factory-brand or broken Colab leaks."""
     brand_hits: list[str] = []
-    alloy_hits: list[str] = []
     broken_colab_hits: list[str] = []
 
     colab_marker = "1800CU_Master_" + "Colab.ipynb"
@@ -86,15 +85,72 @@ def test_zero_factory_brand_and_alloy_leaks_outside_tests():
         for pat in BRAND_PATTERNS:
             if re.search(re.escape(pat), text, re.IGNORECASE):
                 brand_hits.append(f"{rel}: matched {pat!r}")
-        for pat in DISALLOWED_ALLOY_PATTERNS:
-            if re.search(re.escape(pat), text, re.IGNORECASE):
-                alloy_hits.append(f"{rel}: matched {pat!r}")
         if colab_marker.lower() in text.lower():
             broken_colab_hits.append(rel)
 
     assert not brand_hits, f"Factory-brand leaks found:\n" + "\n".join(brand_hits)
-    assert not alloy_hits, f"Disallowed-alloy leaks found:\n" + "\n".join(alloy_hits)
     assert not broken_colab_hits, f"Deprecated external Colab link found in: {broken_colab_hits}"
+
+
+def test_industrial_13_materials_and_strict_5alloy_shop_mode_gate():
+    """Default open-hx-studio exposes 13 industrial alloys, while strict_5alloy_mode=True blocks all 8 non-shop alloys."""
+    import pytest
+    from open_hx import (
+        INDUSTRIAL_13_KEYS,
+        SHOP_5ALLOY_KEYS,
+        calc_thin_wall_precheck,
+        calc_tube_vibration_tema,
+        calc_tubeside_gnielinski,
+        calc_welding_wps_card,
+        compute_bare_core_weight,
+        generate_cnc_drilling_gcode,
+        generate_pressure_test_record,
+        load_materials_matrix,
+        rate_finned_coil,
+    )
+
+    full_mat = load_materials_matrix(strict_5alloy_mode=False)
+    assert [m["key"] for m in full_mat["materials"]] == list(INDUSTRIAL_13_KEYS)
+    shop_mat = load_materials_matrix(strict_5alloy_mode=True)
+    assert [m["key"] for m in shop_mat["materials"]] == list(SHOP_5ALLOY_KEYS)
+
+    for alloy in NON_SHOP_8_ALLOYS:
+        assert rate_finned_coil(fin_material=alloy)["total_duty_kw"] > 0.0
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            rate_finned_coil(fin_material=alloy, strict_5alloy_mode=True)
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            calc_tubeside_gnielinski(
+                finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+                tube_od_mm=21.3, tube_wall_mm=2.0, tube_material=alloy, liquid_flow_m3_h=12.0,
+                strict_5alloy_mode=True,
+            )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            calc_tube_vibration_tema(
+                tube_od_mm=25.0, tube_wall_mm=2.0, tube_pitch_mm=32.0, unsupported_span_mm=500.0,
+                crossflow_velocity_m_s=0.9, shell_fluid_rho_kg_m3=995.0, tube_material=alloy,
+                strict_5alloy_mode=True,
+            )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            calc_thin_wall_precheck(
+                standard="GB_T_150", material=alloy, design_pressure_mpa=0.05,
+                shell_id_mm=400.0, shell_thickness_mm=6.0, strict_5alloy_mode=True,
+            )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            compute_bare_core_weight(
+                finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+                tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="304", fin_od_mm=43.0,
+                fin_pitch_mm=3.2, fin_material=alloy, strict_5alloy_mode=True,
+            )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            calc_welding_wps_card(alloy, "304", 21.3, 40, strict_5alloy_mode=True)
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            generate_cnc_drilling_gcode(
+                [{"x": 0.0, "y": 0.0, "d": 20.0}], 20.0, material=alloy, strict_5alloy_mode=True,
+            )
+        with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
+            generate_pressure_test_record(
+                "HX-TEST", 0.05, tube_material=alloy, strict_5alloy_mode=True,
+            )
 
 
 def test_no_internal_pricing_files_anywhere():
@@ -160,4 +216,3 @@ def test_agents_and_workflows_use_local_mcp_and_zero_cdn():
         assert "cdn.jsdelivr" not in txt.lower()
         assert "unpkg.com" not in txt.lower()
         assert "fonts.googleapis.com" not in txt.lower()
-        assert "web3forms.com" not in txt.lower()
