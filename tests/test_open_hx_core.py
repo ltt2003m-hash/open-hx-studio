@@ -340,15 +340,22 @@ def test_web_assets_manifest_and_public_boundary_hygiene():
         ):
             assert tok.lower() not in txt, f"R4 forbidden token {tok!r} leaked in {rel}"
 
-    # Verify non-video Module 5 and official manufacturing RFQ handoff + offline fallback
+    # Verify non-video Module 5 and official manufacturing RFQ handoff + offline fallback in compiled UI bundle
     idx_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    app_js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-    assert 'id="tabBtnFlowPlates"' in idx_html and 'id="tabBtnVideos"' not in idx_html
-    assert 'id="btnSubmitRfq"' in idx_html and 'id="btnCopyBuyerRfq"' in idx_html
-    assert 'id="btnHandoffWxjnhr"' in idx_html
-    assert "quick-rfq-builder.html" in idx_html and "quick-rfq-builder.html" in app_js
-    assert ("web3" + "forms") in app_js.lower()
-    assert "btnDlReceiptTxt" in app_js and "btnDlReceiptJson" in app_js
+    assert "http://" not in idx_html and "https://" not in idx_html, "External CDN URL leaked in web/index.html"
+    ui_js_files = sorted((ROOT / "web" / "ui-assets").glob("index-*.js"))
+    assert ui_js_files, "Missing compiled Vite UI bundle in web/ui-assets/"
+    bundle_txt = "\n".join(p.read_text(encoding="utf-8") for p in ui_js_files)
+    for tok in (
+        "github_10k_launch", "frontier_acquisition_engine", "wxmzlkj", "ksmzljx",
+        "mzl-", "mzl_", "v2.0.0-rc1", "\u739b\u6cfd\u8def", "\u80e1\u5830", "\u6606\u5c71",
+        "\u4e01\u9999\u4e1c\u8def", "hud" + "ai", "colab.research.google.com", "alum" + "inum",
+    ):
+        assert tok.lower() not in bundle_txt.lower(), f"Forbidden token {tok!r} leaked in compiled UI bundle"
+    assert "flowPlatesGrid" in bundle_txt and "tabBtnVideos" not in bundle_txt
+    assert "btnCopyBuyerRfq" in bundle_txt and "btnHandoffWxjnhr" in bundle_txt
+    assert "quick-rfq-builder.html" in bundle_txt
+    assert "btnDlReceiptTxt" in bundle_txt and "btnDlReceiptJson" in bundle_txt
 
     # Verify coolprop_100k_summary.json integrity against coolprop_sample_500.csv
     import hashlib
