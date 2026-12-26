@@ -327,9 +327,44 @@ export function WorkshopPanel({
                   <>
                     <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs tabular space-y-1">
                       <div className="flex justify-between"><span className="text-muted-foreground">Operations</span><strong>T01 G81 → T02 G83 → T03 Chamfer</strong></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">Cycle Time</span><strong className="text-primary">{cncRes.estimated_cycle_time_min ?? '--'} min</strong></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">Cycle Time</span><strong className="text-primary">{cncRes.estimated_cycle_min ?? '--'} min</strong></div>
                       <div className="flex justify-between"><span className="text-muted-foreground">Rapid Saved</span><strong>{cncRes.travel_saved_pct}%</strong></div>
                     </div>
+                    {cncRes.ordered_holes?.length > 0 && (
+                      <div id="cncToolpathSvg" className="rounded-xl border border-border bg-zinc-950 p-3">
+                        <svg viewBox="-140 -140 280 280" className="mx-auto max-h-48 w-full">
+                          <line x1="-130" y1="0" x2="130" y2="0" stroke="#334155" strokeWidth="0.8" strokeDasharray="3 3" />
+                          <line x1="0" y1="-130" x2="0" y2="130" stroke="#334155" strokeWidth="0.8" strokeDasharray="3 3" />
+                          <polyline
+                            fill="none"
+                            stroke="#f59e0b"
+                            strokeWidth="1.4"
+                            strokeDasharray="4 2"
+                            points={cncRes.ordered_holes
+                              .map((h: any) => {
+                                const maxR = Math.max(100, ...cncRes.ordered_holes.map((p: any) => Math.hypot(p.x, p.y)))
+                                const s = 108 / maxR
+                                return `${(h.x * s).toFixed(1)},${(-h.y * s).toFixed(1)}`
+                              })
+                              .join(' ')}
+                          />
+                          {cncRes.ordered_holes.map((h: any, idx: number) => {
+                            const maxR = Math.max(100, ...cncRes.ordered_holes.map((p: any) => Math.hypot(p.x, p.y)))
+                            const s = 108 / maxR
+                            const cx = h.x * s
+                            const cy = -h.y * s
+                            return (
+                              <g key={idx}>
+                                <circle cx={cx} cy={cy} r="7" fill="#3b82f6" fillOpacity="0.28" stroke="#60a5fa" strokeWidth="1.5" />
+                                <text x={cx} y={cy + 3} textAnchor="middle" fill="#f8fafc" fontSize="8" fontFamily="monospace">
+                                  {idx + 1}
+                                </text>
+                              </g>
+                            )
+                          })}
+                        </svg>
+                      </div>
+                    )}
                     <Button size="sm" onClick={() => downloadTextFile('fanuc_drilling_multiop.nc', cncRes.gcode_text, 'text/plain', lang)}>
                       <Download className="mr-1.5 h-3.5 w-3.5" /> Download .NC G-Code
                     </Button>
@@ -421,9 +456,15 @@ export function WorkshopPanel({
                 <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-muted/30 p-3 font-mono text-xs">
                   {ptRes.record_text}
                 </pre>
+                <Button size="sm" variant="outline" onClick={() => downloadTextFile('Pressure_Test_Record.txt', ptRes.record_text, 'text/plain', lang)}>
+                  <Download className="mr-1.5 h-3.5 w-3.5" /> {zh ? '下载试压表 .TXT' : 'Pressure Test .TXT'}
+                </Button>
                 <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-muted/30 p-3 font-mono text-xs">
                   {gaugeRes.card_text}
                 </pre>
+                <Button size="sm" variant="outline" onClick={() => downloadTextFile('Caliper_Gauge_Card.txt', gaugeRes.card_text, 'text/plain', lang)}>
+                  <Download className="mr-1.5 h-3.5 w-3.5" /> {zh ? '下载卡尺检具卡 .TXT' : 'Caliper Card .TXT'}
+                </Button>
               </CardContent>
             </Card>
           </div>

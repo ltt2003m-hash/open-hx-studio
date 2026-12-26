@@ -27,6 +27,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
   FLANGE_RECORDS,
   SHOP_5ALLOY_KEYS,
+  chordToPcdMm,
   generateFlangeDxf,
   generateFlangeStep,
   generateFlangeStl,
@@ -172,6 +173,33 @@ export function FlangeWeightPanel({
                 />
               </div>
               <div>
+                <Label className="text-xs">{zh ? '相邻孔弦长反算 PCD (mm)' : 'Adj. Hole Chord → PCD'}</Label>
+                <div className="flex gap-1">
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={flangeInputs.chord}
+                    onChange={(e) => setFlangeInputs((p: any) => ({ ...p, chord: Number(e.target.value) }))}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="shrink-0 px-2 text-[11px]"
+                    onClick={() => {
+                      try {
+                        const calcPcd = chordToPcdMm(Number(flangeInputs.chord), Number(flangeInputs.bolts))
+                        setFlangeInputs((p: any) => ({ ...p, pcd: calcPcd }))
+                      } catch {
+                        /* ignore invalid chord */
+                      }
+                    }}
+                  >
+                    {zh ? '反算' : 'Calc'}
+                  </Button>
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-3">
                 <Label className="text-xs">{zh ? '对比目标法兰' : 'Compare Against'}</Label>
                 <select
                   value={flangeInputs.compareIdx}
