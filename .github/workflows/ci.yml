@@ -20,18 +20,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install package & pytest
+      - name: Install package, pytest & Playwright Chromium
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-      - name: Run pytest (core + Python/ESM parity <= 1e-6 + 160 bolted STLs + manifest hygiene)
+          pip install -e ".[dev]" playwright
+          python -m playwright install chromium
+          sudo python -m playwright install-deps chromium || true
+      - name: Run pytest (R1/R2 physics, Python/ESM parity <= 1e-6, 160 STLs, Playwright E2E, non-video manifest)
         run: python -m pytest -v
       - name: Run Node ESM tests
         run: node --test tests/kernel.test.mjs
-      - name: Verify CLI commands, R12 DXF & Watertight Bolted STL
+      - name: Verify CLI commands, R1/R2 AP214 STEP, CNC G-Code, R12 DXF & Watertight STL
         run: |
           open-hx --version
+          open-hx shellside --di 500 --n-baffles 10 > /tmp/shell.json
+          open-hx vibration --eval-baffle-window > /tmp/vib.json
           open-hx export-coil --format dxf --out /tmp/coil.dxf
           open-hx export-coil --format stl --out /tmp/coil.stl
+          open-hx export-step --target coil --out /tmp/coil.step
           open-hx export-flange --dn 100 --standard GOST --format stl --out /tmp/flange.stl
-          python -c "from pathlib import Path; from open_hx import validate_r12_dxf, check_stl_watertight; assert validate_r12_dxf(Path('/tmp/coil.dxf').read_text())['valid']; assert check_stl_watertight(Path('/tmp/coil.stl').read_text())['watertight']; assert check_stl_watertight(Path('/tmp/flange.stl').read_text())['watertight']"
+          open-hx gcode --dn 100 --standard GOST --plate-thk 22 --material 304 --format nc --out /tmp/flange.nc
+          python -c "from pathlib import Path; from open_hx import validate_r12_dxf, check_stl_watertight, validate_step_ap214, parse_and_validate_gcode; assert validate_r12_dxf(Path('/tmp/coil.dxf').read_text())['valid']; assert check_stl_watertight(Path('/tmp/coil.stl').read_text())['watertight']; assert check_stl_watertight(Path('/tmp/flange.stl').read_text())['watertight']; assert validate_step_ap214(Path('/tmp/coil.step').read_text())['valid']; assert parse_and_validate_gcode(Path('/tmp/flange.nc').read_text())['holes_parsed'] == 8"
+      - name: Verify open-hx-mcp JSON-RPC stdio server
+        run: |
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx-mcp | python -c "import sys, json; rows=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(rows)==2 and len(rows[1]['result']['tools'])==17"

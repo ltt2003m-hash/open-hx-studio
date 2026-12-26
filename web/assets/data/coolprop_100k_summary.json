@@ -1,12 +1,12 @@
 {
-  "dataset_name": "MAZELU Heat Exchange Open Thermal Physics & Acid Dew-Point Dataset (100K)",
-  "publisher": "MAZELU Heat Exchange",
-  "portal": "https://www.wxjnhr.com/",
-  "license": "Apache-2.0",
+  "dataset_name": "OpenHX-Studio Deterministic Thermal Physics & Acid Dew-Point Benchmark (500-Row Stratified Sample)",
+  "publisher": "OpenHX-Studio",
+  "portal": "https://ltt2003m-hash.github.io/open-hx-studio/",
+  "license": "MIT",
   "regulatory_scope": "Atmospheric (<0.1 MPa gauge) / EU PED Art. 4(3) SEP",
-  "total_rows": 100000,
+  "total_rows": 500,
   "sample_rows": 500,
-  "source_csv_sha256": "f97e7f02075e5915055321be492aa393cf941f20c4d6aa418b0943a5e99e9d74",
+  "source_csv_sha256": "6cdbb8be883607a01f65b87038920b11f1bce08fc1b57e18bbb20e20bbf2a183",
   "columns": [
     "sample_id",
     "publisher",
@@ -37,114 +37,116 @@
     "nd_steel_09crcusb_recommended"
   ],
   "tube_alloy_distribution": {
-    "TP2 Copper": 20000,
-    "SUS304": 20000,
-    "SUS316L": 20000,
-    "Carbon Steel 20#": 20000,
-    "09CrCuSb (ND Steel)": 20000
+    "Copper": 100,
+    "304": 100,
+    "316L": 100,
+    "20#": 100,
+    "09CrCuSb": 100
   },
   "fin_material_distribution": {
-    "Aluminum_1100": 60000,
-    "SUS316L": 20000,
-    "ND_Steel_09CrCuSb": 20000
+    "Copper": 100,
+    "304": 100,
+    "316L": 100,
+    "20#": 100,
+    "09CrCuSb": 100
   },
-  "anti_lint_suitable_count": 40320,
-  "nd_steel_recommended_count": 100000,
+  "anti_lint_suitable_count": 200,
+  "nd_steel_recommended_count": 500,
   "numeric_ranges": {
     "steam_pressure_mpa_g": {
       "min": 0.0,
       "max": 0.08,
-      "mean": 0.0368
+      "mean": 0.04
     },
     "steam_sat_temp_c": {
       "min": 99.97,
-      "max": 117.18,
-      "mean": 108.4471
+      "max": 117.14,
+      "mean": 109.066
     },
     "steam_latent_heat_kj_kg": {
-      "min": 2209.4,
-      "max": 2256.5,
-      "mean": 2233.8944
+      "min": 2201.96,
+      "max": 2256.48,
+      "mean": 2227.738
     },
     "face_velocity_m_s": {
       "min": 1.8,
-      "max": 4.0,
-      "mean": 2.784
+      "max": 3.4,
+      "mean": 2.6
     },
     "tube_rows": {
       "min": 2.0,
       "max": 8.0,
-      "mean": 4.9976
+      "mean": 5.0
     },
     "fpi": {
       "min": 6.0,
       "max": 14.0,
-      "mean": 9.9696
+      "mean": 10.0
     },
     "fin_pitch_mm": {
       "min": 1.81,
       "max": 4.23,
-      "mean": 2.7815
+      "mean": 2.774
     },
     "air_in_c": {
       "min": 15.0,
       "max": 35.0,
-      "mean": 24.994
+      "mean": 24.98
     },
     "air_out_c": {
-      "min": 59.0,
-      "max": 106.0,
-      "mean": 81.8226
+      "min": 31.2,
+      "max": 108.95,
+      "mean": 72.1723
     },
     "lmtd_c": {
-      "min": 27.17,
-      "max": 78.13,
-      "mean": 48.9382
+      "min": 27.13,
+      "max": 90.3,
+      "mean": 56.2809
     },
     "reynolds_num": {
-      "min": 2515.9,
-      "max": 7606.1,
-      "mean": 4542.1731
+      "min": 3687.3,
+      "max": 9048.9,
+      "mean": 6099.9838
     },
     "air_side_h_w_m2k": {
-      "min": 39.0,
-      "max": 86.79,
-      "mean": 58.5925
+      "min": 36.7,
+      "max": 73.3,
+      "mean": 52.6547
     },
     "overall_u_w_m2k": {
-      "min": 34.56,
-      "max": 79.25,
-      "mean": 53.3379
+      "min": 18.79,
+      "max": 56.21,
+      "mean": 31.1263
     },
     "air_pressure_drop_pa": {
-      "min": 6.7,
-      "max": 129.4,
-      "mean": 40.7334
+      "min": 15.2,
+      "max": 210.6,
+      "mean": 78.8864
     },
     "heat_duty_kw_per_m2_face": {
-      "min": 91.5,
-      "max": 350.69,
-      "mean": 189.0212
+      "min": 39.59,
+      "max": 366.29,
+      "mean": 144.5642
     },
     "steam_flow_kg_h_per_m2_face": {
-      "min": 145.98,
-      "max": 568.71,
-      "mean": 304.5739
+      "min": 63.16,
+      "max": 598.85,
+      "mean": 233.7779
     },
     "flue_h2o_vol_pct": {
       "min": 6.0,
       "max": 14.0,
-      "mean": 9.9992
+      "mean": 9.96
     },
     "flue_so3_ppmv": {
       "min": 5.0,
       "max": 60.0,
-      "mean": 27.5
+      "mean": 24.99
     },
     "sulfuric_acid_dew_point_c": {
       "min": 125.3,
       "max": 158.96,
-      "mean": 143.5692
+      "mean": 142.8017
     }
   }
 }

@@ -1,35 +1,37 @@
-name: Custom Replacement Coil / Flange Sizing Help (No-Drawing RFQ)
-description: Share caliper dimensions (A x B x C x D) or flange bolt-circle measurements for engineering sizing feedback or an MOQ 1 custom fabrication quote.
-title: "[Sizing / RFQ]: "
-labels: ["engineering-help", "rfq"]
+name: Heat Exchanger Sizing & Flange Audit Case
+description: Share field caliper dimensions (A x B x C x D), operating fluids, or flange bolt-circle measurements for reproducible community sizing or standard audit discussion.
+title: "[Sizing Case]: "
+labels: ["engineering-help"]
 body:
   - type: markdown
     attributes:
       value: |
-        Need private email handling instead of a public GitHub issue? Submit directly via the [30-Second Quick RFQ Portal](https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=github&utm_medium=issue_template&utm_campaign=open_hx_studio_launch&ref_tool=open-hx-studio) or email `sales@wxjnhr.com` (WhatsApp `+86 187 9561 3962`). Maintained by **MAZELU Heat Exchange** (Equipment Engineering & Fabrication Only; MOQ 1 custom cores; atmospheric `< 0.1 MPa` / EU 2014/68/EU Art. 4(3) SEP in-house).
+        Export a neutral JSON/TXT specification from the [OpenHX-Studio Web Workbench](https://ltt2003m-hash.github.io/open-hx-studio/) or `open-hx` CLI and paste it below for reproducible community verification.
+        Allowed whitelist alloys: `Copper (TP2)`, `304`, `316L`, `20#`, `09CrCuSb (ND Steel)`. Non-statutory engineering pre-estimates only.
   - type: dropdown
     id: application
     attributes:
       label: Equipment / Application Type
       options:
-        - AHU Chilled / Hot Water Coil (No-Drawing Replacement)
+        - AHU Chilled / Hot Water Coil (Wet-Coil Psychrometrics)
         - Industrial Steam Air Heater / Dryer Coil (Anti-Lint 6-8 FPI)
-        - Flue-Gas Air Preheater (09CrCuSb ND Steel / Acid Dew Point)
-        - Compressor Intercooler / Aftercooler / Dry Cooler
+        - Flue-Gas Air Preheater (09CrCuSb ND Steel / < 0.1 MPa / < 100 kPa)
+        - Shell-and-Tube Exchanger (Bell-Delaware + TEMA FIV + ASME/GB Pre-Check)
         - Five-Standard Flange Clash / Adapter Verification (DN15-DN600)
-        - Bare-Core Weight & Vendor Quote Audit
+        - Bare-Core Weight & 6m Nesting / CNC G-Code Audit
     validations:
       required: true
   - type: textarea
     id: geometry
     attributes:
       label: Field Measurements or OpenHX-Studio JSON Export
-      description: Paste A x B x C casing dimensions (mm or in), row count, FPI, tube OD/material, flange OD/PCD/bolt count, or JSON exported from OpenHX-Studio.
-      placeholder: "Example: 1200 x 800 x 180 mm, 4 rows, 10 FPI, SUS304/Al, DN100 flange OD 215 mm / PCD 180 mm / 8x18 mm"
+      description: Paste A x B x C casing dimensions (mm or in), row count, FPI, tube OD/material (whitelist only), flange OD/PCD/bolt count, or JSON exported from OpenHX-Studio.
+      placeholder: "Example: 1200 x 800 x 180 mm, 4 rows, 8 FPI, 304/Copper, DN100 flange OD 215 mm / PCD 180 mm / 8x18 mm"
     validations:
       required: true
-  - type: input
-    id: contact
+  - type: textarea
+    id: conditions
     attributes:
-      label: Preferred Reply Channel (Optional — leave blank if replying here on GitHub)
-      placeholder: "Work email or WhatsApp (or email sales@wxjnhr.com privately)"
+      label: Fluid Conditions & Design Constraints
+      description: Air/gas flow rate, inlet temperatures, relative humidity or SO3/HCl ppmv, liquid/steam pressure, and design standard (GB/T 150 or ASME Sec VIII Div.1).
+      required: false

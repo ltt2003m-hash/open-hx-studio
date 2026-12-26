@@ -117,7 +117,7 @@ def test_wet_coil_thermodynamic_second_law_and_supersaturation():
         res = rate_finned_coil(
             finned_length_mm=1200.0, finned_height_mm=800.0, rows=6, tube_pitch_mm=38.0,
             tube_od_mm=16.0, tube_wall_mm=1.0, tube_material="Copper", fin_od_mm=34.0,
-            fin_pitch_mm=2.5, fin_thickness_mm=0.25, fin_material="Aluminum",
+            fin_pitch_mm=2.5, fin_thickness_mm=0.25, fin_material="Copper",
             fin_bond_method="plate_collar", airflow_m3_h=10000.0, t_air_in_c=34.0,
             rh_air_in_pct=70.0, tube_fluid="chilled_water", t_tube_in_c=7.0,
             liquid_flow_m3_h=1.0, flow_arrangement=arr,
@@ -234,7 +234,7 @@ def test_weight_6m_cutlist_strict_r12_bolted_stl_and_cli(tmp_path: Path):
     spec_b = dict(
         finned_length_mm=1500.0, finned_height_mm=1000.0, rows=3,
         tube_pitch_mm=50.0, tube_od_mm=21.3, tube_wall_mm=1.2, tube_material="304",
-        fin_od_mm=43.0, fin_pitch_mm=4.2, fin_thickness_mm=0.30, fin_material="Aluminum",
+        fin_od_mm=43.0, fin_pitch_mm=4.2, fin_thickness_mm=0.30, fin_material="Copper",
     )
     audit = audit_competing_quotes(spec_a, spec_b)
     assert audit["verdict"] == "HIGH_RISK_SPEC_DOWNGRADE"
@@ -284,21 +284,305 @@ def test_weight_6m_cutlist_strict_r12_bolted_stl_and_cli(tmp_path: Path):
 
 def test_web_assets_manifest_and_public_boundary_hygiene():
     manifest = json.loads((ROOT / "web" / "assets" / "assets_manifest.json").read_text(encoding="utf-8"))
+    assert "videos" not in manifest, "Non-video workbench must not ship videos in manifest"
+    assert not (ROOT / "web" / "assets" / "videos").exists(), "web/assets/videos/ must be removed to stay under 35 MB"
+
     checked = 0
-    for key in ("models", "renders", "anchors", "community", "videos"):
+    for key in ("models", "renders", "anchors", "community", "flow_plates"):
         for item in manifest.get(key, []):
-            for field in ("path", "poster", "vtt", "srt"):
+            for field in ("path", "poster"):
                 if item.get(field):
-                    p = ROOT / "web" / item[field].lstrip("./")
+                    rel_path = item[field].lstrip("./")
+                    assert "mzl-" not in rel_path.lower() and "mzl_" not in rel_path.lower(), f"Legacy brand filename in manifest: {rel_path}"
+                    assert "hudai" not in rel_path.lower(), f"Legacy workshop name in manifest: {rel_path}"
+                    p = ROOT / "web" / rel_path
                     assert p.exists(), f"Missing manifest asset: {p}"
                     checked += 1
-    if manifest.get("demo_webm"):
-        assert (ROOT / "web" / manifest["demo_webm"].lstrip("./")).exists()
+    if manifest.get("demo_gif"):
+        assert (ROOT / "web" / manifest["demo_gif"].lstrip("./")).exists()
         checked += 1
-    assert checked >= 90
+    assert checked >= 70
 
-    # Ensure zero leaked internal marketing/directory markers in public web files
-    for rel in ("web/index.html", "web/app.js", "web/telemetry.html", "web/data/telemetry_snapshot.json", "web/assets/data/colab_1800cu_repro.json"):
-        txt = (ROOT / rel).read_text(encoding="utf-8")
+    total_assets_bytes = sum(
+        p.stat().st_size for p in (ROOT / "web" / "assets").rglob("*") if p.is_file()
+    )
+    assert total_assets_bytes <= 35 * 1024 * 1024, f"web/assets/ exceeds 35 MB: {total_assets_bytes}"
+
+    # Ensure renamed workshop & hx-* assets exist and no legacy mzl-* / hudai files remain
+    assert (ROOT / "web" / "assets" / "anchors" / "01_workshop_aerial_base.webp").exists()
+    assert (ROOT / "web" / "assets" / "anchors" / "10_workshop_crating.webp").exists()
+    assert (ROOT / "web" / "assets" / "models" / "hx-acc_official_3d.glb").exists()
+    assert not list((ROOT / "web" / "assets" / "models").glob("mzl*"))
+    assert not list((ROOT / "web" / "assets" / "renders").glob("mzl*"))
+    assert not list((ROOT / "web" / "assets" / "anchors").glob("*hudai*"))
+
+    # Ensure zero leaked internal marketing/frozen-domain/Aluminum/20G markers in public web files & datasets
+    web_files = [
+        "web/index.html", "web/app.js", "web/telemetry.html", "web/styles.css",
+        "web/data/telemetry_snapshot.json", "web/assets/assets_manifest.json",
+        "web/assets/data/colab_1800cu_repro.json", "web/assets/data/coolprop_100k_summary.json",
+        "web/assets/data/coolprop_sample_500.csv",
+    ]
+    for rel in web_files:
+        txt = (ROOT / rel).read_text(encoding="utf-8").lower()
         assert "github_10k_launch" not in txt, f"Internal campaign marker leaked in {rel}"
         assert "frontier_acquisition_engine" not in txt, f"Internal local path leaked in {rel}"
+        assert "wxmzlkj" not in txt and "ksmzljx" not in txt, f"Frozen domain leaked in {rel}"
+        assert "mzl-" not in txt and "mzl_" not in txt, f"Legacy mzl- asset token leaked in {rel}"
+        assert ("alum" + "inum") not in txt, f"Aluminum leak in {rel}"
+        assert "v2.0.0-rc1" not in txt, f"Stale v* tag leaked in {rel}"
+        for tok in (
+            "\u739b\u6cfd\u8def", "\u80e1\u5830", "\u6606\u5c71", "\u4e01\u9999\u4e1c\u8def",
+            "wx" + "jnhr", "187956" + "13962", "sal" + "es@", "maz" + "elu", "hud" + "ai",
+            "web3" + "forms", "colab.research.google.com",
+        ):
+            assert tok.lower() not in txt, f"R4 forbidden token {tok!r} leaked in {rel}"
+
+    # Verify non-video Module 5 and pure-offline RFQ receipt wiring
+    idx_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app_js = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    assert 'id="tabBtnFlowPlates"' in idx_html and 'id="tabBtnVideos"' not in idx_html
+    assert ('id="btnHandoff' + 'Wxjnhr"') not in idx_html and "quick-rfq-builder.html" not in app_js
+    assert ("web3" + "forms") not in app_js.lower()
+    assert "btnDlReceiptTxt" in app_js and "btnDlReceiptJson" in app_js
+
+    # Verify coolprop_100k_summary.json integrity against coolprop_sample_500.csv
+    import hashlib
+    summary = json.loads((ROOT / "web" / "assets" / "data" / "coolprop_100k_summary.json").read_text(encoding="utf-8"))
+    csv_sha = hashlib.sha256((ROOT / "web" / "assets" / "data" / "coolprop_sample_500.csv").read_bytes()).hexdigest()
+    assert summary["source_csv_sha256"] == csv_sha
+    assert set(summary["tube_alloy_distribution"].keys()) == {"Copper", "304", "316L", "20#", "09CrCuSb"}
+    assert set(summary["fin_material_distribution"].keys()).issubset({"Copper", "304", "316L", "20#", "09CrCuSb"})
+
+
+def test_r4_whitelist_and_aluminum_rejection_closure():
+    from open_hx import (
+        calc_thin_wall_precheck,
+        calc_tube_vibration_tema,
+        calc_welding_wps_card,
+        generate_cnc_drilling_gcode,
+        load_materials_matrix,
+    )
+
+    mat_data = load_materials_matrix()
+    fin_keys = [m["key"] for m in mat_data["fin_materials"]]
+    assert fin_keys == ["Copper", "304", "316L", "20#", "09CrCuSb"]
+    proc_keys = [p["key"] for p in mat_data["fin_processes"]]
+    assert proc_keys == ["tension_wound", "plate_collar", "g_embedded", "integral_rolled", "hf_welded", "brazed"]
+
+    # Chinese and standard aliases are accepted cleanly
+    res_zh = rate_finned_coil(tube_material="ND钢", fin_material="紫铜", fin_bond_method="整体轧制")
+    assert res_zh["total_duty_kw"] > 0.0
+    wt_zh = compute_bare_core_weight(
+        finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+        tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="20#碳钢", fin_od_mm=43.0,
+        fin_pitch_mm=3.2, fin_material="TP2",
+    )
+    assert wt_zh["bare_core_mass_kg"] > 100.0
+
+    # Forbidden materials MUST raise ValueError across all modules (including 20G SSOT veto)
+    for bad_mat in ("Aluminum", "铝", "铝翅片", "1060铝", "1100", "20G", "20g", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy"):
+        with pytest.raises(ValueError):
+            rate_finned_coil(fin_material=bad_mat)
+        with pytest.raises(ValueError):
+            rate_finned_coil(tube_material=bad_mat)
+        with pytest.raises(ValueError):
+            calc_tubeside_gnielinski(
+                finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+                tube_od_mm=21.3, tube_wall_mm=2.0, tube_material=bad_mat, liquid_flow_m3_h=12.0,
+            )
+        with pytest.raises(ValueError):
+            calc_tube_vibration_tema(
+                tube_od_mm=25.0, tube_wall_mm=2.0, tube_pitch_mm=32.0, unsupported_span_mm=500.0,
+                crossflow_velocity_m_s=0.9, shell_fluid_rho_kg_m3=995.0, tube_material=bad_mat,
+                youngs_modulus_gpa=110.0, tube_density_kg_m3=4500.0,
+            )
+        with pytest.raises(ValueError):
+            calc_thin_wall_precheck(
+                standard="GB_T_150", material=bad_mat, design_pressure_mpa=0.05,
+                shell_id_mm=400.0, shell_thickness_mm=6.0,
+            )
+        with pytest.raises(ValueError):
+            compute_bare_core_weight(
+                finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+                tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="304", fin_od_mm=43.0,
+                fin_pitch_mm=3.2, fin_material=bad_mat,
+            )
+        with pytest.raises(ValueError):
+            calc_welding_wps_card(bad_mat, "304", 21.3, 40)
+        with pytest.raises(ValueError):
+            generate_cnc_drilling_gcode([{"x": 0.0, "y": 0.0, "d": 20.0}], 20.0, material=bad_mat)
+
+    with pytest.raises(ValueError):
+        rate_finned_coil(fin_bond_method="adhesive_epoxy")
+
+    # Zero-brand-token & zero-Aluminum scan across M3 owned files
+    forbidden_brand = (
+        "\u739b\u6cfd\u8def", "\u80e1\u5830", "mzl" + "-", "\u6606\u5c71",
+        "\u4e01\u9999\u4e1c\u8def", "wx" + "jnhr", "187956" + "13962", "sal" + "es@", "maz" + "elu",
+    )
+    m3_files = (
+        "src/open_hx/__init__.py",
+        "src/open_hx/cli.py",
+        "src/open_hx/mcp_server.py",
+        "src/open_hx/corrosion.py",
+        "src/open_hx/weight_audit.py",
+        "src/open_hx/thermo.py",
+        "src/open_hx/data/materials_5std.json",
+        "web/js/hx_kernel.mjs",
+        "pyproject.toml",
+    )
+    for rel in m3_files:
+        txt = (ROOT / rel).read_text(encoding="utf-8").lower()
+        assert ("alum" + "inum") not in txt, f"Aluminum leak in {rel}"
+        assert "20g" not in txt, f"20G veto leak in {rel}"
+        for tok in forbidden_brand:
+            assert tok.lower() not in txt, f"Brand token {tok!r} leaked in {rel}"
+
+
+def test_cli_new_r1_r2_subcommands_and_exit_codes(tmp_path: Path):
+    from open_hx.step_export import validate_step_ap214
+    from open_hx.workshop_pkg import parse_and_validate_gcode
+
+    sh_out = tmp_path / "shell.json"
+    assert cli_main(["shellside", "--di", "500", "--n-baffles", "10", "--out", str(sh_out)]) == 0
+    assert json.loads(sh_out.read_text(encoding="utf-8"))["shell_htc_w_m2k"] > 1000.0
+
+    vib_out = tmp_path / "vib.json"
+    assert cli_main(["vibration", "--eval-baffle-window", "--out", str(vib_out)]) == 0
+    assert json.loads(vib_out.read_text(encoding="utf-8"))["governing_span_mm"] == 1000.0
+
+    pc_out = tmp_path / "press.json"
+    assert cli_main(["pressure-check", "--pressure", "0.08", "--shell-id", "600", "--shell-thk", "8", "--out", str(pc_out)]) == 0
+    assert json.loads(pc_out.read_text(encoding="utf-8"))["overall_pass"] is True
+
+    sw_out = tmp_path / "sweep.csv"
+    assert cli_main(["sweep", "--param", "airflow_m3_h", "--values", "8000,12000,16000", "--format", "csv", "--out", str(sw_out)]) == 0
+    assert "airflow_m3_h" in sw_out.read_text(encoding="utf-8")
+
+    step_coil = tmp_path / "coil.step"
+    assert cli_main(["export-step", "--target", "coil", "--out", str(step_coil)]) == 0
+    assert validate_step_ap214(step_coil.read_text(encoding="utf-8"))["valid"] is True
+
+    step_fl = tmp_path / "flange.step"
+    assert cli_main(["export-step", "--target", "flange", "--dn", "100", "--standard", "GOST", "--out", str(step_fl)]) == 0
+    assert validate_step_ap214(step_fl.read_text(encoding="utf-8"))["valid"] is True
+
+    nest_out = tmp_path / "nesting.csv"
+    assert cli_main(["nesting", "--part", "T1:2400:4", "--part", "T2:1180:4", "--format", "csv", "--out", str(nest_out)]) == 0
+    assert "bar_no,stock_length_mm" in nest_out.read_text(encoding="utf-8")
+
+    wps_out = tmp_path / "wps.txt"
+    assert cli_main(["wps", "--tube-mat", "316L", "--shell-mat", "20#", "--format", "txt", "--out", str(wps_out)]) == 0
+    assert "ER309L" in wps_out.read_text(encoding="utf-8")
+
+    nc_out = tmp_path / "flange.nc"
+    assert cli_main(["gcode", "--dn", "100", "--standard", "GOST", "--plate-thk", "22", "--material", "304", "--format", "nc", "--out", str(nc_out)]) == 0
+    assert parse_and_validate_gcode(nc_out.read_text(encoding="utf-8"))["holes_parsed"] == 8
+
+    pt_out = tmp_path / "hydro.txt"
+    assert cli_main(["pressure-test", "--pressure", "0.08", "--tube-mat", "316L", "--format", "txt", "--out", str(pt_out)]) == 0
+    assert "按合同约定" in pt_out.read_text(encoding="utf-8")
+
+    cc_out = tmp_path / "gauge.txt"
+    assert cli_main(["caliper-card", "--ts-hole", "21.6", "--flange-od", "215", "--format", "txt", "--out", str(cc_out)]) == 0
+    assert "GOST 33259" in cc_out.read_text(encoding="utf-8")
+
+    # Validation & R4 errors return exit code 2
+    assert cli_main(["rate", "--fin-mat", "Aluminum"]) == 2
+    assert cli_main(["pressure-check", "--pressure", "0.12", "--shell-id", "600", "--shell-thk", "8", "--equipment-type", "preheater"]) == 2
+
+
+def test_mcp_server_jsonrpc_and_stdio_framing():
+    import io
+    from open_hx import MCP_TOOLS, handle_jsonrpc_message, run_mcp_server
+
+    init_resp = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    assert init_resp is not None and init_resp["result"]["serverInfo"]["name"] == "open-hx-studio"
+    assert handle_jsonrpc_message({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+
+    list_resp = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+    assert list_resp is not None
+    names = {t["name"] for t in list_resp["result"]["tools"]}
+    assert len(MCP_TOOLS) == 17
+    for expected in (
+        "rate_finned_coil", "calc_shellside_bell_delaware", "calc_tubeside_gnielinski",
+        "calc_tube_vibration_tema", "calc_thin_wall_precheck", "sweep_parameter",
+        "select_corrosion_material", "match_flange_caliper", "check_flange_collision",
+        "compute_bare_core_weight", "generate_flange_step", "generate_coil_step",
+        "optimize_cutting_stock_1d", "calc_welding_wps_card", "generate_cnc_drilling_gcode",
+        "generate_pressure_test_record", "generate_caliper_gauge_card",
+    ):
+        assert expected in names
+
+    # Call R1 & R2 tools via handle_jsonrpc_message
+    r1_call = handle_jsonrpc_message({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+            "name": "calc_shellside_bell_delaware",
+            "arguments": {
+                "di_mm": 500.0, "tube_od_mm": 25.0, "tube_pitch_mm": 32.0,
+                "baffle_spacing_mm": 250.0, "n_baffles": 10,
+                "mass_flow_kg_s": 18.0, "rho_kg_m3": 995.0, "cp_kj_kg_k": 4.18,
+                "mu_pa_s": 0.00065, "k_w_mk": 0.64,
+            },
+        },
+    })
+    assert r1_call is not None and r1_call["result"]["isError"] is False
+    assert json.loads(r1_call["result"]["content"][0]["text"])["shell_htc_w_m2k"] > 1000.0
+
+    r2_step = handle_jsonrpc_message({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+            "name": "generate_flange_step",
+            "arguments": {"dn_mm": 100, "standard": "GOST", "pressure_class": "PN16"},
+        },
+    })
+    assert r2_step is not None and r2_step["result"]["isError"] is False
+    step_payload = json.loads(r2_step["result"]["content"][0]["text"])
+    assert step_payload["validation"]["valid"] is True
+
+    # Invalid input (Aluminum rejection) returns isError=True cleanly
+    err_call = handle_jsonrpc_message({
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {"name": "rate_finned_coil", "arguments": {"fin_material": "Aluminum"}},
+    })
+    assert err_call is not None and err_call["result"]["isError"] is True
+    assert "Error:" in err_call["result"]["content"][0]["text"]
+
+    # Unknown method returns JSON-RPC -32601
+    unk = handle_jsonrpc_message({"jsonrpc": "2.0", "id": 6, "method": "no/such/method"})
+    assert unk is not None and unk["error"]["code"] == -32601
+
+    # Test both Content-Length framing and newline-delimited JSON-RPC stdio
+    msg1 = json.dumps({"jsonrpc": "2.0", "id": 10, "method": "initialize", "params": {}}).encode("utf-8")
+    msg2 = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 11,
+        "method": "tools/call",
+        "params": {
+            "name": "calc_welding_wps_card",
+            "arguments": {"tube_material": "316L", "sheet_or_shell_material": "20#", "tube_od_mm": 25.0, "tube_count": 40},
+        },
+    }).encode("utf-8")
+
+    framed_in = io.BytesIO(
+        f"Content-Length: {len(msg1)}\r\n\r\n".encode("ascii") + msg1
+        + f"Content-Length: {len(msg2)}\r\n\r\n".encode("ascii") + msg2
+    )
+    framed_out = io.BytesIO()
+    assert run_mcp_server(framed_in, framed_out) == 0
+    out_bytes = framed_out.getvalue()
+    assert b"Content-Length:" in out_bytes and b"ER309L" in out_bytes
+
+    jsonl_in = io.BytesIO(msg1 + b"\n" + msg2 + b"\n")
+    jsonl_out = io.BytesIO()
+    assert run_mcp_server(jsonl_in, jsonl_out) == 0
+    lines = [json.loads(ln) for ln in jsonl_out.getvalue().decode("utf-8").splitlines() if ln.strip()]
+    assert len(lines) == 2 and lines[0]["id"] == 10 and "ER309L" in lines[1]["result"]["content"][0]["text"]

@@ -1,16 +1,16 @@
 {
   "repo": "ltt2003m-hash/open-hx-studio",
-  "updated_at": "2026-12-25T10:54:53Z",
+  "updated_at": "2026-12-26T00:00:00Z",
   "stars": 0,
   "forks": 0,
   "watchers": 0,
   "open_issues": 0,
   "release_downloads": 0,
-  "latest_release": "none",
-  "inquiry_endpoints": {
+  "latest_release": "r2026.12.26",
+  "workbench_mode": {
     "source": "open-hx-studio",
-    "medium": "web_workbench",
-    "primary_contact": "sales@wxjnhr.com",
-    "engineering_portal": "https://www.wxjnhr.com/geo/quick-rfq-builder.html"
+    "medium": "offline_zero_cdn_web",
+    "repository": "https://github.com/ltt2003m-hash/open-hx-studio",
+    "issues_url": "https://github.com/ltt2003m-hash/open-hx-studio/issues/new/choose"
   }
 }

@@ -16,10 +16,37 @@ TUBE_DENSITIES_KG_M3: Dict[str, float] = {
     "09CrCuSb": 7850.0,
 }
 
-FIN_DENSITIES_KG_M3: Dict[str, float] = {
-    **TUBE_DENSITIES_KG_M3,
-    "Aluminum": 2700.0,
+FIN_DENSITIES_KG_M3: Dict[str, float] = dict(TUBE_DENSITIES_KG_M3)
+
+_CANON_MATERIALS: Dict[str, str] = {
+    "COPPER": "Copper",
+    "TP2": "Copper",
+    "CU": "Copper",
+    "紫铜": "Copper",
+    "304": "304",
+    "SUS304": "304",
+    "S30408": "304",
+    "316L": "316L",
+    "SUS316L": "316L",
+    "S31603": "316L",
+    "20#": "20#",
+    "20#碳钢": "20#",
+    "CARBON_STEEL_20": "20#",
+    "09CRCUSB": "09CrCuSb",
+    "ND": "09CrCuSb",
+    "ND钢": "09CrCuSb",
 }
+
+
+def _canon_material(val: Any, name: str) -> str:
+    if not isinstance(val, str) or not val.strip():
+        raise ValueError(f"{name} must be a non-empty whitelist material string.")
+    key = val.strip().upper().replace(" ", "")
+    if key in _CANON_MATERIALS:
+        return _CANON_MATERIALS[key]
+    raise ValueError(
+        f"Unsupported {name} {val!r}. Allowed whitelist: Copper/TP2/紫铜, 304, 316L, 20#/20#碳钢, 09CrCuSb/ND钢."
+    )
 
 
 def _pos_float(val: Any, name: str) -> float:
@@ -43,14 +70,12 @@ def compute_bare_core_weight(
     fin_od_mm: float,
     fin_pitch_mm: Optional[float] = None,
     fin_thickness_mm: float = 0.35,
-    fin_material: str = "Aluminum",
+    fin_material: str = "Copper",
     fpi: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Compute theoretical bare-core dry metal weight (kg), 6m stock tube cut-list, and surface area (m2)."""
-    if tube_material not in TUBE_DENSITIES_KG_M3:
-        raise ValueError(f"Unsupported tube_material {tube_material!r}. Allowed: {tuple(TUBE_DENSITIES_KG_M3)}")
-    if fin_material not in FIN_DENSITIES_KG_M3:
-        raise ValueError(f"Unsupported fin_material {fin_material!r}. Allowed: {tuple(FIN_DENSITIES_KG_M3)}")
+    t_mat = _canon_material(tube_material, "tube_material")
+    f_mat = _canon_material(fin_material, "fin_material")
     if isinstance(rows, bool) or not isinstance(rows, int) or rows < 1:
         raise ValueError("rows must be an integer >= 1.")
 
@@ -104,8 +129,8 @@ def compute_bare_core_weight(
     tube_outer_area_m2 = total_tubes * l_m * tube_area_per_m
     finning_ratio = total_ext_area_m2 / tube_outer_area_m2 if tube_outer_area_m2 > 0.0 else 1.0
 
-    tube_rho = TUBE_DENSITIES_KG_M3[tube_material]
-    fin_rho = FIN_DENSITIES_KG_M3[fin_material]
+    tube_rho = TUBE_DENSITIES_KG_M3[t_mat]
+    fin_rho = FIN_DENSITIES_KG_M3[f_mat]
     tube_mass_kg = total_tubes * l_m * tube_vol_per_m * tube_rho
     fin_mass_kg = total_tubes * l_m * fins_per_m * fin_ring_area * ft_m * fin_rho
     bare_core_mass_kg = tube_mass_kg + fin_mass_kg

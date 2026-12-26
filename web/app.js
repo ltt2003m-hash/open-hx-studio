@@ -1,14 +1,27 @@
+/**
+ * OpenHX-Studio 纯浏览器零依赖工程工作台主控脚本
+ * 覆盖：采购极速选型、研发物理扫描与校核 (R1)、车间制造工艺包 (R2)、WebGL 3D 渲染与离线 RFQ 导出
+ */
 import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import {
   FLANGE_RECORDS,
+  analyzeOperatingEnvelope,
   auditCompetingQuotes,
   cToF,
   calcLmtd,
+  calcShellsideBellDelaware,
+  calcThinWallPrecheck,
+  calcTubeVibrationTema,
+  calcTubesideGnielinski,
   cfmToM3h,
   checkFlangeCollision,
   checkRegulatoryScope,
+  compareExperimentalData,
+  exportExperimentalComparisonCsv,
+  exportExperimentalComparisonJson,
+  exportSweepCsv,
   fToC,
   finPitchMmToFpi,
   fpiToFinPitchMm,
@@ -30,6 +43,7 @@ import {
   rateFinnedCoil,
   renderFlangeCollisionSvg,
   selectCorrosionMaterial,
+  sweepParameter,
 } from "./js/hx_kernel.mjs";
 import {
   generateCoilDxf,
@@ -40,15 +54,28 @@ import {
   generateFlangeDxf,
   generateFlangeStl,
 } from "./js/cad_export.mjs";
-
-const WEB3FORMS_KEY = "938f8241-1abf-44d0-8da5-da3386f542cb";
-const OFFICIAL_RFQ_URL = "https://www.wxjnhr.com/geo/quick-rfq-builder.html";
+import {
+  generateCoilStep,
+  generateFlangeStep,
+  validateStepAp214,
+} from "./js/step_export.mjs";
+import {
+  calcWeldingWpsCard,
+  generateCaliperGaugeCard,
+  generateCncDrillingGcode,
+  generatePressureTestRecord,
+  optimizeCuttingStock1d,
+  parseAndValidateGcode,
+} from "./js/workshop_pkg.mjs";
 
 let unitSystem = "SI"; // "SI" | "IP"
 let lang = "en"; // "en" | "zh"
+let activePersona = "procurement"; // "procurement" | "rnd" | "workshop"
 let explodeMode = false;
 let wireMode = false;
 let lastState = {};
+let lastRnDState = {};
+let lastWorkshopState = {};
 let glbOriginalPositions = new Map();
 
 const $ = (id) => document.getElementById(id);
@@ -62,32 +89,43 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+// === 全量中英双语字典 ===
 const I18N = {
   en: {
-    brand_sub: "Deterministic Thermal & CAD Engine · MAZELU Heat Exchange",
-    nav_1: "1. Thermo",
-    nav_2: "2. Acid & Alloy",
-    nav_3: "3. 5-Std Flange",
-    nav_4: "4. Weight & CAD",
-    nav_5: "5. 3D & Videos",
-    nav_6: "6. Custom RFQ",
+    brand_sub: "Deterministic Thermal, STEP B-Rep & Workshop Engine · Zero-CDN",
+    nav_1: "1. Sizing",
+    nav_3: "2. 5-Std Flange",
+    nav_4: "3. Weight Audit",
+    nav_rnd: "4. R&D Sweep",
+    nav_ws: "5. Workshop Pack",
+    nav_5: "6. 3D CAD & Benchmarks",
+    nav_6: "7. Custom RFQ",
     nav_status: "Status",
-    btn_quote: "Request Quote",
+    btn_quote: "Export Spec",
     hero_kicker: "PYTHON + BROWSER ESM KERNEL (PARITY <= 1E-6) · ZERO EXTERNAL CDN",
-    hero_title: "Industrial Heat-Exchanger Sizing, Corrosion Matrix & Instant R12 DXF / Bolted STL CAD",
-    hero_desc: "100% browser-side deterministic physics with zero CAD software required. Computes IAPWS-IF97 steam, wet-coil dehumidification, multi-acid dew point (H2SO4 + HCl), DN15–DN600 five-standard flange caliper matching, 6m stock tube cut-lists, and anti-corner-cutting bare-core weight audits.",
+    hero_title: "Industrial Heat-Exchanger Physics, True 3D AP214 STEP & Workshop Manufacturing Workbench",
+    hero_desc: "100% browser-side deterministic engineering with zero CAD software required. Integrates Bell-Delaware, Gnielinski/Colebrook, Briggs-Young/Gray-Webb, TEMA vibration, ASME/GB thin-wall pre-check, 5-standard flange caliper matching, AP214 STEP / R12 DXF / watertight STL, 6m nesting, WPS, and CNC G-Code.",
     kpi_duty: "THERMAL DUTY",
     kpi_mass: "BARE CORE MASS",
     kpi_flange: "FLANGE / ALLOY",
-    btn_dl_dxf: "Download R12 DXF (Laser / AutoCAD)",
-    btn_dl_stl: "Download 3D STL (Fit Check)",
-    btn_dl_svg: "A4 Confirmation SVG (Sign-Off)",
-    qs_kicker: "30-SECOND BUYER QUICK-START · NO CAD OR THERMAL BACKGROUND REQUIRED",
+    btn_dl_step: "Download 3D .STEP (AP214)",
+    btn_dl_dxf: "Download R12 .DXF",
+    btn_dl_stl: "Download 3D .STL",
+    btn_dl_svg: "A4 Sign-Off .SVG",
+    persona_kicker: "3 SEAMLESS WORKBENCH PERSONAS · SHARED LIVE STATE",
+    persona_sub: "Switch cleanly between Buyer Quick-Start, R&D Physics Sweep, and Workshop CAM/STEP Pack without losing parameters.",
+    p_proc_title: "1. Procurement Quick-Start",
+    p_proc_sub: "5 Presets · Traffic Lights · Flange & Weight Audit",
+    p_rnd_title: "2. R&D Physics Sweep",
+    p_rnd_sub: "Bell-Delaware · TEMA FIV · ASME/GB · Sweep & Exp",
+    p_ws_title: "3. Workshop Manufacturing",
+    p_ws_sub: "AP214 STEP · 6m Nesting · ER309L WPS · CNC .nc",
+    qs_kicker: "30-SECOND BUYER QUICK-START · 5 WHITELIST ALLOYS ONLY",
     qs_title: "Click a Common Scenario to Auto-Fill Verified Parameters & Read Plain-Language Verdicts",
-    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download production-ready DXF/STL/SVG or copy the buyer specification sheet.",
-    preset_steam: "1. Industrial Dryer Steam Heater (304/Al)",
-    preset_ahu: "2. Commercial AHU Wet Cooling Coil (Cu/Al)",
-    preset_nd: "3. Boiler/Kiln Flue-Gas ND Steel Preheater",
+    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or export an offline RFQ spec sheet.",
+    preset_steam: "1. Industrial Dryer Steam Heater (304 / 304)",
+    preset_ahu: "2. Commercial AHU Wet Cooling Coil (Copper / Copper)",
+    preset_nd: "3. Kiln / Industrial Flue-Gas ND Steel Preheater (09CrCuSb, <0.1 MPa)",
     preset_flange: "4. Check Old DN100 GOST vs EN/ANSI Flange",
     preset_audit: "5. Audit Two Competing Vendor Quotes (Anti-Downgrade)",
     vc_h1: "1. THERMAL & VELOCITY",
@@ -95,7 +133,7 @@ const I18N = {
     vc_h3: "3. FLANGE FIT CHECK",
     vc_h4: "4. QUOTE WEIGHT AUDIT",
     m1_kicker: "MODULE 01 · THERMO-HYDRAULIC SOLVER",
-    m1_title: "Air-Side Briggs-Young, Tube-Side Gnielinski, Psychrometric Wet-Coil & IAPWS-IF97 Steam",
+    m1_title: "Air-Side Briggs-Young / Gray-Webb, Tube-Side Gnielinski / Colebrook, Wet-Coil & IAPWS-IF97 Steam",
     m1_out: "Thermo-Hydraulic Outputs",
     lbl_fluid_mode: "Heating / Cooling Medium",
     lbl_flow_arr: "Flow Arrangement (LMTD / F)",
@@ -103,9 +141,12 @@ const I18N = {
     hint_ht: "Tape-measure finned window height",
     lbl_rows: "Tube Rows (Deep)",
     lbl_tube_mat: "Base Tube Material (5 Whitelist)",
-    lbl_fin_mat: "Fin Material",
+    lbl_fin_mat: "Fin Material (5 Whitelist)",
     lbl_fin_bond: "Fin Bonding Process (6 Verified)",
     lbl_air_rh: "Inlet Air RH (%)",
+    lbl_air_corr: "Air-Side Correlation",
+    lbl_coil_eq: "Equipment Gate (<100 kPa)",
+    lbl_fric_model: "Tube Friction Model",
     lbl_glycol: "Glycol Concentration (wt%)",
     m2_kicker: "MODULE 02 · MULTI-ACID DEW POINT & METALLURGY",
     m2_title: "Verhoff-Banchero / Okkes / ZareNezhad H2SO4 + Kiang HCl & Atmospheric Scope Guard",
@@ -126,76 +167,218 @@ const I18N = {
     hint_chord: "Pipe blocking tape? Measure 2 adjacent holes",
     lbl_fl_bolts: "Bolt Count (N)",
     lbl_fl_cmp: "Compare Mating Standard B (Bolt-Collision Check)",
-    btn_fl_dxf: "Download Flange R12 DXF (1:1 Laser/CNC)",
-    btn_fl_stl: "Download Bolted Flange STL (3D Print/CAD)",
+    btn_fl_step: "Download Flange .STEP (AP214)",
+    btn_fl_dxf: "Download Flange R12 .DXF",
+    btn_fl_stl: "Download Bolted Flange .STL",
+    btn_fl_nc: "Download Flange CNC .NC",
     m4_kicker: "MODULE 04 · BARE-CORE WEIGHT AUDIT, 6M CUT-LIST & CAD EXPORTS",
     m4_title: "Pure-Physics Net Metal Mass Audit (Zero Pricing Formulas) & Quote Parity Checker",
     m4_sub: "Quote B (Competing Vendor Spec) Comparison",
     m4_out: "Quote A (Current Model) vs Quote B Weight Audit",
     lbl_qb_rows: "Quote B Rows",
     lbl_qb_mat: "Quote B Tube Material",
-    exp_dxf: "Coil R12 .DXF (CAD/Laser)",
-    exp_stl: "Watertight .STL (3D Fit)",
+    exp_step: "Coil AP214 .STEP",
+    exp_dxf: "Coil R12 .DXF",
+    exp_stl: "Watertight .STL",
     exp_scad: "Parametric .SCAD",
     exp_svg: "A4 Sign-Off .SVG",
-    m5_kicker: "MODULE 05 · 3D SHOWROOM, TECHNICAL VIDEO LAB & OPEN DATASET",
-    m5_title: "19 Interactive CAD GLBs, 38 4K Cycles Renders, 5 Technical Explainers & 100K CoolProp Dataset",
-    m6_kicker: "MODULE 06 · CUSTOM FABRICATION & BUYER SPECIFICATION SHEET",
-    m6_title: "Submit Engineering Inquiry or Copy Structured Buyer RFQ Specification Sheet",
-    m6_out: "Live Calculation Payload & RFQ Receipt",
-    lbl_rfq_contact: "Reply Email or WhatsApp / WeChat *",
-    lbl_rfq_company: "Company / Plant Name",
+    // R&D Persona
+    rnd_kicker: "R&D ENGINE · FIRST-PRINCIPLES SHELL/TUBE/VIBRATION/THIN-WALL & SENSITIVITY SWEEP",
+    rnd_title: "Bell-Delaware Shell-Side, TEMA/Connors FIV, ASME VIII-1 / GB/T 150 Pre-Check & Experimental Parity",
+    bd_h3: "1. Bell-Delaware Shell-Side Solver (Taborek 5-Regime)",
+    bd_di: "Shell ID Di (mm)",
+    bd_od: "Tube OD (mm)",
+    bd_pt: "Tube Pitch (mm)",
+    bd_ang: "Layout Angle",
+    bd_lbc: "Baffle Spacing Lbc (mm)",
+    bd_cut: "Baffle Cut (%)",
+    bd_nb: "Baffle Count Nb",
+    bd_nss: "Sealing Strip Pairs",
+    bd_mdot: "Shell Mass Flow (kg/s)",
+    bd_rho: "Density (kg/m3)",
+    bd_cp: "Cp (kJ/kg-K)",
+    bd_mu: "Viscosity (Pa-s)",
+    bd_k: "Thermal Cond. k (W/mK)",
+    btn_run_bd: "Run Bell-Delaware Solver",
+    vib_h3: "2. TEMA / Connors Tube Vibration & Vortex-Shedding",
+    vib_od: "Tube OD (mm)",
+    vib_wt: "Tube Wall (mm)",
+    vib_pt: "Tube Pitch (mm)",
+    vib_span: "Unsupported Span (mm)",
+    vib_vel: "Crossflow Vel (m/s)",
+    vib_rho: "Shell Density (kg/m3)",
+    vib_mat: "Tube Material",
+    vib_sup: "Support Mode",
+    vib_win: "Baffle Window (2×Lbc)",
+    vib_win_chk: "Evaluate Window Span",
+    btn_run_vib: "Check Connors FIV & Vortex",
+    pw_h3: "3. ASME Sec VIII Div.1 / GB/T 150 Thin-Wall Pressure Pre-Check (<0.1 MPa & <100 kPa Guard)",
+    pw_disclaimer: "ENGINEERING PRE-ESTIMATE ONLY — DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP (ASME Sec VIII / GB/T 150 / TSG 21). Internal-pressure membrane pre-check only; external-pressure/vacuum buckling is excluded.",
+    pw_std: "Design Code",
+    pw_mat: "Material (S(T) Curve)",
+    pw_p: "Design Pressure (MPa)",
+    pw_t: "Design Temp (C)",
+    pw_di: "Shell ID (mm)",
+    pw_thk: "Shell Thickness (mm)",
+    pw_head: "Head Type",
+    pw_eff: "Weld Joint Eff. E",
+    pw_ca: "Corrosion Allow. (mm)",
+    pw_eq: "Equipment Class",
+    pw_dp: "Gas/Air dP (kPa)",
+    btn_run_pw: "Run Thin-Wall Pre-Check",
+    sw_h3: "4. Parameter Sensitivity Sweep Curve (Infeasible Region Shaded) & 2D Operating Envelope",
+    sw_param: "Sweep Parameter",
+    sw_min: "Min Value",
+    sw_max: "Max Value",
+    sw_steps: "Sample Points",
+    sw_span: "Vib. Span Gate (mm)",
+    btn_run_sw: "Run Physics Sweep & Envelope",
+    btn_dl_sw: "Export Sweep .CSV",
+    env_h4: "2D Operating Envelope (Airflow × Inlet Air Temp)",
+    exp_h3: "5. Experimental Test Data Comparison & Error Parity Export",
+    exp_lbl: "Experimental Records (CSV: case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa)",
+    btn_run_exp: "Compare Against Kernel",
+    btn_dl_exp_csv: "Export Comparison .CSV",
+    btn_dl_exp_json: "Export Comparison .JSON",
+    // Workshop Persona
+    ws_kicker: "WORKSHOP MANUFACTURING PACK · AP214 STEP, 6M NESTING, WPS, CNC G-CODE & GAUGE CARD",
+    ws_title: "Zero-Dependency Shop-Floor Deliverables Synced with Active Coil & Flange Parameters",
+    ws_step_h3: "1. ISO 10303-21 AP214 B-Rep 3D Solid .STEP & Coexistence CAD",
+    btn_ws_coil_step: "Download Coil .STEP (AP214)",
+    btn_ws_flange_step: "Download Flange .STEP (AP214)",
+    btn_ws_coil_dxf: "Download R12 .DXF",
+    btn_ws_coil_stl: "Download 2-Manifold .STL",
+    btn_ws_coil_scad: "Download .SCAD",
+    ws_nest_h3: "2. 6m 1D Optimal Cutting-Stock Nesting (BFD + Branch & Bound)",
+    nest_stock: "Stock Bar (mm)",
+    nest_kerf: "Saw Kerf (mm)",
+    nest_offcut: "Reusable Offcut (mm)",
+    nest_demands: "Cut Demands (part_id,length_mm,qty per line)",
+    btn_run_nest: "Optimize 6m Nesting",
+    btn_dl_nest: "Download Nesting .CSV",
+    ws_wps_h3: "3. Welding Consumables & TIG / SAW WPS Card (with ER309L Dissimilar Transition)",
+    wps_tmat: "Tube Material",
+    wps_bmat: "Tubesheet / Shell Mat",
+    wps_proc: "Process",
+    wps_od: "Tube OD (mm)",
+    wps_wt: "Tube Wall (mm)",
+    wps_cnt: "Tube Count",
+    btn_run_wps: "Generate WPS Card",
+    btn_dl_wps: "Download WPS .TXT",
+    ws_cnc_h3: "4. CNC Drilling .NC G-Code (NN + 2-opt Path Optimization & Fanuc G83/G81)",
+    cnc_src: "Hole Pattern Source",
+    cnc_thk: "Plate Thickness (mm)",
+    cnc_mat: "Plate Material",
+    cnc_opt_chk: "Enable NN + 2-opt Rapid Travel Optimization",
+    btn_run_cnc: "Generate G-Code & Toolpath",
+    btn_dl_cnc: "Download .NC G-Code",
+    ws_pt_h3: "5. Dual-Mode Pressure / Leak Test Record",
+    pt_name: "Equipment / Tag",
+    pt_p: "Design Pressure (MPa)",
+    pt_mode: "Test Mode",
+    pt_hold: "Hold Time (min)",
+    btn_run_pt: "Generate Test Record",
+    btn_dl_pt: "Download Record .TXT",
+    ws_cal_h3: "6. Field Caliper GO/NO-GO Tolerance Gauge Card",
+    btn_run_cal: "Refresh from Active Spec",
+    btn_dl_cal: "Download Gauge Card .TXT",
+    // Showcase & RFQ
+    m5_kicker: "MODULE 05 · 4K FLOW CUTAWAY PLATES, 3D CAD & LIVE MULTI-LLM BENCHMARKS",
+    m5_title: "4K Engineering Cutaways, 19 Interactive CAD GLBs, 100K CoolProp Dataset & ThermalEquip-Bench Leaderboard",
+    tab_plates: "4K Engineering Plates",
+    tab_bench: "ThermalEquip-Bench & 100K CoolProp",
+    tab_renders: "4K Cycles Renders (38)",
+    tab_anchors: "Workshop Reference Photos (14)",
+    ds_h3_left: "100K CoolProp Deterministic Physics Dataset & Reproducibility",
+    ds_h3_right: "Live Multi-LLM ThermalEquip-Bench (500 Items) & Sample Rows",
+    m6_kicker: "MODULE 06 · OFFLINE BUYER SPECIFICATION SHEET & RFQ EXPORT",
+    m6_title: "Generate Offline RFQ Package (.JSON / .TXT) or Copy Bilingual Buyer Specification Sheet",
+    m6_desc: "Maintained by OpenHX-Studio contributors (MIT License). Equipment Engineering & Sizing Only (atmospheric < 0.1 MPa). 100% offline & privacy-preserving: generates structured .JSON/.TXT specification packs with zero external network posts.",
+    m6_out: "Live Calculation Payload & Offline RFQ Receipt",
+    lbl_rfq_contact: "Buyer / Engineer Contact *",
+    lbl_rfq_company: "Project / Plant Name",
     lbl_rfq_market: "Destination Region",
     lbl_rfq_series: "Target Equipment Series",
-    lbl_rfq_notes: "Additional Field Notes (No-Drawing A×B×C×D / Handing / Flange)",
-    btn_rfq_submit: "Submit Engineering RFQ",
-    btn_rfq_copy: "Copy Bilingual Buyer Spec Sheet",
-    btn_rfq_portal: "Open Official Quote Portal",
-    rfq_ready: "Ready: Submit directly for an instant RFQ tracking receipt, or click Copy Bilingual Buyer Spec Sheet to paste into email/WeChat.",
+    lbl_rfq_notes: "Additional Field Notes (A×B×C×D / Handing / Flange)",
+    btn_rfq_submit: "Generate Offline RFQ Pack (.JSON/.TXT)",
+    btn_rfq_copy: "Copy Bilingual Spec Sheet",
+    btn_rfq_gh: "Copy GitHub Issue Markdown",
+    rfq_ready: "Ready: Click Generate Offline RFQ Pack for instant .JSON/.TXT downloads, or copy the bilingual spec sheet.",
+    // Select options
+    opt_steam: "Saturated Steam (IAPWS-IF97)",
+    opt_chw: "Chilled Water / Glycol (Wet & Dry)",
+    opt_hw: "Hot Water / Thermal Fluid",
+    opt_arr_cc: "Cross-Counterflow (Standard Multi-Row)",
+    opt_arr_cf: "Pure Counterflow (F = 1.0)",
+    opt_arr_xu: "Crossflow Unmixed (Bowman F)",
+    opt_arr_pf: "Parallel Flow",
+    opt_bond_ir: "Integral Rolled / Bimetal (整体轧制)",
+    opt_bond_hf: "HF Helical / H-Type Welded (高频焊)",
+    opt_bond_ge: "G-Type Embedded Fin (镶嵌)",
+    opt_bond_pc: "Expanded Plate-Collar (套片)",
+    opt_bond_tw: "Tension-Wound (缠绕)",
+    opt_bond_br: "Controlled-Atmosphere Brazed (钎焊)",
+    opt_eq_coil: "Finned-Tube Coil (Standard)",
+    opt_eq_pre: "Flue-Gas Preheater (<100 kPa Gate)",
+    opt_cnc_fl: "Active Matched Flange Bolt Ring",
+    opt_cnc_ts: "Coil Tubesheet Grid (4×4 Sample)",
   },
   zh: {
-    brand_sub: "确定性工业热工与 CAD 引擎 · MAZELU Heat Exchange (玛泽路换热)",
+    brand_sub: "确定性热工、AP214 STEP 实体与车间工艺引擎 · 零 CDN",
     nav_1: "1. 热工选型",
-    nav_2: "2. 酸露点选材",
-    nav_3: "3. 五国法兰核孔",
-    nav_4: "4. 过磅审重与CAD",
-    nav_5: "5. 3D与视频实证",
-    nav_6: "6. 生成采购单",
+    nav_3: "2. 五国法兰",
+    nav_4: "3. 过磅审重",
+    nav_rnd: "4. 研发物理扫描",
+    nav_ws: "5. 车间工艺包",
+    nav_5: "6. 3D图谱与实测榜单",
+    nav_6: "7. 技术询价单",
     nav_status: "项目状态",
-    btn_quote: "发技术询价",
-    hero_kicker: "PYTHON + 浏览器双内核 (误差 <= 1E-6) · 零外部依赖 · 免装 CAD",
-    hero_title: "工业换热器零门槛选型、防酸腐选材与一键导出 1:1 R12 DXF / 带孔 STL 图纸",
-    hero_desc: "不懂热工公式、没装 AutoCAD 也能 30 秒上手：自动核算饱和蒸汽/表冷除湿负荷、烟气硫酸+盐酸露点选材、五国法兰卡尺反查防撞栓、6 米原管下料清单与两家报价防偷工减料核重。",
+    btn_quote: "导出规格单",
+    hero_kicker: "PYTHON + 浏览器双内核 (一致性误差 <= 1E-6) · 零外部 CDN",
+    hero_title: "工业换热器零门槛选型、真 3D AP214 STEP 实体与车间制造工艺工作台",
+    hero_desc: "100% 浏览器端确定性物理计算，免装任何 CAD 软件：集成 Bell-Delaware 壳程、Gnielinski/Colebrook 管程、Briggs-Young/Gray-Webb 风侧、TEMA 流致振动、ASME/GB 薄壁预校核、五国法兰防撞栓、AP214 STEP / R12 DXF / 水密 STL、6 米下料、WPS 焊卡与 CNC G-Code。",
     kpi_duty: "换热量 (负荷)",
     kpi_mass: "裸芯纯金属重",
     kpi_flange: "匹配法兰 / 管材",
-    btn_dl_dxf: "下载 R12 DXF 图纸 (发工厂/AutoCAD)",
-    btn_dl_stl: "下载 3D STL 模型 (装配核查)",
-    btn_dl_svg: "下载 A4 确认蓝图 SVG (打印签字)",
-    qs_kicker: "普通采购 30 秒零门槛向导 · 不懂技术点一下场景即可",
+    btn_dl_step: "下载真 3D .STEP (AP214)",
+    btn_dl_dxf: "下载 R12 .DXF 图纸",
+    btn_dl_stl: "下载 3D .STL 模型",
+    btn_dl_svg: "下载 A4 确认蓝图 .SVG",
+    persona_kicker: "三大角色工作模式无缝切换 · 共享实时几何与工况参数",
+    persona_sub: "在“采购极速选型”、“研发物理扫描与校核”、“车间制造工艺包”间一键切换，参数自动同步不丢失。",
+    p_proc_title: "1. 采购极速选型",
+    p_proc_sub: "5 套典型场景 · 红绿灯体检 · 法兰与核重",
+    p_rnd_title: "2. 研发物理扫描与校核",
+    p_rnd_sub: "Bell-Delaware · TEMA 振动 · 承压预校 · 扫描/试验",
+    p_ws_title: "3. 车间制造工艺包",
+    p_ws_sub: "AP214 STEP · 6m下料 · ER309L焊卡 · CNC .nc",
+    qs_kicker: "普通采购 30 秒零门槛向导 · 严格执行 5 大合规白名单材质",
     qs_title: "点击下方典型采购场景自动填好参数，一眼看懂 4 格红绿灯结论",
-    qs_desc: "第 1 步：点选常见场景（或按卷尺量出的长 A×高 B、法兰外径/孔距改数字）；第 2 步：看下方 4 张红绿灯体检卡避坑；第 3 步：直接下载图纸发工厂，或一键复制双语采购技术单。",
-    preset_steam: "① 工业烘房/车间蒸汽加热器 (304/铝)",
-    preset_ahu: "② 商用空调冷水表冷除湿盘管 (紫铜/铝)",
-    preset_nd: "③ 锅炉/窑炉尾气 ND 钢防酸预热器",
-    preset_flange: "④ 老旧 DN100 俄标/欧标/美标法兰防撞栓核孔",
-    preset_audit: "⑤ 两家供应商报价防偷工减料过磅审重",
+    qs_desc: "第 1 步：点选场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改）；第 2 步：看 4 张红绿灯体检卡避坑；第 3 步：直接下载 STEP/DXF/STL/SVG 图纸或离线采购技术单。",
+    preset_steam: "① 工业烘房蒸汽加热器 (全 304 不锈钢)",
+    preset_ahu: "② 商用空调冷水表冷除湿盘管 (全紫铜 TP2)",
+    preset_nd: "③ 窑炉/工业烟气 ND 钢防酸预热器 (09CrCuSb, <0.1 MPa)",
+    preset_flange: "④ DN100 俄标/欧标/美标法兰防撞栓核孔",
+    preset_audit: "⑤ 两家供应商报价过磅审重防偷工减料",
     vc_h1: "1. 热力负荷与吹水/冲刷体检",
     vc_h2: "2. 烟气酸腐选材与常压边界",
     vc_h3: "3. 法兰直装 / 撞栓避坑判定",
     vc_h4: "4. 两家报价防偷轻核重结论",
     m1_kicker: "模块 01 · 热工与水力计算引擎",
-    m1_title: "风侧传热压降、管内流速冲刷、表冷湿工况除湿与饱和蒸汽核算",
+    m1_title: "Briggs-Young / Gray-Webb 风侧、Gnielinski / Colebrook 管程、湿工况与饱和蒸汽",
     m1_out: "热工与水力计算结果",
     lbl_fluid_mode: "加热 / 冷却介质类型",
-    lbl_flow_arr: "冷热流向布置 (逆流/错流/顺流)",
+    lbl_flow_arr: "冷热流向布置 (LMTD / F)",
     hint_len: "卷尺量翅片有效宽度 A（沿管子方向）",
     hint_ht: "卷尺量迎风面翅片有效高度 B",
     lbl_rows: "管排数 (沿风吹方向深几排)",
     lbl_tube_mat: "基管材质 (5大白名单)",
-    lbl_fin_mat: "翅片材质",
-    lbl_fin_bond: "翅片结合工艺 (6种标准工艺)",
+    lbl_fin_mat: "翅片材质 (5大白名单)",
+    lbl_fin_bond: "翅片结合工艺 (6大合规工艺)",
     lbl_air_rh: "进风相对湿度 RH (%)",
+    lbl_air_corr: "风侧传热关联式",
+    lbl_coil_eq: "设备类型与 <100 kPa 门禁",
+    lbl_fric_model: "管内摩阻系数模型",
     lbl_glycol: "乙二醇防冻液浓度 (wt%)",
     m2_kicker: "模块 02 · 多酸露点腐蚀与常压法规边界",
     m2_title: "硫酸/盐酸露点预测、09CrCuSb ND 钢选材与 <0.1 MPa 范围核查",
@@ -216,32 +399,161 @@ const I18N = {
     hint_chord: "中间有管子拉不直尺子？量相邻两孔中心距自动换算",
     lbl_fl_bolts: "螺栓孔总数 N (留空可忽略)",
     lbl_fl_cmp: "对比要对接的另一片法兰 B (查会不会撞螺丝孔)",
-    btn_fl_dxf: "下载法兰 1:1 R12 DXF (激光/数控)",
-    btn_fl_stl: "下载真实带孔法兰 3D STL (打印/装配)",
+    btn_fl_step: "下载法兰真 3D .STEP (AP214)",
+    btn_fl_dxf: "下载法兰 1:1 R12 .DXF",
+    btn_fl_stl: "下载真实带孔法兰 .STL",
+    btn_fl_nc: "下载法兰 CNC 钻孔 .NC",
     m4_kicker: "模块 04 · 裸芯纯金属核重、6米原管下料清单与全格式 CAD",
     m4_title: "纯物理干重与面积横向审计（不含虚价，专查偷薄减排）",
     m4_sub: "竞争对手报价 B 规格参数 (与当前模型 A 对比)",
     m4_out: "报价 A (当前规格) vs 报价 B 过磅审重与下料明细",
     lbl_qb_rows: "报价 B 管排数",
     lbl_qb_mat: "报价 B 基管材质",
-    exp_dxf: "盘管 R12 .DXF (发车间)",
-    exp_stl: "水密 3D .STL (查干涉)",
+    exp_step: "盘管 AP214 .STEP",
+    exp_dxf: "盘管 R12 .DXF",
+    exp_stl: "水密 3D .STL",
     exp_scad: "参数化 .SCAD",
     exp_svg: "A4 签字确认图 .SVG",
-    m5_kicker: "模块 05 · 3D 展厅、技术科普视频与 10 万条开源物性基准",
-    m5_title: "19 个交互 3D 模型、38 张 4K 渲染图、科普视频与 CoolProp 基准数据",
-    m6_kicker: "模块 06 · 非标定制询价与一键复制采购技术清单",
-    m6_title: "直接提交工程询价，或一键复制中英双语采购技术规格单",
-    m6_out: "实时结构化参数包与询价回执",
-    lbl_rfq_contact: "回复邮箱或微信 / WhatsApp *",
-    lbl_rfq_company: "公司 / 工厂名称 (选填)",
+    // R&D Persona
+    rnd_kicker: "研发物理引擎 · 第一性原理壳/管/振动/承压预校核与敏感性扫描",
+    rnd_title: "Bell-Delaware 壳程、TEMA/Connors 流致振动、ASME VIII-1 / GB/T 150 薄壁预校与试验对比",
+    bd_h3: "1. Bell-Delaware 壳程传热与压降求解器 (Taborek 5区)",
+    bd_di: "壳体内径 Di (mm)",
+    bd_od: "换热管外径 (mm)",
+    bd_pt: "管中心距 Pt (mm)",
+    bd_ang: "布管角",
+    bd_lbc: "折流板间距 Lbc (mm)",
+    bd_cut: "折流板切口率 (%)",
+    bd_nb: "折流板数 Nb",
+    bd_nss: "旁路挡条对数",
+    bd_mdot: "壳程质量流量 (kg/s)",
+    bd_rho: "流体密度 (kg/m3)",
+    bd_cp: "比热容 Cp (kJ/kg-K)",
+    bd_mu: "动力粘度 (Pa-s)",
+    bd_k: "导热系数 k (W/mK)",
+    btn_run_bd: "运行 Bell-Delaware 求解",
+    vib_h3: "2. TEMA / Connors 流致振动临界流速与涡激脱落频率",
+    vib_od: "管外径 (mm)",
+    vib_wt: "管壁厚 (mm)",
+    vib_pt: "管中心距 (mm)",
+    vib_span: "无支撑跨距 (mm)",
+    vib_vel: "间隙横流流速 (m/s)",
+    vib_rho: "壳侧密度 (kg/m3)",
+    vib_mat: "换热管材质",
+    vib_sup: "支承边界条件",
+    vib_win: "折流板窗口跨距 (2×Lbc)",
+    vib_win_chk: "同时校核窗口 2倍跨距",
+    btn_run_vib: "校核 Connors 振动与涡激",
+    pw_h3: "3. ASME Sec VIII Div.1 / GB/T 150 薄壁承压预校核 (<0.1 MPa 与 <100 kPa 红线)",
+    pw_disclaimer: "仅供工程预估校核参考，严禁替代法定压力容器设计签章与特种设备监检（仅含内压薄膜预估，未含外压/真空失稳校核）。",
+    pw_std: "设计规范",
+    pw_mat: "材质 (含 S(T) 曲线)",
+    pw_p: "设计压力 (MPa)",
+    pw_t: "设计温度 (C)",
+    pw_di: "圆筒内径 (mm)",
+    pw_thk: "名义壁厚 (mm)",
+    pw_head: "封头/端盖型式",
+    pw_eff: "焊接接头系数 E",
+    pw_ca: "腐蚀裕量 (mm)",
+    pw_eq: "设备类别",
+    pw_dp: "烟气/空气压降 (kPa)",
+    btn_run_pw: "运行薄壁承压预校核",
+    sw_h3: "4. 参数敏感性扫描曲线（红区为物理不可行域）与二维工况包络矩阵",
+    sw_param: "扫描自变量",
+    sw_min: "起始值",
+    sw_max: "终止值",
+    sw_steps: "采样点数",
+    sw_span: "振动跨距门限 (mm)",
+    btn_run_sw: "运行物理扫描与包络分析",
+    btn_dl_sw: "导出扫描结果 .CSV",
+    env_h4: "二维工况包络矩阵（风量 × 进风温度）",
+    exp_h3: "5. 试验实测数据对比与误差指标导出 (MAE / RMSE / MAPE)",
+    exp_lbl: "试验实测数据 (CSV: case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa)",
+    btn_run_exp: "与物理内核对比校核",
+    btn_dl_exp_csv: "导出对比表 .CSV",
+    btn_dl_exp_json: "导出对比报告 .JSON",
+    // Workshop Persona
+    ws_kicker: "车间制造工艺包 · AP214 STEP 实体、6m 下料、WPS 焊卡、CNC .nc 与检具卡",
+    ws_title: "零外部 CAD 依赖的车间现场交付物（与当前盘管及法兰规格实时联动）",
+    ws_step_h3: "1. ISO 10303-21 AP214 B-Rep 三维实体 .STEP 与多格式工程图",
+    btn_ws_coil_step: "下载盘管真 3D .STEP (AP214)",
+    btn_ws_flange_step: "下载法兰真 3D .STEP (AP214)",
+    btn_ws_coil_dxf: "下载 R12 .DXF 图纸",
+    btn_ws_coil_stl: "下载 2-流形水密 .STL",
+    btn_ws_coil_scad: "下载 .SCAD 源码",
+    ws_nest_h3: "2. 6m 定尺一维最优化下料排料与余料率核算 (BFD + 分支定界)",
+    nest_stock: "原材料定尺 (mm)",
+    nest_kerf: "锯缝损耗 (mm)",
+    nest_offcut: "可复用余料门槛 (mm)",
+    nest_demands: "下料需求明细 (每行: 零件编号,长度mm,数量)",
+    btn_run_nest: "计算 6m 最优排料",
+    btn_dl_nest: "下载下料排料表 .CSV",
+    ws_wps_h3: "3. 焊材消耗量核算与 TIG / 埋弧焊 WPS 工艺卡（支持 ER309L 异种钢）",
+    wps_tmat: "管子材质",
+    wps_bmat: "管板 / 壳体材质",
+    wps_proc: "焊接方法",
+    wps_od: "管外径 (mm)",
+    wps_wt: "管壁厚 (mm)",
+    wps_cnt: "管子总根数",
+    btn_run_wps: "生成 WPS 工艺卡",
+    btn_dl_wps: "下载 WPS 工艺卡 .TXT",
+    ws_cnc_h3: "4. CNC 钻孔 .NC G-Code（NN+2-opt 路径优化与 Fanuc G83/G81）",
+    cnc_src: "孔群数据来源",
+    cnc_thk: "钻孔板厚 (mm)",
+    cnc_mat: "被加工材质",
+    cnc_opt_chk: "启用 NN + 2-opt 空行程路径优化",
+    btn_run_cnc: "生成 G-Code 与刀路预览",
+    btn_dl_cnc: "下载 .NC 加工程序",
+    ws_pt_h3: "5. 双模式水压 / 气密煤油渗漏试压保压记录表",
+    pt_name: "设备名称 / 位号",
+    pt_p: "设计压力 (MPa)",
+    pt_mode: "试验模式",
+    pt_hold: "保压时间 (min)",
+    btn_run_pt: "生成试压记录表",
+    btn_dl_pt: "下载试压记录 .TXT",
+    ws_cal_h3: "6. 现场卡尺实测与 GO/NO-GO 公差带检具卡",
+    btn_run_cal: "按当前规格刷新检具卡",
+    btn_dl_cal: "下载检具卡 .TXT",
+    // Showcase & RFQ
+    m5_kicker: "模块 05 · 4K 工程剖视图谱、3D 模型与多模型实测榜单",
+    m5_title: "4K 工程剖视图谱、19 个交互 3D 模型、10 万条 CoolProp 物性集与大模型防幻觉实测榜单",
+    tab_plates: "4K 工程剖视图谱",
+    tab_bench: "实测榜单与 10万数据集",
+    tab_renders: "4K 渲染图 (38)",
+    tab_anchors: "车间实拍参考图 (14)",
+    ds_h3_left: "10 万条 CoolProp 确定性物性集与复现入口",
+    ds_h3_right: "ThermalEquip-Bench 多模型实测榜单与样本明细",
+    m6_kicker: "模块 06 · 离线采购技术规格包与结构化 RFQ 导出",
+    m6_title: "一键生成离线 RFQ 规格包 (.JSON / .TXT) 或复制中英双语技术清单",
+    m6_desc: "由 OpenHX-Studio 开源社区维护 (MIT 开源协议)。专注工业换热器工程选型（常压 <0.1 MPa）。100% 纯离线本地生成结构化 .JSON/.TXT 技术规格包，零外部网络请求。",
+    m6_out: "实时结构化参数包与离线回执",
+    lbl_rfq_contact: "采购 / 工程师联系方式 *",
+    lbl_rfq_company: "项目 / 工厂名称 (选填)",
     lbl_rfq_market: "项目所在地区",
     lbl_rfq_series: "意向设备系列",
-    lbl_rfq_notes: "现场补充说明 (无图 A×B×C×D / 面对进风面左右向 / 法兰)",
-    btn_rfq_submit: "提交工程询价单",
-    btn_rfq_copy: "一键复制双语采购技术清单",
-    btn_rfq_portal: "前往官方选型报价台",
-    rfq_ready: "就绪：可直接提交生成追踪回执号，或点击“一键复制双语采购技术清单”直接粘给供应商/车间。",
+    lbl_rfq_notes: "现场补充说明 (A×B×C×D / 面对进风面左右向 / 法兰)",
+    btn_rfq_submit: "生成离线 RFQ 规格包 (.JSON/.TXT)",
+    btn_rfq_copy: "一键复制双语技术清单",
+    btn_rfq_gh: "复制 GitHub Issue Markdown",
+    rfq_ready: "就绪：点击生成离线 RFQ 规格包即可下载 .JSON/.TXT，或一键复制双语技术清单。",
+    // Select options
+    opt_steam: "饱和蒸汽 (IAPWS-IF97)",
+    opt_chw: "冷水 / 乙二醇防冻液 (湿/干工况)",
+    opt_hw: "热水 / 导热介质",
+    opt_arr_cc: "交叉逆流 (标准多排)",
+    opt_arr_cf: "纯逆流 (F = 1.0)",
+    opt_arr_xu: "交叉非混合流 (Bowman F)",
+    opt_arr_pf: "顺流",
+    opt_bond_ir: "整体轧制 / 双金属轧片",
+    opt_bond_hf: "高频焊螺旋 / H型翅片",
+    opt_bond_ge: "G型镶嵌翅片",
+    opt_bond_pc: "机械涨管套片",
+    opt_bond_tw: "绕片缠绕 (L/LL/KL)",
+    opt_bond_br: "可控气氛钎焊",
+    opt_eq_coil: "常规翅片盘管",
+    opt_eq_pre: "烟气预热器 (<100 kPa 红线门禁)",
+    opt_cnc_fl: "当前匹配法兰螺栓孔群",
+    opt_cnc_ts: "盘管管板孔群示例 (4×4)",
   },
 };
 
@@ -343,6 +655,28 @@ function safeConvert(fn, val) {
   }
 }
 
+// === 角色模式无缝切换 ===
+function switchPersona(persona) {
+  if (!["procurement", "rnd", "workshop"].includes(persona)) return;
+  activePersona = persona;
+  document.querySelectorAll(".persona-tab").forEach((btn) => {
+    const isAct = btn.dataset.persona === persona;
+    btn.classList.toggle("active", isAct);
+    btn.setAttribute("aria-selected", isAct ? "true" : "false");
+  });
+  const map = {
+    procurement: "personaProcurement",
+    rnd: "personaRnD",
+    workshop: "personaWorkshop",
+  };
+  Object.entries(map).forEach(([k, panelId]) => {
+    const el = $(panelId);
+    if (el) el.classList.toggle("active", k === persona);
+  });
+  if (persona === "rnd") recomputeRnDAll();
+  if (persona === "workshop") recomputeWorkshopAll();
+}
+
 function readSiInputs() {
   const isIp = unitSystem === "IP";
   const len = parseRequiredNumber("inLength");
@@ -362,6 +696,7 @@ function readSiInputs() {
   const glycol = parseRequiredNumber("inGlycol");
   const wallT = parseRequiredNumber("inWallTemp");
   const desP = parseRequiredNumber("inDesignPress");
+  const rough = parseRequiredNumber("inRoughness");
 
   const flOd = parseOptionalNumber("inFlangeOd");
   const flPcd = parseOptionalNumber("inFlangePcd");
@@ -391,6 +726,10 @@ function readSiInputs() {
     airflow_m3_h: isIp ? safeConvert(cfmToM3h, airflow) : airflow,
     t_air_in_c: isIp ? safeConvert(fToC, airT) : airT,
     rh_air_in_pct: parseRequiredNumber("inAirRh"),
+    air_correlation: $("inAirCorr")?.value || "briggs_young",
+    coil_equipment_type: $("inCoilEquipType")?.value || "finned_coil",
+    friction_model: $("inFrictionModel")?.value || "petukhov",
+    roughness_mm: Number.isFinite(rough) ? (isIp ? safeConvert(inToMm, rough) : rough) : 0.0,
     tube_fluid: $("inFluidMode").value,
     flow_arrangement: $("inFlowArrangement").value,
     steam_gauge_mpa: isIp ? safeConvert(psigToMpaGauge, steamP) : steamP,
@@ -436,6 +775,7 @@ function updateUnitLabels() {
   setL("lblFinPitch", "Fin Pitch (mm)", "Fin Density (FPI)", "翅片片距 (mm)", "翅片密度 (FPI 片/寸)");
   setL("lblAirflow", "Airflow (m3/h)", "Airflow (CFM)", "处理风量 (m3/h)", "处理风量 (CFM)");
   setL("lblAirTemp", "Inlet Air Temp (C)", "Inlet Air Temp (F)", "进风温度 (C)", "进风温度 (F)");
+  setL("lblRoughness", "Tube Roughness (mm)", "Tube Roughness (in)", "管内壁粗糙度 (mm)", "管内壁粗糙度 (in)");
   setL("lblSteamGauge", "Steam Gauge Pressure (MPa)", "Steam Gauge Pressure (psig)", "蒸汽表压 (MPa)", "蒸汽表压 (psig)");
   setL("lblLiqTemp", "Liquid Inlet Temp (C)", "Liquid Inlet Temp (F)", "进水/介质温度 (C)", "进水/介质温度 (F)");
   setL("lblLiqFlow", "Liquid Flow (m3/h)", "Liquid Flow (GPM)", "水/液流量 (m3/h)", "水/液流量 (GPM)");
@@ -461,8 +801,14 @@ function applyLanguage(targetLang) {
     const key = el.getAttribute("data-i18n");
     if (key && I18N[lang][key]) el.textContent = I18N[lang][key];
   });
+  document.querySelectorAll("[data-i18n-opt]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-opt");
+    if (key && I18N[lang][key]) el.textContent = I18N[lang][key];
+  });
   updateUnitLabels();
   recomputeAll();
+  recomputeRnDAll();
+  recomputeWorkshopAll();
 }
 
 function switchUnitSystem(target) {
@@ -489,6 +835,7 @@ function switchUnitSystem(target) {
     convVal("inFinPitch", finPitchMmToFpi, 2, true);
     convVal("inAirflow", m3hToCfm, 1, true);
     convVal("inAirTemp", cToF, 2, false);
+    convVal("inRoughness", mmToIn, 5, false);
     convVal("inSteamGauge", mpaGaugeToPsig, 2, false);
     convVal("inLiqTemp", cToF, 2, false);
     convVal("inLiqFlow", m3hToGpm, 2, true);
@@ -511,6 +858,7 @@ function switchUnitSystem(target) {
     convVal("inFinPitch", fpiToFinPitchMm, 2, true);
     convVal("inAirflow", cfmToM3h, 0, true);
     convVal("inAirTemp", fToC, 1, false);
+    convVal("inRoughness", inToMm, 3, false);
     convVal("inSteamGauge", psigToMpaGauge, 3, false);
     convVal("inLiqTemp", fToC, 1, false);
     convVal("inLiqFlow", gpmToM3h, 1, true);
@@ -530,6 +878,7 @@ function switchUnitSystem(target) {
   recomputeAll();
 }
 
+// === 采购 5 大预设场景（全白名单材质，严禁铝材） ===
 function applyPreset(presetKey) {
   if (unitSystem === "IP") switchUnitSystem("SI");
   document.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === presetKey));
@@ -542,8 +891,9 @@ function applyPreset(presetKey) {
     setV("inLength", 1200); setV("inHeight", 800); setV("inRows", 4);
     setV("inTubePitch", 50); setV("inTubeOd", 21.3); setV("inTubeWall", 2.0);
     setV("inFinOd", 43.0); setV("inFinThk", 0.35); setV("inFinPitch", 3.6);
-    setV("inTubeMat", "304"); setV("inFinMat", "Aluminum"); setV("inFinBond", "bimetallic_extruded");
+    setV("inTubeMat", "304"); setV("inFinMat", "304"); setV("inFinBond", "integral_rolled");
     setV("inAirflow", 15000); setV("inAirTemp", 20); setV("inAirRh", 55); setV("inSteamGauge", 0.30);
+    setV("inCoilEquipType", "finned_coil");
     setV("rfqSeries", "SRH-STEAM-HEATER");
   } else if (presetKey === "ahu_cooling") {
     setV("inFluidMode", "chilled_water");
@@ -551,9 +901,10 @@ function applyPreset(presetKey) {
     setV("inLength", 1500); setV("inHeight", 900); setV("inRows", 6);
     setV("inTubePitch", 38); setV("inTubeOd", 15.88); setV("inTubeWall", 1.0);
     setV("inFinOd", 33.0); setV("inFinThk", 0.25); setV("inFinPitch", 2.1);
-    setV("inTubeMat", "Copper"); setV("inFinMat", "Aluminum"); setV("inFinBond", "plate_collar");
+    setV("inTubeMat", "Copper"); setV("inFinMat", "Copper"); setV("inFinBond", "plate_collar");
     setV("inAirflow", 11000); setV("inAirTemp", 34); setV("inAirRh", 70);
     setV("inLiqTemp", 7.0); setV("inLiqFlow", 18.0); setV("inGlycol", 0);
+    setV("inCoilEquipType", "finned_coil");
     setV("rfqSeries", "SAC-AHU-COIL");
   } else if (presetKey === "flue_nd") {
     setV("inFluidMode", "hot_water");
@@ -564,28 +915,26 @@ function applyPreset(presetKey) {
     setV("inTubeMat", "09CrCuSb"); setV("inFinMat", "09CrCuSb"); setV("inFinBond", "hf_welded");
     setV("inAirflow", 18000); setV("inAirTemp", 25); setV("inAirRh", 50);
     setV("inLiqTemp", 130); setV("inLiqFlow", 24.0); setV("inGlycol", 0);
+    setV("inCoilEquipType", "preheater");
     setV("inH2o", 10.0); setV("inSo3", 18.0); setV("inHcl", 0); setV("inWallTemp", 118.0);
     setV("inChloride", 60); setV("inDesignPress", 0.02); setV("inMarket", "CN");
     setV("inEquipType", "atmospheric_air_preheater");
     setV("rfqSeries", "ECO-ND-PREHEATER");
-    $("mod-corrosion")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } else if (presetKey === "gost_flange") {
     setV("inFlangeDn", "100");
     setV("inFlangeOd", "215.0"); setV("inFlangePcd", "180.0"); setV("inFlangeChord", "");
     setV("inFlangeBolts", "8"); setV("inFlangeHole", "18.0");
     const ansi100Idx = FLANGE_RECORDS.findIndex((r) => r.dn_mm === 100 && r.standard === "ANSI/ASME B16.5" && r.pressure_class === "Class 150");
     if (ansi100Idx >= 0) setV("inCompareFlange", ansi100Idx);
-    $("mod-flange")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   } else if (presetKey === "quote_audit") {
     setV("inLength", 1500); setV("inHeight", 1000); setV("inRows", 4);
     setV("inTubePitch", 50); setV("inTubeOd", 21.3); setV("inTubeWall", 2.0);
     setV("inFinOd", 43.0); setV("inFinThk", 0.35); setV("inFinPitch", 3.2);
     setV("inTubeMat", "316L"); setV("inFinMat", "316L");
     setV("inQuoteBRows", 3); setV("inQuoteBWall", 1.2); setV("inQuoteBMat", "304"); setV("inQuoteBFinPitch", 4.2);
-    $("mod-cad")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   recomputeAll();
-  showToast(lang === "zh" ? "已自动填入推荐采购场景参数，请查看红绿灯体检结论。" : "Preset applied — review the 4 traffic-light verdicts above.");
+  showToast(lang === "zh" ? "已自动填入合规场景参数，请查看红绿灯体检结论。" : "Preset applied — review the 4 traffic-light verdicts.");
 }
 
 function populateFlangeSelectors() {
@@ -630,9 +979,11 @@ function friendlyErr(rawMsg) {
   if (rawMsg.includes("tube_pitch_mm")) return "管中心距必须大于基管外径，请调大管中心距 Pt。";
   if (rawMsg.includes("fin_od_mm")) return "翅片外径必须大于基管外径，请调大翅片外径。";
   if (rawMsg.includes("Invalid caliper geometry")) return `法兰尺寸逻辑矛盾（孔距 PCD 必须小于外径 OD）：${rawMsg}`;
+  if (rawMsg.includes("PREHEATER")) return `触发预热器 <100 kPa / <0.1 MPa 红线拦截：${rawMsg}`;
   return rawMsg;
 }
 
+// === 主计算刷新（采购模式 + 全局共享规格 + Hero STEP 实时校验） ===
 function recomputeAll() {
   const s = readSiInputs();
   const isSteam = s.tube_fluid === "saturated_steam";
@@ -687,7 +1038,26 @@ function recomputeAll() {
       liquid_flow_m3_h: s.liquid_flow_m3_h,
       glycol_wt_pct: s.glycol_wt_pct,
       flow_arrangement: s.flow_arrangement,
+      air_correlation: s.air_correlation,
+      equipment_type: s.coil_equipment_type,
     });
+    let tsDirect = null;
+    if (!isSteam) {
+      tsDirect = calcTubesideGnielinski({
+        finned_length_mm: s.finned_length_mm,
+        finned_height_mm: s.finned_height_mm,
+        rows: s.rows,
+        tube_pitch_mm: s.tube_pitch_mm,
+        tube_od_mm: s.tube_od_mm,
+        tube_wall_mm: s.tube_wall_mm,
+        tube_material: s.tube_material,
+        liquid_flow_m3_h: s.liquid_flow_m3_h,
+        liquid_mean_temp_c: s.t_tube_in_c + (s.t_tube_in_c < s.t_air_in_c ? 2.5 : -5.0),
+        glycol_wt_pct: s.glycol_wt_pct,
+        friction_model: s.friction_model,
+        roughness_mm: s.roughness_mm,
+      });
+    }
     const tHotIn = Math.max(thermo.tube_inlet_c, thermo.air_inlet_c);
     const tHotOut = thermo.tube_inlet_c > thermo.air_inlet_c ? thermo.tube_outlet_c : thermo.air_outlet_c;
     const tColdIn = Math.min(thermo.tube_inlet_c, thermo.air_inlet_c);
@@ -695,7 +1065,7 @@ function recomputeAll() {
     lmtdInfo = calcLmtd(tHotIn, tHotOut, tColdIn, tColdOut, s.flow_arrangement);
 
     const rowsHtml = [
-      [zh ? "工况模式" : "Regime", `${thermo.surface_regime} (${thermo.flow_arrangement})`],
+      [zh ? "工况 / 风侧关联式" : "Regime / Air Corr.", `${thermo.surface_regime} (${thermo.air_correlation}, ${thermo.flow_arrangement})`],
       [zh ? "总换热量" : "Total Thermal Duty", fmtDuty(thermo.total_duty_kw)],
       [zh ? "显热 / 潜热 (显热比)" : "Sensible / Latent", `${fmtDuty(thermo.sensible_duty_kw)} / ${fmtDuty(thermo.latent_duty_kw)} (SHR ${thermo.sensible_heat_ratio})`],
       [zh ? "空气进 -> 出 (露点)" : "Air In -> Out", `${fmtT(thermo.air_inlet_c)} -> ${fmtT(thermo.air_outlet_c)} (DP ${fmtT(thermo.inlet_dew_point_c)})`],
@@ -703,24 +1073,30 @@ function recomputeAll() {
       [zh ? "有效温差 / Bowman F" : "LMTD / Bowman F", `${fmtDT(lmtdInfo.effective_mtd_c)} (LMTD ${fmtDT(lmtdInfo.lmtd_c)}, F=${lmtdInfo.bowman_f_factor})`],
       [zh ? "总传热系数 Uo / 效能" : "Overall Uo / UA", `${thermo.overall_u_ext_w_m2k} W/m2K | ${thermo.ua_kw_k} kW/K (eff ${(thermo.effectiveness * 100).toFixed(1)}%)`],
       [zh ? "迎面风速 / 风阻" : "Air Face Vel / dP", `${fmtAirVel(thermo.face_velocity_m_s)} | ${isIp ? `${paToInh2o(thermo.air_pressure_drop_pa).toFixed(2)} inH2O` : `${thermo.air_pressure_drop_pa} Pa`}`],
-      [zh ? "管内流速 / 水阻" : "Tube Vel / dP", `${fmtTubeVel(thermo.tube_velocity_m_s)} (${thermo.circuits} circuits) | ${isIp ? `${kpaToPsi(thermo.water_pressure_drop_kpa).toFixed(2)} psi` : `${thermo.water_pressure_drop_kpa} kPa`}`],
+      [
+        zh ? "管内流速 / 水阻 / 摩阻" : "Tube Vel / dP / Friction",
+        tsDirect
+          ? `${fmtTubeVel(tsDirect.tube_velocity_m_s)} (${tsDirect.circuits}c) | ${isIp ? `${kpaToPsi(tsDirect.water_pressure_drop_kpa).toFixed(2)} psi` : `${tsDirect.water_pressure_drop_kpa} kPa`} | f=${tsDirect.darcy_friction_f} (${tsDirect.friction_model})`
+          : `${fmtTubeVel(thermo.tube_velocity_m_s)} (${thermo.circuits} circuits) | ${isIp ? `${kpaToPsi(thermo.water_pressure_drop_kpa).toFixed(2)} psi` : `${thermo.water_pressure_drop_kpa} kPa`}`,
+      ],
       [zh ? "冷凝水 / 蒸汽耗量" : "Condensate Rate", isSteam ? `${fmtCond(thermo.steam_condensate_kg_h)} steam (h_fg=${thermo.steam_properties.h_fg_kj_kg} kJ/kg)` : `${fmtCond(thermo.air_condensate_kg_h)} air moisture`],
     ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
     $("thermoOutputBody").innerHTML = rowsHtml;
 
-    if (thermo.alerts.length === 0) {
-      thermoAlerts.push(`<div class="alert-item alert-ok">${escapeHtml(zh ? "热力、风速吹水及管内冲刷流速均在安全范围内。" : "Thermo-hydraulic & velocity checks passed inside material limits.")}</div>`);
+    const allWarn = [...(thermo.alerts || []), ...(thermo.validity_warnings || []).map((w) => `[${w.code}] ${w.message}`)];
+    if (allWarn.length === 0) {
+      thermoAlerts.push(`<div class="alert-item alert-ok">${escapeHtml(zh ? "热力、风速吹水、管内冲刷流速与关联式适用域均在安全范围内。" : "Thermo-hydraulic, velocity & correlation validity bounds all passed.")}</div>`);
       setVerdictCard(
         "vcThermo", "vcThermoTitle", "vcThermoDesc", "ok",
-        zh ? `✅ 负荷 ${fmtDuty(thermo.total_duty_kw)}` : `OK · ${fmtDuty(thermo.total_duty_kw)}`,
+        zh ? `OK · 负荷 ${fmtDuty(thermo.total_duty_kw)}` : `OK · ${fmtDuty(thermo.total_duty_kw)}`,
         zh ? `出风 ${fmtT(thermo.air_outlet_c)}，风速 ${fmtAirVel(thermo.face_velocity_m_s)} 安全无风险。` : `Air out ${fmtT(thermo.air_outlet_c)}, velocity ${fmtAirVel(thermo.face_velocity_m_s)} within bounds.`
       );
     } else {
-      thermo.alerts.forEach((a) => thermoAlerts.push(`<div class="alert-item alert-warn">${escapeHtml(a)}</div>`));
+      allWarn.forEach((a) => thermoAlerts.push(`<div class="alert-item alert-warn">${escapeHtml(a)}</div>`));
       setVerdictCard(
         "vcThermo", "vcThermoTitle", "vcThermoDesc", "warn",
-        zh ? `⚠️ 负荷 ${fmtDuty(thermo.total_duty_kw)}（有预警）` : `WARN · ${fmtDuty(thermo.total_duty_kw)}`,
-        thermo.alerts[0]
+        zh ? `WARN · 负荷 ${fmtDuty(thermo.total_duty_kw)}（有预警）` : `WARN · ${fmtDuty(thermo.total_duty_kw)}`,
+        allWarn[0]
       );
     }
     $("kpiDuty").textContent = fmtDuty(thermo.total_duty_kw);
@@ -729,11 +1105,11 @@ function recomputeAll() {
     $("thermoOutputBody").innerHTML = `<tr><th>${escapeHtml(zh ? "输入纠偏" : "Input Error")}</th><td>${escapeHtml(msg)}</td></tr>`;
     thermoAlerts.push(`<div class="alert-item alert-danger">${escapeHtml(msg)}</div>`);
     $("kpiDuty").textContent = "--";
-    setVerdictCard("vcThermo", "vcThermoTitle", "vcThermoDesc", "danger", zh ? "🛑 参数待修正" : "CHECK INPUT", msg);
+    setVerdictCard("vcThermo", "vcThermoTitle", "vcThermoDesc", "danger", zh ? "BLOCK · 参数待修正" : "CHECK INPUT", msg);
   }
   $("thermoAlerts").innerHTML = thermoAlerts.join("");
 
-  // 2. Corrosion & Regulatory Scope (decoupled from Module 3 via inScopeDn)
+  // 2. Corrosion & Regulatory Scope
   let corr = null;
   let scopeRes = null;
   const corrAlerts = [];
@@ -768,7 +1144,7 @@ function recomputeAll() {
     const corrLevel = (corr.risk_zone.includes("VETO") || !scopeRes.eligible) ? "danger" : (corr.risk_zone.includes("CONDENSING") ? "warn" : "ok");
     setVerdictCard(
       "vcCorr", "vcCorrTitle", "vcCorrDesc", corrLevel,
-      (corrLevel === "danger" ? "🛑 " : (corrLevel === "warn" ? "⚠️ " : "✅ ")) + corr.recommended_material,
+      (corrLevel === "danger" ? "BLOCK · " : (corrLevel === "warn" ? "WARN · " : "OK · ")) + corr.recommended_material,
       scopeRes.eligible
         ? (zh ? `常压范围合规（${scopeRes.rule_basis}）。` : `${scopeRes.rule_basis} — In scope.`)
         : (zh ? `超出常压范围：${scopeRes.reason}` : `Scope alert: ${scopeRes.reason}`)
@@ -777,7 +1153,7 @@ function recomputeAll() {
     const msg = friendlyErr(err.message);
     $("corrOutputBody").innerHTML = `<tr><th>${escapeHtml(zh ? "输入纠偏" : "Input Error")}</th><td>${escapeHtml(msg)}</td></tr>`;
     corrAlerts.push(`<div class="alert-item alert-danger">${escapeHtml(msg)}</div>`);
-    setVerdictCard("vcCorr", "vcCorrTitle", "vcCorrDesc", "danger", zh ? "🛑 参数待修正" : "CHECK INPUT", msg);
+    setVerdictCard("vcCorr", "vcCorrTitle", "vcCorrDesc", "danger", zh ? "BLOCK · 参数待修正" : "CHECK INPUT", msg);
   }
   $("corrAlerts").innerHTML = corrAlerts.join("");
 
@@ -800,7 +1176,7 @@ function recomputeAll() {
       $("flangeTableBody").innerHTML = `<tr><td colspan="6" class="muted">${escapeHtml(zh ? "当前筛选条件无匹配法兰，请放宽 DN 筛选或核对尺寸。" : "No flange matched the active filter.")}</td></tr>`;
       $("flangeSvgBox").innerHTML = "";
       flangeAlerts.push(`<div class="alert-item alert-warn">${escapeHtml(zh ? "未找到匹配的法兰记录。" : "No matching flange records found.")}</div>`);
-      setVerdictCard("vcFlange", "vcFlangeTitle", "vcFlangeDesc", "warn", zh ? "⚠️ 无匹配法兰" : "NO MATCH", zh ? "请检查 DN 筛选或卡尺输入。" : "Adjust DN filter or caliper values.");
+      setVerdictCard("vcFlange", "vcFlangeTitle", "vcFlangeDesc", "warn", zh ? "WARN · 无匹配法兰" : "NO MATCH", zh ? "请检查 DN 筛选或卡尺输入。" : "Adjust DN filter or caliper values.");
     } else {
       flangeOk = true;
       $("flangeTableBody").innerHTML = flangeMatches.map((m) =>
@@ -822,8 +1198,8 @@ function recomputeAll() {
         "vcFlange", "vcFlangeTitle", "vcFlangeDesc",
         collision.direct_mate ? "ok" : "danger",
         collision.direct_mate
-          ? (zh ? `✅ ${top.dn} 可直接对孔安装` : `OK · ${top.dn} Direct Bolt Match`)
-          : (zh ? `🛑 撞栓 / 孔距不匹配 (${collision.status})` : `CLASH · ${collision.status}`),
+          ? (zh ? `OK · ${top.dn} 可直接对孔安装` : `OK · ${top.dn} Direct Bolt Match`)
+          : (zh ? `CLASH · 撞栓不匹配 (${collision.status})` : `CLASH · ${collision.status}`),
         zh
           ? `最匹配 ${top.standard} (${top.bolt_count}孔)，与 B 对比 dPCD=${collision.pcd_delta_mm >= 0 ? "+" : ""}${collision.pcd_delta_mm}mm、dOD=${collision.od_delta_mm >= 0 ? "+" : ""}${collision.od_delta_mm}mm。`
           : `Top match: ${top.standard} (${top.bolt_count} bolts). vs B: dPCD=${collision.pcd_delta_mm} mm, dOD=${collision.od_delta_mm} mm.`
@@ -834,10 +1210,10 @@ function recomputeAll() {
     $("flangeTableBody").innerHTML = "";
     $("flangeSvgBox").innerHTML = "";
     flangeAlerts.push(`<div class="alert-item alert-danger">${escapeHtml(msg)}</div>`);
-    setVerdictCard("vcFlange", "vcFlangeTitle", "vcFlangeDesc", "danger", zh ? "🛑 法兰尺寸矛盾" : "INVALID FLANGE", msg);
+    setVerdictCard("vcFlange", "vcFlangeTitle", "vcFlangeDesc", "danger", zh ? "BLOCK · 法兰尺寸矛盾" : "INVALID FLANGE", msg);
   }
   $("flangeAlerts").innerHTML = flangeAlerts.join("");
-  setButtonsDisabled(["btnFlangeDxf", "btnFlangeStl"], !flangeOk);
+  setButtonsDisabled(["btnFlangeStep", "btnFlangeDxf", "btnFlangeStl", "btnExportFlangeGcode"], !flangeOk);
 
   // 4. Bare-Core Weight, 6m Cut-List & Quote Audit
   let audit = null;
@@ -890,10 +1266,10 @@ function recomputeAll() {
     const cls = audit.verdict === "HIGH_RISK_SPEC_DOWNGRADE" ? "alert-danger" : (audit.verdict === "MINOR_VARIANCE" ? "alert-warn" : "alert-ok");
     const verdictMsg = zh
       ? (audit.verdict === "HIGH_RISK_SPEC_DOWNGRADE"
-        ? `🛑 高风险减配预警：报价 B 裸芯偷轻 ${Math.abs(audit.mass_delta_pct)}%，面积缩水 ${Math.abs(audit.area_delta_pct)}%，切勿只看低价下单！`
+        ? `高风险减配预警：报价 B 裸芯偷轻 ${Math.abs(audit.mass_delta_pct)}%，面积缩水 ${Math.abs(audit.area_delta_pct)}%，切勿只看低价下单！`
         : audit.verdict === "MINOR_VARIANCE"
-          ? `⚠️ 规格略有差异：净重差 ${audit.mass_delta_pct}%，请核对排数、壁厚与片距。`
-          : "✅ 规格基本一致：两家报价金属净重与面积差异在 5% 以内。")
+          ? `规格略有差异：净重差 ${audit.mass_delta_pct}%，请核对排数、壁厚与片距。`
+          : "规格基本一致：两家报价金属净重与面积差异在 5% 以内。")
       : `Audit Verdict: ${audit.verdict} (Pure physics metal mass check; zero pricing formulas).`;
     weightAlerts.push(`<div class="alert-item ${cls}">${escapeHtml(verdictMsg)}</div>`);
 
@@ -901,7 +1277,7 @@ function recomputeAll() {
       "vcAudit", "vcAuditTitle", "vcAuditDesc",
       audit.verdict === "HIGH_RISK_SPEC_DOWNGRADE" ? "danger" : (audit.verdict === "MINOR_VARIANCE" ? "warn" : "ok"),
       zh
-        ? (audit.verdict === "HIGH_RISK_SPEC_DOWNGRADE" ? `🛑 疑似减配 (${audit.mass_delta_pct}%)` : audit.verdict === "MINOR_VARIANCE" ? `⚠️ 差异 ${audit.mass_delta_pct}%` : "✅ 规格一致可比价")
+        ? (audit.verdict === "HIGH_RISK_SPEC_DOWNGRADE" ? `RISK · 疑似减配 (${audit.mass_delta_pct}%)` : audit.verdict === "MINOR_VARIANCE" ? `WARN · 差异 ${audit.mass_delta_pct}%` : "OK · 规格一致可比价")
         : `${audit.verdict} (${audit.mass_delta_pct}%)`,
       zh
         ? `报价 A 裸芯 ${fmtMass(a.bare_core_mass_kg)} vs 报价 B ${fmtMass(b.bare_core_mass_kg)}。`
@@ -912,17 +1288,549 @@ function recomputeAll() {
     $("weightTableBody").innerHTML = `<tr><th>${escapeHtml(zh ? "输入纠偏" : "Input Error")}</th><td>${escapeHtml(msg)}</td></tr>`;
     weightAlerts.push(`<div class="alert-item alert-danger">${escapeHtml(msg)}</div>`);
     $("kpiMass").textContent = "--";
-    setVerdictCard("vcAudit", "vcAuditTitle", "vcAuditDesc", "danger", zh ? "🛑 参数待修正" : "CHECK INPUT", msg);
+    setVerdictCard("vcAudit", "vcAuditTitle", "vcAuditDesc", "danger", zh ? "BLOCK · 参数待修正" : "CHECK INPUT", msg);
   }
   $("weightAlerts").innerHTML = weightAlerts.join("");
   setButtonsDisabled(
-    ["btnQuickCoilDxf", "btnQuickCoilStl", "btnQuickSvg", "btnExportCoilDxf", "btnExportCoilStl", "btnExportCoilScad", "btnExportSvg"],
+    ["btnQuickCoilStep", "btnQuickCoilDxf", "btnQuickCoilStl", "btnQuickSvg", "btnExportCoilStep", "btnExportCoilDxf", "btnExportCoilStl", "btnExportCoilScad", "btnExportSvg"],
     !coilSpecOk
   );
 
-  lastState = { s, specA, coilSpecOk, flangeOk, thermo, lmtdInfo, corr, flangeMatches, collision, audit, scopeRes };
+  // 客户端实时 STEP AP214 拓扑校验徽章
+  const quickBadge = $("stepQuickBadge");
+  let stepValidation = null;
+  if (coilSpecOk && quickBadge) {
+    try {
+      const stepTxt = generateCoilStep(specA, flangeMatches?.[0] ?? null);
+      stepValidation = validateStepAp214(stepTxt);
+      quickBadge.className = `badge-pill ${stepValidation.valid ? "badge-ok" : "badge-danger"}`;
+      quickBadge.textContent = stepValidation.valid
+        ? (zh ? `AP214 STEP 已校核 (${stepValidation.solid_count} 实体 · 残差 ${stepValidation.max_vertex_residual_mm} mm)` : `AP214 STEP VALID (${stepValidation.solid_count} solids · res ${stepValidation.max_vertex_residual_mm} mm)`)
+        : "STEP INVALID";
+    } catch (_) {
+      quickBadge.className = "badge-pill badge-warn";
+      quickBadge.textContent = "STEP CHECK";
+    }
+  }
+
+  lastState = { s, specA, coilSpecOk, flangeOk, thermo, lmtdInfo, corr, flangeMatches, collision, audit, scopeRes, stepValidation };
   updatePayloadPreview();
   if (coilSpecOk) update3DParametricCoil();
+  if (activePersona === "workshop") recomputeWorkshopAll();
+}
+
+// === R1 研发物理扫描与校核引擎 ===
+function renderSensitivitySweepSvg(sweepRes) {
+  const zh = lang === "zh";
+  const pts = sweepRes?.points || [];
+  if (!pts.length) return `<div style="padding:14px;" class="muted">${zh ? "暂无扫描数据" : "No sweep points."}</div>`;
+
+  const w = 640;
+  const h = 290;
+  const padL = 56;
+  const padR = 56;
+  const padT = 30;
+  const padB = 42;
+  const cw = w - padL - padR;
+  const ch = h - padT - padB;
+
+  const xs = pts.map((p) => p.value);
+  const xMin = Math.min(...xs);
+  const xMax = Math.max(...xs);
+  const xSpan = Math.max(1e-9, xMax - xMin);
+
+  const duties = pts.map((p) => (p.total_duty_kw ?? 0));
+  const dps = pts.map((p) => (p.air_pressure_drop_pa ?? 0));
+  const dMax = Math.max(10, ...duties) * 1.12;
+  const pMax = Math.max(10, ...dps) * 1.15;
+
+  const xPx = (v) => padL + ((v - xMin) / xSpan) * cw;
+  const yDuty = (v) => padT + ch - (v / dMax) * ch;
+  const yDp = (v) => padT + ch - (v / pMax) * ch;
+
+  // 不可行域（红色半透明阴影带）
+  let infeasibleRects = "";
+  const stepW = pts.length > 1 ? cw / (pts.length - 1) : cw;
+  pts.forEach((p, idx) => {
+    if (!p.feasible) {
+      const cx = xPx(p.value);
+      const rx = Math.max(padL, cx - stepW * 0.5);
+      const rw = Math.min(padL + cw, cx + stepW * 0.5) - rx;
+      infeasibleRects += `<rect x="${rx.toFixed(1)}" y="${padT}" width="${Math.max(4, rw).toFixed(1)}" height="${ch}" fill="rgba(239,68,68,0.18)" />`;
+    }
+  });
+
+  const dutyPath = pts
+    .filter((p) => p.total_duty_kw !== null)
+    .map((p, idx) => `${idx === 0 ? "M" : "L"}${xPx(p.value).toFixed(1)},${yDuty(p.total_duty_kw).toFixed(1)}`)
+    .join(" ");
+  const dpPath = pts
+    .filter((p) => p.air_pressure_drop_pa !== null)
+    .map((p, idx) => `${idx === 0 ? "M" : "L"}${xPx(p.value).toFixed(1)},${yDp(p.air_pressure_drop_pa).toFixed(1)}`)
+    .join(" ");
+
+  const dots = pts.map((p) => {
+    if (p.total_duty_kw === null) return "";
+    const fill = p.feasible ? "#10b981" : "#ef4444";
+    return `<circle cx="${xPx(p.value).toFixed(1)}" cy="${yDuty(p.total_duty_kw).toFixed(1)}" r="4.5" fill="${fill}" stroke="#080d14" stroke-width="1.2" />`;
+  }).join("");
+
+  const title = zh
+    ? `参数扫描: ${sweepRes.param_name} (蓝=负荷 kW, 橙=风阻 Pa, 红区=物理越界不可行)`
+    : `Sensitivity Sweep: ${sweepRes.param_name} (Cyan=Duty kW, Amber=Air dP Pa, Red=Infeasible)`;
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sensitivity Sweep Chart">
+      <rect width="${w}" height="${h}" fill="#080d14" />
+      <text x="${padL}" y="18" fill="#cbd5e1" font-size="11" font-family="monospace">${escapeHtml(title)}</text>
+      ${infeasibleRects}
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="#334155" stroke-width="1" />
+      <line x1="${padL}" y1="${padT + ch}" x2="${padL + cw}" y2="${padT + ch}" stroke="#334155" stroke-width="1" />
+      <line x1="${padL + cw}" y1="${padT}" x2="${padL + cw}" y2="${padT + ch}" stroke="#334155" stroke-width="1" />
+      <path d="${dutyPath}" fill="none" stroke="#38bdf8" stroke-width="2.4" />
+      <path d="${dpPath}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" />
+      ${dots}
+      <text x="6" y="${padT + 10}" fill="#38bdf8" font-size="10" font-family="monospace">${dMax.toFixed(0)} kW</text>
+      <text x="6" y="${padT + ch}" fill="#38bdf8" font-size="10" font-family="monospace">0</text>
+      <text x="${padL + cw + 4}" y="${padT + 10}" fill="#f59e0b" font-size="10" font-family="monospace">${pMax.toFixed(0)} Pa</text>
+      <text x="${padL}" y="${h - 12}" fill="#94a3b8" font-size="10" font-family="monospace">${xMin.toFixed(1)}</text>
+      <text x="${padL + cw * 0.45}" y="${h - 12}" fill="#94a3b8" font-size="10" font-family="monospace">${escapeHtml(sweepRes.param_name)}</text>
+      <text x="${padL + cw - 36}" y="${h - 12}" fill="#94a3b8" font-size="10" font-family="monospace">${xMax.toFixed(1)}</text>
+    </svg>
+  `;
+}
+
+function parseExperimentalCsvText(rawText) {
+  const lines = String(rawText || "").trim().split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) throw new Error("Experimental CSV requires header + at least 1 data row.");
+  const headers = lines[0].split(",").map((h) => h.trim());
+  return lines.slice(1).map((ln) => {
+    const cols = ln.split(",").map((c) => c.trim());
+    const obj = {};
+    headers.forEach((h, idx) => {
+      const val = cols[idx];
+      if (h === "case_id") obj[h] = val;
+      else if (val !== undefined && val !== "") obj[h] = Number(val);
+    });
+    return obj;
+  });
+}
+
+function recomputeRnDAll() {
+  const zh = lang === "zh";
+
+  // 1. Bell-Delaware 壳程
+  try {
+    const bd = calcShellsideBellDelaware({
+      di_mm: Number($("bdDi").value),
+      tube_od_mm: Number($("bdTubeOd").value),
+      tube_pitch_mm: Number($("bdTubePitch").value),
+      layout_angle_deg: Number($("bdLayoutAngle").value),
+      baffle_spacing_mm: Number($("bdBaffleSpacing").value),
+      baffle_cut_pct: Number($("bdBaffleCut").value),
+      n_baffles: Number($("bdNBaffles").value),
+      sealing_strip_pairs: Number($("bdSealingStrips").value),
+      mass_flow_kg_s: Number($("bdMassFlow").value),
+      rho_kg_m3: Number($("bdRho").value),
+      cp_kj_kg_k: Number($("bdCp").value),
+      mu_pa_s: Number($("bdMu").value),
+      k_w_mk: Number($("bdK").value),
+    });
+    $("bdOutputBody").innerHTML = [
+      [zh ? "壳程雷诺数 Re_s / Pr_s" : "Shell Re_s / Pr_s", `${bd.reynolds_shell} / ${bd.prandtl_shell}`],
+      [zh ? "错流流速 / 错流面积" : "Crossflow Vel / Sm", `${bd.crossflow_velocity_m_s} m/s | ${bd.crossflow_area_m2} m2`],
+      [zh ? "传热修正因子 Jc·Jl·Jb·Js·Jr" : "J Factors (c,l,b,s,r)", `${bd.j_c} · ${bd.j_l} · ${bd.j_b} · ${bd.j_s} · ${bd.j_r}`],
+      [zh ? "壳程传热系数 hs" : "Shell HTC h_s", `${bd.shell_htc_w_m2k} W/m2K (ideal ${bd.h_ideal_w_m2k})`],
+      [zh ? "压降修正 Rl·Rb·Rs / 总压降" : "R Factors / Shell dP", `${bd.r_l} · ${bd.r_b} · ${bd.r_s} | ${bd.shell_pressure_drop_kpa} kPa`],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    $("bdWarnings").innerHTML = bd.validity_warnings.length
+      ? bd.validity_warnings.map((w) => `<div class="alert-item alert-warn">[${escapeHtml(w.code)}] ${escapeHtml(w.message)}</div>`).join("")
+      : `<div class="alert-item alert-ok">${escapeHtml(zh ? "Bell-Delaware 全部几何与物性参数位于 Taborek 有效适用域内。" : "All parameters within Taborek Bell-Delaware applicability bounds.")}</div>`;
+    lastRnDState.bellDelaware = bd;
+  } catch (err) {
+    $("bdOutputBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
+    $("bdWarnings").innerHTML = `<div class="alert-item alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+
+  // 2. TEMA / Connors 流致振动
+  try {
+    const vib = calcTubeVibrationTema({
+      tube_od_mm: Number($("vibTubeOd").value),
+      tube_wall_mm: Number($("vibTubeWall").value),
+      tube_pitch_mm: Number($("vibTubePitch").value),
+      unsupported_span_mm: Number($("vibSpan").value),
+      crossflow_velocity_m_s: Number($("vibVelocity").value),
+      shell_fluid_rho_kg_m3: Number($("vibShellRho").value),
+      tube_material: $("vibTubeMat").value,
+      support_condition: $("vibSupportCond").value,
+      eval_baffle_window: Boolean($("vibEvalWindow").checked),
+    });
+    $("vibOutputBody").innerHTML = [
+      [zh ? "附加质量系数 Cm / 有效质量" : "Added Mass Cm / m_eff", `${vib.added_mass_coeff_cm} | ${vib.effective_mass_kg_m} kg/m`],
+      [zh ? "固有频率 fn / 控制跨距" : "Natural Freq f_n / Span", `${vib.natural_frequency_hz} Hz (${vib.governing_span_mm} mm, ${vib.governing_support_condition})`],
+      [zh ? "Connors 临界流速 V_crit" : "Connors V_crit", `${vib.critical_velocity_m_s} m/s`],
+      [zh ? "流弹失稳比 R_FE / 状态" : "Stability Ratio R_FE", `${vib.stability_ratio_rfe} -> ${vib.stability_status}`],
+      [zh ? "涡激频率比 f_vs / f_n" : "Vortex Ratio f_vs/f_n", `${vib.vortex_freq_ratio} (${vib.vortex_shedding_hz} Hz, St=${vib.strouhal_number})`],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    $("vibWarnings").innerHTML = vib.validity_warnings.length
+      ? vib.validity_warnings.map((w) => `<div class="alert-item ${w.severity === "BLOCK" ? "alert-danger" : "alert-warn"}">[${escapeHtml(w.code)}] ${escapeHtml(w.message)}</div>`).join("")
+      : `<div class="alert-item alert-ok">${escapeHtml(zh ? "流弹稳定性 R_FE < 0.70 且无涡激共振风险。" : "Fluid-elastic stability PASS (R_FE < 0.70) & no vortex resonance.")}</div>`;
+    lastRnDState.vibration = vib;
+  } catch (err) {
+    $("vibOutputBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
+    $("vibWarnings").innerHTML = `<div class="alert-item alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+
+  // 3. ASME VIII-1 / GB/T 150 薄壁承压预校核
+  try {
+    const dpRaw = $("pwDpKpa").value.trim();
+    const pw = calcThinWallPrecheck({
+      standard: $("pwStandard").value,
+      material: $("pwMaterial").value,
+      design_pressure_mpa: Number($("pwPressure").value),
+      design_temp_c: Number($("pwTemp").value),
+      shell_id_mm: Number($("pwShellId").value),
+      shell_thickness_mm: Number($("pwShellThk").value),
+      head_type: $("pwHeadType").value,
+      weld_joint_efficiency: Number($("pwEfficiency").value),
+      corrosion_allowance_mm: Number($("pwCorrAllow").value),
+      equipment_type: $("pwEquipType").value,
+      dp_kpa: dpRaw === "" ? null : Number(dpRaw),
+    });
+    $("pwOutputBody").innerHTML = [
+      [zh ? "规范 / 温度许用应力 S(T)" : "Code / Allowable Stress S(T)", `${pw.standard} | ${pw.allowable_stress_mpa} MPa (Tmax ${pw.max_allowable_temp_c} C)`],
+      [zh ? "壳体计算最小壁厚 t_shell,req" : "Req. Shell Thickness", `${pw.t_shell_req_mm} mm (${pw.shell_pass ? "PASS" : "FAIL"})`],
+      [zh ? "封头计算最小壁厚 t_head,req" : "Req. Head Thickness", `${pw.t_head_req_mm} mm (${pw.head_pass ? "PASS" : "FAIL"})`],
+      [zh ? "计算最大允许工作压力 MAWP" : "Calculated MAWP", `${pw.mawp_shell_mpa} MPa`],
+      [zh ? "常微压判定 (<0.1 MPa)" : "Atmospheric Micro-Pressure", `${pw.is_atmospheric_micro_pressure ? "YES (<0.1 MPa)" : "NO (>=0.1 MPa STATUTORY)"} | Overall: ${pw.overall_pass ? "PASS" : "FAIL"}`],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    const pwAlerts = [];
+    if (pw.statutory_alert) {
+      pwAlerts.push(`<div class="alert-item alert-danger">${escapeHtml(pw.statutory_alert)}</div>`);
+    } else {
+      pwAlerts.push(`<div class="alert-item alert-ok">${escapeHtml(zh ? "处于 <0.1 MPa 常微压非特种承压监管范围。" : "Inside <0.1 MPa atmospheric micro-pressure range.")}</div>`);
+    }
+    pw.validity_warnings.forEach((w) => pwAlerts.push(`<div class="alert-item ${w.severity === "BLOCK" ? "alert-danger" : "alert-warn"}">[${escapeHtml(w.code)}] ${escapeHtml(w.message)}</div>`));
+    $("pwAlerts").innerHTML = pwAlerts.join("");
+    lastRnDState.precheck = pw;
+  } catch (err) {
+    const msg = friendlyErr(err.message);
+    $("pwOutputBody").innerHTML = `<tr><th>BLOCKED</th><td>${escapeHtml(msg)}</td></tr>`;
+    $("pwAlerts").innerHTML = `<div class="alert-item alert-danger">${escapeHtml(msg)}</div>`;
+  }
+
+  // 4. 参数敏感性扫描 + 二维工况包络
+  try {
+    const baseSpec = {
+      ...(lastState.specA || {}),
+      airflow_m3_h: lastState.s?.airflow_m3_h ?? 15000,
+      t_air_in_c: lastState.s?.t_air_in_c ?? 20,
+      rh_air_in_pct: lastState.s?.rh_air_in_pct ?? 55,
+      tube_fluid: lastState.s?.tube_fluid ?? "saturated_steam",
+      steam_gauge_mpa: lastState.s?.tube_fluid === "saturated_steam" ? (lastState.s?.steam_gauge_mpa ?? 0.3) : null,
+      t_tube_in_c: lastState.s?.t_tube_in_c ?? 7.0,
+      liquid_flow_m3_h: lastState.s?.liquid_flow_m3_h ?? 16.0,
+      fin_bond_method: lastState.s?.fin_bond_method ?? "integral_rolled",
+      equipment_type: lastState.s?.coil_equipment_type ?? "finned_coil",
+      unsupported_span_mm: Number($("swSpanMm").value || 1200),
+    };
+    const pName = $("swParam").value;
+    const minV = Number($("swMin").value);
+    const maxV = Number($("swMax").value);
+    const steps = Math.max(3, Math.min(25, Math.round(Number($("swSteps").value || 9))));
+    const values = [];
+    for (let i = 0; i < steps; i++) {
+      const v = minV + ((maxV - minV) * i) / (steps - 1);
+      values.push(pName === "rows" ? Math.max(1, Math.round(v)) : Number(v.toFixed(3)));
+    }
+    const sweepRes = sweepParameter(baseSpec, pName, values);
+    lastRnDState.sweep = sweepRes;
+    $("sweepSvgBox").innerHTML = renderSensitivitySweepSvg(sweepRes);
+    const badge = $("sweepSummaryBadge");
+    badge.className = `badge-pill ${sweepRes.feasible_count > 0 ? "badge-ok" : "badge-danger"}`;
+    const bStr = sweepRes.feasible_bounds ? `[${sweepRes.feasible_bounds[0]}, ${sweepRes.feasible_bounds[1]}]` : "NONE";
+    badge.textContent = zh
+      ? `可行点 ${sweepRes.feasible_count}/${sweepRes.total_count} · 物理可行域 ${bStr}`
+      : `Feasible ${sweepRes.feasible_count}/${sweepRes.total_count} · Bounds ${bStr}`;
+
+    const afBase = Number(baseSpec.airflow_m3_h || 15000);
+    const afGrid = [0.6, 0.85, 1.0, 1.25].map((k) => Math.round(afBase * k));
+    const tGrid = [10, 20, 30, 40];
+    const env = analyzeOperatingEnvelope(baseSpec, afGrid, tGrid);
+    lastRnDState.envelope = env;
+
+    let envHtml = `<table class="data-table"><thead><tr><th>Airflow \\ Tin</th>${tGrid.map((tt) => `<th>${tt} C</th>`).join("")}</tr></thead><tbody>`;
+    env.matrix.forEach((row) => {
+      envHtml += `<tr><th>${row[0].airflow_m3_h}</th>`;
+      row.forEach((cell) => {
+        const cls = cell.feasible ? "color:#a7f3d0;" : "color:#fecaca;";
+        const txt = cell.total_duty_kw !== null
+          ? `${cell.total_duty_kw.toFixed(1)}kW${cell.feasible ? "" : " !"}`
+          : "ERR";
+        envHtml += `<td style="${cls}" title="${escapeHtml(cell.limiting_constraint || "FEASIBLE")}">${escapeHtml(txt)}</td>`;
+      });
+      envHtml += "</tr>";
+    });
+    envHtml += "</tbody></table>";
+    $("envelopeTableContainer").innerHTML = envHtml;
+  } catch (err) {
+    $("sweepSvgBox").innerHTML = `<div class="alert-item alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+
+  // 5. 试验实测数据对比
+  try {
+    const baseSpec = {
+      ...(lastState.specA || {}),
+      rh_air_in_pct: lastState.s?.rh_air_in_pct ?? 55,
+      tube_fluid: lastState.s?.tube_fluid ?? "saturated_steam",
+      steam_gauge_mpa: lastState.s?.tube_fluid === "saturated_steam" ? (lastState.s?.steam_gauge_mpa ?? 0.3) : null,
+      t_tube_in_c: lastState.s?.t_tube_in_c ?? 7.0,
+      liquid_flow_m3_h: lastState.s?.liquid_flow_m3_h ?? 16.0,
+      fin_bond_method: lastState.s?.fin_bond_method ?? "integral_rolled",
+    };
+    const records = parseExperimentalCsvText($("expCsvInput").value);
+    const comp = compareExperimentalData(baseSpec, records);
+    lastRnDState.expComparison = comp;
+
+    $("expMetricsBody").innerHTML = [
+      [zh ? "平均绝对误差 MAE" : "Duty MAE", `${comp.duty_mae_kw} kW`],
+      [zh ? "均方根误差 RMSE" : "Duty RMSE", `${comp.duty_rmse_kw} kW`],
+      [zh ? "平均相对误差 MAPE" : "Duty MAPE / Max Rel%", `${comp.duty_mape_pct}% (max ${comp.duty_max_rel_err_pct}%)`],
+      [zh ? "风阻平均相对误差 dP MAPE" : "Air dP MAPE", comp.dp_mape_pct !== null ? `${comp.dp_mape_pct}%` : "N/A"],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+
+    $("expRowsBody").innerHTML = comp.rows.map((r) =>
+      `<tr><td>${escapeHtml(r.case_id)}</td><td>${r.measured_duty_kw}</td><td>${r.predicted_duty_kw}</td><td>${r.rel_err_pct}%</td><td>${r.dp_rel_err_pct ?? "-"}%</td></tr>`
+    ).join("");
+  } catch (err) {
+    $("expMetricsBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
+    $("expRowsBody").innerHTML = "";
+  }
+}
+
+// === R2 车间制造工艺包引擎 ===
+function renderCncToolpathSvg(gcodeRes, plateBounds) {
+  const holes = gcodeRes?.ordered_holes || [];
+  if (!holes.length) return `<div style="padding:14px;" class="muted">No holes.</div>`;
+
+  const w = 420;
+  const h = 320;
+  const xs = holes.map((p) => p.x);
+  const ys = holes.map((p) => p.y);
+  const minX = Math.min(0, ...xs) - 30;
+  const maxX = Math.max(20, ...xs) + 30;
+  const minY = Math.min(0, ...ys) - 30;
+  const maxY = Math.max(20, ...ys) + 30;
+  const span = Math.max(maxX - minX, maxY - minY, 50);
+  const scale = 250 / span;
+  const cx = w / 2 - ((minX + maxX) / 2) * scale;
+  const cy = h / 2 + ((minY + maxY) / 2) * scale;
+  const tx = (x) => cx + x * scale;
+  const ty = (y) => cy - y * scale;
+
+  let outline = "";
+  if (plateBounds?.shape === "circle") {
+    outline = `<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="${((plateBounds.diameter_mm / 2) * scale).toFixed(1)}" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" />`;
+  } else if (plateBounds?.shape === "rect") {
+    const x0 = tx(plateBounds.x_min_mm);
+    const y0 = ty(plateBounds.y_min_mm + plateBounds.height_mm);
+    outline = `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(plateBounds.width_mm * scale).toFixed(1)}" height="${(plateBounds.height_mm * scale).toFixed(1)}" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" />`;
+  }
+
+  let pathStr = `M${tx(0).toFixed(1)},${ty(0).toFixed(1)}`;
+  holes.forEach((p) => { pathStr += ` L${tx(p.x).toFixed(1)},${ty(p.y).toFixed(1)}`; });
+
+  const holeCircles = holes.map((p, idx) => `
+    <circle cx="${tx(p.x).toFixed(1)}" cy="${ty(p.y).toFixed(1)}" r="${Math.max(4, (p.d / 2) * scale).toFixed(1)}" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.4" />
+    <text x="${(tx(p.x) + 6).toFixed(1)}" y="${(ty(p.y) - 4).toFixed(1)}" fill="#e2e8f0" font-size="9" font-family="monospace">${idx + 1}</text>
+  `).join("");
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CNC Drilling Toolpath Preview">
+      <rect width="${w}" height="${h}" fill="#080d14" />
+      <text x="12" y="18" fill="#cbd5e1" font-size="11" font-family="monospace">CNC NN+2-opt Path (${holes.length} holes · saved ${gcodeRes.travel_saved_pct}%)</text>
+      ${outline}
+      <circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="4" fill="#10b981" />
+      <text x="${(tx(0) + 6).toFixed(1)}" y="${(ty(0) + 12).toFixed(1)}" fill="#10b981" font-size="9" font-family="monospace">G54 (0,0)</text>
+      <path d="${pathStr}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 2" />
+      ${holeCircles}
+    </svg>
+  `;
+}
+
+function parseNestingDemands(rawText) {
+  const lines = String(rawText || "").trim().split(/\r?\n/).filter((l) => l.trim());
+  return lines.map((ln) => {
+    const [part_id, lenStr, qtyStr] = ln.split(",").map((s) => s.trim());
+    return { part_id, length_mm: Number(lenStr), qty: Number(qtyStr) };
+  });
+}
+
+function recomputeWorkshopAll() {
+  const zh = lang === "zh";
+
+  // 1. STEP AP214 实体验证与预览
+  try {
+    if (lastState.coilSpecOk) {
+      const stepTxt = generateCoilStep(lastState.specA, lastState.flangeMatches?.[0] ?? null);
+      const val = validateStepAp214(stepTxt);
+      lastWorkshopState.coilStep = stepTxt;
+      lastWorkshopState.coilStepVal = val;
+
+      const totalVol = val.total_signed_volume_mm3 ?? val.solids.reduce((a, b) => a + (b.signed_volume_mm3 || 0), 0);
+      $("wsStepBadge").className = `badge-pill ${val.valid ? "badge-ok" : "badge-danger"}`;
+      $("wsStepBadge").textContent = val.valid
+        ? (zh ? `AP214 校验通过 (${val.solid_count} 实体)` : `AP214 VALID (${val.solid_count} solids)`)
+        : "AP214 INVALID";
+      $("wsStepDetailsBody").innerHTML = [
+        [zh ? "标准协议" : "STEP Schema", "ISO 10303-21 AP214 (AUTOMOTIVE_DESIGN)"],
+        [zh ? "独立闭合实体数" : "CLOSED_SHELL Solids", `${val.solid_count} (${val.solids.map((s) => s.name).join(", ")})`],
+        [zh ? "最大顶点几何残差" : "Max Vertex Residual", `${val.max_vertex_residual_mm} mm (< 1e-5 mm)`],
+        [zh ? "总三维包络体积" : "Total Solid Volume", `${Math.round(totalVol).toLocaleString()} mm3`],
+      ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+      $("wsStepPreview").textContent = stepTxt.split("\n").slice(0, 26).join("\n") + "\n...";
+    }
+  } catch (err) {
+    $("wsStepBadge").className = "badge-pill badge-danger";
+    $("wsStepBadge").textContent = "STEP ERROR";
+    $("wsStepPreview").textContent = err.message;
+  }
+
+  // 2. 6m 一维最优化下料
+  try {
+    const demands = parseNestingDemands($("nestDemandsInput").value);
+    const nest = optimizeCuttingStock1d(
+      demands,
+      Number($("nestStockLen").value),
+      Number($("nestKerf").value),
+      Number($("nestMinOffcut").value)
+    );
+    lastWorkshopState.nesting = nest;
+    $("nestSummaryBody").innerHTML = [
+      [zh ? "所需 6m 原料根数" : "6m Bars Required", `${nest.bars_required} bars (${nest.total_stock_mm} mm)`],
+      [zh ? "材料利用率 / 废料率" : "Utilization / Scrap", `${nest.utilization_pct}% / ${nest.offcut_scrap_pct}%`],
+      [zh ? "可复用余料 (>=门槛)" : "Reusable Offcuts", `${nest.reusable_offcut_count} pcs (${nest.reusable_offcut_mm} mm)`],
+      [zh ? "总锯缝损耗" : "Total Saw Kerf", `${nest.total_kerf_mm} mm`],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    $("nestWarnings").innerHTML = nest.warnings.map((w) => `<div class="alert-item alert-warn">${escapeHtml(w)}</div>`).join("");
+    $("nestBarsBody").innerHTML = nest.bars.map((b) =>
+      `<tr><td>#${b.bar_no}</td><td>${escapeHtml(b.cuts.map((c) => `${c.part_id}:${c.length_mm}`).join(" + "))}</td><td>${b.used_mm}</td><td>${b.remnant_mm} ${b.reusable_offcut ? "(OK)" : ""}</td></tr>`
+    ).join("");
+  } catch (err) {
+    $("nestSummaryBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
+    $("nestBarsBody").innerHTML = "";
+  }
+
+  // 3. 焊接工艺卡 (WPS)
+  try {
+    const wps = calcWeldingWpsCard({
+      tube_material: $("wpsTubeMat").value,
+      sheet_or_shell_material: $("wpsBaseMat").value,
+      tube_od_mm: Number($("wpsTubeOd").value),
+      tube_count: Number($("wpsTubeCount").value),
+      tube_wall_mm: Number($("wpsTubeWall").value),
+      process: $("wpsProcess").value,
+    });
+    lastWorkshopState.wps = wps;
+    $("wpsOutputBody").innerHTML = [
+      [zh ? "推荐焊材" : "Filler Metal", `${wps.filler_metal}${wps.dissimilar_ss_cs_transition ? " (ER309L Transition)" : ""}`],
+      [zh ? "焊材总需求量" : "Consumable Required", `${wps.consumable_required_kg} kg (eff ${wps.deposition_efficiency})`],
+      [zh ? "电流 / 电压 / 保护气" : "Current / Gas", `${wps.current_range} | ${wps.shielding_gas}`],
+      [zh ? "检验标准声明" : "Inspection Claim", wps.inspection_claim],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    $("wpsCardPreview").textContent = wps.card_text;
+  } catch (err) {
+    $("wpsCardPreview").textContent = err.message;
+  }
+
+  // 4. CNC 钻孔 .nc G-Code 与刀路预览
+  try {
+    const srcMode = $("cncSourceMode").value;
+    let holes = [];
+    let bounds = null;
+    if (srcMode === "flange" && lastState.flangeMatches?.[0]) {
+      const rec = lastState.flangeMatches[0];
+      const rPcd = 0.5 * rec.pcd_mm;
+      for (let i = 0; i < rec.bolt_count; i++) {
+        const ang = (2 * Math.PI * (i + 0.5)) / rec.bolt_count;
+        holes.push({ x: Number((rPcd * Math.cos(ang)).toFixed(3)), y: Number((rPcd * Math.sin(ang)).toFixed(3)), d: rec.bolt_hole_mm });
+      }
+      bounds = { shape: "circle", cx_mm: 0, cy_mm: 0, diameter_mm: rec.od_mm };
+    } else {
+      const pt = 50.0;
+      const od = Number(lastState.s?.tube_od_mm || 21.3) + 0.3;
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          holes.push({ x: 40 + c * pt, y: 40 + r * pt, d: Number(od.toFixed(2)) });
+        }
+      }
+      bounds = { shape: "rect", x_min_mm: 0, y_min_mm: 0, width_mm: 240, height_mm: 240 };
+    }
+
+    const gcodeRes = generateCncDrillingGcode({
+      holes,
+      plate_thickness_mm: Number($("cncPlateThk").value),
+      material: $("cncMaterial").value,
+      bounds,
+      optimize_path: Boolean($("cncOptimize").checked),
+    });
+    const gVal = parseAndValidateGcode(gcodeRes.gcode_text, holes);
+    lastWorkshopState.cnc = gcodeRes;
+    lastWorkshopState.cncVal = gVal;
+
+    $("cncSummaryBody").innerHTML = [
+      [zh ? "孔数 / 循环指令" : "Holes / Cycle", `${gcodeRes.hole_count} holes | ${gcodeRes.tools[0]?.cycle} S${gcodeRes.tools[0]?.spindle_rpm} F${gcodeRes.tools[0]?.feed_mm_min}`],
+      [zh ? "空行程对比 (优化前 -> 后)" : "Travel (Raw -> Opt)", `${gcodeRes.unoptimized_travel_mm} -> ${gcodeRes.optimized_travel_mm} mm (-${gcodeRes.travel_saved_pct}%)`],
+      [zh ? "预估单件加工工时" : "Est. Cycle Time", `${gcodeRes.estimated_cycle_min} min`],
+      [zh ? "G-Code 语法闭环校核" : "G-Code Validation", gVal.valid ? `PASS (${gVal.holes_parsed} holes)` : `FAIL: ${gVal.errors.join("; ")}`],
+    ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    $("cncToolpathSvg").innerHTML = renderCncToolpathSvg(gcodeRes, bounds);
+    $("cncGcodePreview").textContent = gcodeRes.gcode_text;
+  } catch (err) {
+    $("cncSummaryBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
+    $("cncToolpathSvg").innerHTML = "";
+    $("cncGcodePreview").textContent = err.message;
+  }
+
+  // 5. 试压保压记录表
+  try {
+    const ptRec = generatePressureTestRecord({
+      equipment_name: $("ptEquipName").value.trim() || "HX-COIL-01",
+      design_pressure_mpa: Number($("ptDesignPress").value),
+      test_mode: $("ptMode").value,
+      tube_material: lastState.s?.tube_material || "304",
+      shell_material: $("wpsBaseMat").value || "304",
+      hold_minutes: Number($("ptHoldMin").value),
+    });
+    lastWorkshopState.pressureTest = ptRec;
+    $("ptPreview").textContent = ptRec.record_text;
+  } catch (err) {
+    $("ptPreview").textContent = err.message;
+  }
+
+  // 6. 卡尺公差带检具卡
+  try {
+    const topFl = lastState.flangeMatches?.[0];
+    const od = Number(lastState.s?.tube_od_mm || 21.3);
+    const card = generateCaliperGaugeCard("coil", {
+      ts_hole_mm: Number((od + 0.3).toFixed(2)),
+      bf_hole_mm: Number((od + 0.5).toFixed(2)),
+      flange_od_mm: topFl?.od_mm ?? 215.0,
+      pcd_mm: topFl?.pcd_mm ?? 180.0,
+      bolt_hole_mm: topFl?.bolt_hole_mm ?? 18.0,
+      a_len_mm: Number(lastState.s?.finned_length_mm || 1200),
+      b_height_mm: Number(lastState.s?.finned_height_mm || 800),
+    });
+    lastWorkshopState.caliperCard = card;
+    $("caliperItemsBody").innerHTML = card.items.map((it) =>
+      `<tr><td>${escapeHtml(it.item)}</td><td>${it.nominal_mm}</td><td>${it.go_min_mm}</td><td>${it.no_go_max_mm}</td><td>${escapeHtml(it.gauge_tool)}</td></tr>`
+    ).join("");
+    $("caliperTrapsList").innerHTML = card.trap_warnings.map((w) =>
+      `<div class="alert-item alert-warn">${escapeHtml(w)}</div>`
+    ).join("");
+  } catch (err) {
+    $("caliperItemsBody").innerHTML = `<tr><td colspan="5">${escapeHtml(err.message)}</td></tr>`;
+  }
 }
 
 function buildCalculationPayload() {
@@ -939,8 +1847,8 @@ function buildCalculationPayload() {
       fin_od: Number.isFinite(s?.fin_od_mm) ? Number(s.fin_od_mm.toFixed(2)) : null,
       fin_pitch: Number.isFinite(s?.fin_pitch_mm) ? Number(s.fin_pitch_mm.toFixed(2)) : null,
       tube_material: s?.tube_material ?? "304",
-      fin_material: s?.fin_material ?? "Aluminum",
-      fin_bond: s?.fin_bond_method ?? "bimetallic_extruded",
+      fin_material: s?.fin_material ?? "304",
+      fin_bond: s?.fin_bond_method ?? "integral_rolled",
     },
     duty_kw: thermo?.total_duty_kw ?? null,
     bare_core_mass_kg: audit?.quote_a?.bare_core_mass_kg ?? null,
@@ -964,7 +1872,7 @@ function buildBuyerSpecText() {
     `Bare-Core Net Metal Mass / 裸芯理论纯金属净重: ${p.bare_core_mass_kg ?? "-"} kg (6m bars est.: ${p.bars_6m_required ?? "-"})`,
     `Mating Flange / 接口法兰标准: ${p.flange_top_match}`,
     `Acid Dew-Point Alloy Note / 选材建议: ${p.recommended_alloy ?? "-"}`,
-    `Engineering Desk / 技术支持: MAZELU Heat Exchange (sales@wxjnhr.com · +86 187 9561 3962)`,
+    `Drawing Stage & Inspection / 图纸阶段与检验声明: 方案报批图 | 按合同约定`,
   ].join("\n");
 }
 
@@ -974,7 +1882,7 @@ function updatePayloadPreview() {
   pre.textContent = JSON.stringify(buildCalculationPayload(), null, 2);
 }
 
-// === CAD Downloads ===
+// === CAD 与工艺包文件下载绑定 ===
 function bindExports() {
   const guardCoil = (fn) => () => {
     if (!lastState.coilSpecOk) {
@@ -984,24 +1892,39 @@ function bindExports() {
     try { fn(); } catch (err) { showToast(friendlyErr(err.message)); }
   };
 
+  const dlCoilStep = guardCoil(() => {
+    const stepTxt = generateCoilStep(lastState.specA, lastState.flangeMatches?.[0] ?? null);
+    downloadText("open-hx-coil-ap214.step", stepTxt);
+  });
   const dlCoilDxf = guardCoil(() => downloadText("open-hx-coil-r12.dxf", generateCoilDxf(lastState.specA)));
   const dlCoilStl = guardCoil(() => downloadText("open-hx-coil.stl", generateCoilStl(lastState.specA)));
+  const dlCoilScad = guardCoil(() =>
+    downloadText("open-hx-coil.scad", generateCoilScad(lastState.specA, lastState.flangeMatches?.[0] ?? null))
+  );
   const dlSvg = guardCoil(() => downloadText("open-hx-confirmation-a4.svg", generateConfirmationSvg(lastState.specA, {
     total_duty_kw: lastState.thermo?.total_duty_kw ?? "-",
     bare_core_mass_kg: lastState.audit?.quote_a?.bare_core_mass_kg ?? "-",
     flange_label: lastState.flangeMatches?.[0] ? `${lastState.flangeMatches[0].dn} ${lastState.flangeMatches[0].standard}` : "EN 1092-1 DN100",
   }), "image/svg+xml;charset=utf-8"));
 
+  $("btnQuickCoilStep").onclick = dlCoilStep;
+  $("btnExportCoilStep").onclick = dlCoilStep;
+  $("btnWsCoilStep").onclick = dlCoilStep;
+
   $("btnQuickCoilDxf").onclick = dlCoilDxf;
   $("btnExportCoilDxf").onclick = dlCoilDxf;
+  $("btnWsCoilDxf").onclick = dlCoilDxf;
+
   $("btnQuickCoilStl").onclick = dlCoilStl;
   $("btnExportCoilStl").onclick = dlCoilStl;
+  $("btnWsCoilStl").onclick = dlCoilStl;
+
+  $("btnExportCoilScad").onclick = dlCoilScad;
+  $("btnWsCoilScad").onclick = dlCoilScad;
+
   $("btnQuickSvg").onclick = dlSvg;
   $("btnExportSvg").onclick = dlSvg;
 
-  $("btnExportCoilScad").onclick = guardCoil(() =>
-    downloadText("open-hx-coil.scad", generateCoilScad(lastState.specA, lastState.flangeMatches?.[0] ?? null))
-  );
   $("btnExportJson").onclick = () => downloadText("open-hx-datasheet.json", JSON.stringify(buildCalculationPayload(), null, 2));
   $("btnExportCsv").onclick = () => {
     const p = buildCalculationPayload();
@@ -1010,6 +1933,7 @@ function bindExports() {
       ["finned_height_mm", p.envelope_mm.height ?? "", "mm"],
       ["rows", p.envelope_mm.rows ?? "", "-"],
       ["tube_material", p.envelope_mm.tube_material, "-"],
+      ["fin_material", p.envelope_mm.fin_material, "-"],
       ["duty_kw", p.duty_kw ?? "", "kW"],
       ["bare_core_mass_kg", p.bare_core_mass_kg ?? "", "kg"],
       ["bars_6m_required", p.bars_6m_required ?? "", "bars"],
@@ -1018,6 +1942,14 @@ function bindExports() {
     ];
     downloadText("open-hx-datasheet.csv", generateDatasheetCsv(rows), "text/csv;charset=utf-8");
   };
+
+  const dlFlangeStep = () => {
+    const rec = lastState.flangeMatches?.[0];
+    if (!rec) { showToast(lang === "zh" ? "无有效匹配法兰，请检查尺寸。" : "No valid flange match to export."); return; }
+    downloadText(`flange-${rec.dn}-${rec.standard_slug || "std"}-ap214.step`, generateFlangeStep(rec));
+  };
+  $("btnFlangeStep").onclick = dlFlangeStep;
+  $("btnWsFlangeStep").onclick = dlFlangeStep;
 
   $("btnFlangeDxf").onclick = () => {
     const rec = lastState.flangeMatches?.[0];
@@ -1029,14 +1961,67 @@ function bindExports() {
     if (!rec) { showToast(lang === "zh" ? "无有效匹配法兰，请检查尺寸。" : "No valid flange match to export."); return; }
     downloadText(`flange-${rec.dn}-${rec.standard_slug || "std"}.stl`, generateFlangeStl(rec));
   };
+  $("btnExportFlangeGcode")?.addEventListener("click", () => {
+    const rec = lastState.flangeMatches?.[0];
+    if (!rec) { showToast(lang === "zh" ? "无有效匹配法兰，请检查尺寸。" : "No valid flange match to export."); return; }
+    const rPcd = 0.5 * rec.pcd_mm;
+    const holes = [];
+    for (let i = 0; i < rec.bolt_count; i++) {
+      const ang = (2 * Math.PI * (i + 0.5)) / rec.bolt_count;
+      holes.push({ x: Number((rPcd * Math.cos(ang)).toFixed(3)), y: Number((rPcd * Math.sin(ang)).toFixed(3)), d: rec.bolt_hole_mm });
+    }
+    const gcodeRes = generateCncDrillingGcode({
+      holes,
+      plate_thickness_mm: rec.thickness_mm || 22.0,
+      material: lastState.s?.tube_material || "304",
+      bounds: { shape: "circle", cx_mm: 0, cy_mm: 0, diameter_mm: rec.od_mm },
+      optimize_path: true,
+    });
+    downloadText(`flange-${rec.dn}-${rec.standard_slug || "std"}-drill.nc`, gcodeRes.gcode_text);
+  });
+
+  // R&D 导出按钮
+  $("btnExportSweepCsv").onclick = () => {
+    if (!lastRnDState.sweep) recomputeRnDAll();
+    if (lastRnDState.sweep) downloadText("open-hx-sensitivity-sweep.csv", exportSweepCsv(lastRnDState.sweep), "text/csv;charset=utf-8");
+  };
+  $("btnExportExpCsv").onclick = () => {
+    if (!lastRnDState.expComparison) recomputeRnDAll();
+    if (lastRnDState.expComparison) downloadText("open-hx-experimental-comparison.csv", exportExperimentalComparisonCsv(lastRnDState.expComparison), "text/csv;charset=utf-8");
+  };
+  $("btnExportExpJson").onclick = () => {
+    if (!lastRnDState.expComparison) recomputeRnDAll();
+    if (lastRnDState.expComparison) downloadText("open-hx-experimental-comparison.json", exportExperimentalComparisonJson(lastRnDState.expComparison), "application/json;charset=utf-8");
+  };
+
+  // 车间工艺包导出按钮
+  $("btnExportNestingCsv").onclick = () => {
+    if (!lastWorkshopState.nesting) recomputeWorkshopAll();
+    if (lastWorkshopState.nesting) downloadText("01_6m_cut_nesting.csv", lastWorkshopState.nesting.csv_text, "text/csv;charset=utf-8");
+  };
+  $("btnDownloadWpsTxt").onclick = () => {
+    if (!lastWorkshopState.wps) recomputeWorkshopAll();
+    if (lastWorkshopState.wps) downloadText("02_welding_wps_card.txt", lastWorkshopState.wps.card_text);
+  };
+  $("btnDownloadCncNc").onclick = () => {
+    if (!lastWorkshopState.cnc) recomputeWorkshopAll();
+    if (lastWorkshopState.cnc) downloadText("03_cnc_drilling.nc", lastWorkshopState.cnc.gcode_text);
+  };
+  $("btnDownloadPressureTestTxt").onclick = () => {
+    if (!lastWorkshopState.pressureTest) recomputeWorkshopAll();
+    if (lastWorkshopState.pressureTest) downloadText("04_pressure_test_record.txt", lastWorkshopState.pressureTest.record_text);
+  };
+  $("btnDownloadCaliperTxt").onclick = () => {
+    if (!lastWorkshopState.caliperCard) recomputeWorkshopAll();
+    if (lastWorkshopState.caliperCard) downloadText("05_caliper_gauge_card.txt", lastWorkshopState.caliperCard.card_text);
+  };
 }
 
-// === Inquiry Submission & Spec Copy ===
+// === 纯离线 RFQ 规格包生成（零外部网络请求） ===
 function bindRfqLoop() {
-  $("rfqForm").addEventListener("submit", async (e) => {
+  $("rfqForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const contact = $("rfqContact").value.trim();
-    if (!contact) return;
+    const contact = $("rfqContact").value.trim() || "offline-buyer";
     const company = $("rfqCompany").value.trim() || "-";
     const market = $("rfqMarket").value;
     const series = $("rfqSeries").value;
@@ -1055,55 +2040,23 @@ function bindRfqLoop() {
       `Calculation JSON: ${JSON.stringify(payload)}`,
     ].join("\n");
 
-    const btn = $("btnSubmitRfq");
-    btn.disabled = true;
-    btn.textContent = lang === "zh" ? "提交中..." : "Submitting...";
+    const transport = "offline_zero_cdn_pack";
+    const receiptObj = {
+      ref_id: refId,
+      transport,
+      series,
+      market,
+      contact,
+      company,
+      notes,
+      calculation: payload,
+    };
 
-    let transport = "delivered";
-    try {
-      const fd = new FormData();
-      fd.append("access_key", WEB3FORMS_KEY);
-      fd.append("subject", `[OpenHX-Studio RFQ] ${series} | ${refId} (${market})`);
-      fd.append("from_name", "OpenHX-Studio Web Workbench (MAZELU Heat Exchange)");
-      fd.append("reference_id", refId);
-      fd.append("contact", contact);
-      fd.append("company", company);
-      fd.append("market", market);
-      fd.append("source", "open-hx-studio");
-      fd.append("calc_payload", JSON.stringify(payload));
-      fd.append("message", brief);
-
-      const resp = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: { Accept: "application/json" },
-        body: fd,
-      });
-      let bodyOk = false;
-      if (resp.ok) {
-        try {
-          const data = await resp.json();
-          bodyOk = Boolean(data && data.success);
-        } catch (_) {
-          bodyOk = false;
-        }
-      }
-      if (!bodyOk) transport = "offline_receipt";
-    } catch (_) {
-      transport = "offline_receipt";
-    } finally {
-      btn.disabled = false;
-      btn.textContent = t("btn_rfq_submit");
-    }
-
-    recordLocalEvent("rfq_submit", { ref_id: refId, series, market, transport });
-    const receiptObj = { ref_id: refId, transport, series, market, contact, company, calculation: payload };
-    const statusLabel = transport === "delivered"
-      ? (lang === "zh" ? "已送达 sales@wxjnhr.com" : "Delivered to sales@wxjnhr.com")
-      : (lang === "zh" ? "已生成本地离线回执" : "Offline Receipt Ready");
+    recordLocalEvent("offline_rfq_export", { ref_id: refId, series, market, transport });
+    const statusLabel = lang === "zh" ? "纯离线规格包已就绪" : "Offline Receipt Ready";
     $("rfqReceiptBox").innerHTML = `
       <div class="alert-item alert-ok">
         <strong>${escapeHtml(refId)}</strong> (${escapeHtml(statusLabel)}).
-        ${escapeHtml(lang === "zh" ? "通常 1 个工作日内返回预算报价与 2D 确认图。" : "We aim to return a budgetary quote within 1 working day and a 2D confirmation drawing before fabrication.")}
         <div class="export-bar" style="margin-top:8px;">
           <button type="button" class="stage-btn" id="btnDlReceiptTxt">Download .TXT</button>
           <button type="button" class="stage-btn" id="btnDlReceiptJson">Download .JSON</button>
@@ -1111,47 +2064,36 @@ function bindRfqLoop() {
       </div>
     `;
     $("btnDlReceiptTxt").onclick = () => downloadText(`${refId}.txt`, brief);
-    $("btnDlReceiptJson").onclick = () => downloadText(`${refId}.json`, JSON.stringify(receiptObj, null, 2));
-    showToast(`RFQ ${refId} ready.`);
+    $("btnDlReceiptJson").onclick = () => downloadText(`${refId}.json`, JSON.stringify(receiptObj, null, 2), "application/json;charset=utf-8");
+    showToast(`RFQ ${refId} (${statusLabel})`);
   });
 
   $("btnCopyBuyerRfq").addEventListener("click", async () => {
     const specTxt = buildBuyerSpecText();
     await copyText(specTxt);
     recordLocalEvent("copy_buyer_spec", { series: $("rfqSeries").value });
-    showToast(lang === "zh" ? "已复制中英双语采购技术清单，可直接粘贴发给供应商或微信。" : "Bilingual buyer specification sheet copied to clipboard.");
+    showToast(lang === "zh" ? "已复制中英双语采购技术清单。" : "Bilingual buyer specification sheet copied.");
   });
 
-  $("btnHandoffWxjnhr").addEventListener("click", () => {
+  $("btnCopyGithubIssue").addEventListener("click", async () => {
     const payload = buildCalculationPayload();
-    const series = $("rfqSeries").value;
-    const specTxt = buildBuyerSpecText();
-    const params = new URLSearchParams({
-      utm_source: "open-hx-studio",
-      utm_medium: "web_workbench",
-      ref_tool: "open-hx-studio",
-      series,
-      duty_kw: String(payload.duty_kw ?? ""),
-      flange_std: payload.flange_top_match,
-      calc_payload: JSON.stringify(payload),
-    });
-    const targetUrl = `${OFFICIAL_RFQ_URL}?${params.toString()}`;
-
-    // Copy synchronously before window.open while the page still has focus,
-    // and call window.open synchronously inside the click handler (no await)
-    // so Chromium's popup blocker preserves user activation.
-    const copiedSync = fallbackCopy(specTxt);
-    window.open(targetUrl, "_blank", "noopener");
-    if (!copiedSync && navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(specTxt).catch(() => {});
-    }
-
-    recordLocalEvent("portal_handoff", { series, duty_kw: payload.duty_kw });
-    showToast(lang === "zh" ? "参数已复制并正在打开官方报价台..." : "Parameters copied — opening official engineering quote portal...");
+    const md = [
+      `### OpenHX-Studio Engineering Specification (${$("rfqSeries").value})`,
+      "",
+      `- **Envelope**: ${payload.envelope_mm.length} x ${payload.envelope_mm.height} mm, ${payload.envelope_mm.rows} rows`,
+      `- **Materials**: Tube \`${payload.envelope_mm.tube_material}\` / Fin \`${payload.envelope_mm.fin_material}\` (${payload.envelope_mm.fin_bond})`,
+      `- **Thermal Duty**: ${payload.duty_kw ?? "-"} kW`,
+      `- **Bare-Core Mass**: ${payload.bare_core_mass_kg ?? "-"} kg (${payload.bars_6m_required ?? "-"} x 6m bars)`,
+      `- **Mating Flange**: ${payload.flange_top_match}`,
+      `- **Recommended Alloy**: ${payload.recommended_alloy ?? "-"}`,
+    ].join("\n");
+    await copyText(md);
+    recordLocalEvent("copy_github_issue_md", { series: $("rfqSeries").value });
+    showToast(lang === "zh" ? "已复制 GitHub Issue Markdown 模板。" : "GitHub Issue Markdown copied to clipboard.");
   });
 }
 
-// === Self-Hosted Three.js 3D Stage (Zero-Leak Disposal + GLB Controls) ===
+// === 自托管 Three.js 3D 舞台 ===
 let threeCtx = null;
 
 function disposeGroupResources(group) {
@@ -1301,15 +2243,16 @@ function update3DParametricCoil() {
   const hdrW = Math.max(70, s.tube_od_mm * 3.0) * scale;
   const exp = explodeMode ? 0.22 : 0.0;
 
-  const tubeMatColors = { Copper: 0xd97706, "304": 0x94a3b8, "316L": 0xcbd5e1, "20#": 0x475569, "09CrCuSb": 0x64748b };
+  // 仅使用 5 大白名单材质颜色
+  const matColors = { Copper: 0xd97706, "304": 0x94a3b8, "316L": 0xcbd5e1, "20#": 0x475569, "09CrCuSb": 0x64748b };
   const tubeMat = new THREE.MeshStandardMaterial({
-    color: tubeMatColors[s.tube_material] || 0x94a3b8,
+    color: matColors[s.tube_material] || 0x94a3b8,
     metalness: 0.72,
     roughness: 0.28,
     wireframe: wireMode,
   });
   const finMat = new THREE.MeshStandardMaterial({
-    color: s.fin_material === "Aluminum" ? 0x38bdf8 : 0x94a3b8,
+    color: matColors[s.fin_material] || 0x94a3b8,
     metalness: 0.45,
     roughness: 0.4,
     transparent: true,
@@ -1338,8 +2281,8 @@ function update3DParametricCoil() {
   tubeGeo.rotateZ(Math.PI / 2);
   for (let r = 0; r < rowsVis; r++) {
     const zPos = -D * 0.35 + (rowsVis > 1 ? (r / (rowsVis - 1)) * (D * 0.7) : D * 0.35);
-    for (let t = 0; t < tubesVis; t++) {
-      const yPos = -H * 0.42 + (tubesVis > 1 ? (t / (tubesVis - 1)) * (H * 0.84) : H * 0.42);
+    for (let tIdx = 0; tIdx < tubesVis; tIdx++) {
+      const yPos = -H * 0.42 + (tubesVis > 1 ? (tIdx / (tubesVis - 1)) * (H * 0.84) : H * 0.42);
       const m = new THREE.Mesh(tubeGeo, tubeMat);
       m.position.set(0, yPos, zPos);
       parametricGroup.add(m);
@@ -1353,7 +2296,6 @@ function update3DParametricCoil() {
   hdrR.position.set(L / 2 + hdrW / 2 + 0.01 + exp, 0, 0);
   parametricGroup.add(hdrL, hdrR);
 
-  // Sync 3D flange diameter and thickness with Module 3 matched flange
   const topFlange = lastState.flangeMatches?.[0];
   const flRadius = Math.min(H * 0.24, Math.max(D * 0.26, ((topFlange?.od_mm ?? 220) * scale) / 2));
   const flThk = Math.max(0.02, ((topFlange?.thickness_mm ?? 20) * scale));
@@ -1383,39 +2325,20 @@ async function loadAssetManifest() {
       });
     }
 
-    const videoGrid = $("videoLabGrid");
-    if (videoGrid && Array.isArray(manifest.videos) && manifest.videos.length > 0) {
-      const cards = manifest.videos.map((v) => {
-        const vttTrack = v.vtt
-          ? `<track kind="subtitles" src="${escapeHtml(v.vtt)}" srclang="en" label="English" default />`
-          : "";
-        const srtLink = v.srt
-          ? `<a class="stage-btn" href="${escapeHtml(v.srt)}" download>SRT</a>`
-          : "";
-        return `
-          <div class="media-card">
-            <video controls preload="metadata" poster="${escapeHtml(v.poster || "")}" crossorigin="anonymous">
-              <source src="${escapeHtml(v.path)}" type="video/mp4" />
-              ${vttTrack}
-            </video>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px;">
-              <div class="muted" style="font-size:12px;"><strong>${escapeHtml(v.episode || "")}</strong> &middot; ${escapeHtml(v.title || v.path)}</div>
-              ${srtLink}
-            </div>
+    const platesGrid = $("flowPlatesGrid");
+    if (platesGrid) {
+      const plates = (Array.isArray(manifest.flow_plates) && manifest.flow_plates.length > 0)
+        ? manifest.flow_plates
+        : (manifest.community || []);
+      platesGrid.innerHTML = plates.map((p) => `
+        <div class="media-card">
+          <img src="${escapeHtml(p.path)}" alt="${escapeHtml(p.alt || p.title || "OpenHX-Studio 4K engineering plate")}" loading="lazy" />
+          <div class="muted" style="margin-top:8px; font-size:12px;">
+            ${p.tag ? `<strong>${escapeHtml(p.tag)}</strong> &middot; ` : ""}${escapeHtml(p.title || p.path)}
           </div>
-        `;
-      });
-      if (manifest.demo_webm) {
-        cards.unshift(`
-          <div class="media-card">
-            <video controls muted loop playsinline preload="metadata" poster="${escapeHtml(manifest.renders?.[0]?.path || "")}">
-              <source src="${escapeHtml(manifest.demo_webm)}" type="video/webm" />
-            </video>
-            <div class="muted" style="margin-top:8px; font-size:12px;"><strong>REEL</strong> &middot; OpenHX-Studio 3D &amp; Thermal Demo (VP9 WebM)</div>
-          </div>
-        `);
-      }
-      videoGrid.innerHTML = cards.join("");
+          ${p.caption ? `<div class="hint-text" style="margin-top:4px;">${escapeHtml(p.caption)}</div>` : ""}
+        </div>
+      `).join("");
     }
 
     const rendersGrid = $("rendersGalleryGrid");
@@ -1429,7 +2352,7 @@ async function loadAssetManifest() {
           : "";
         return `
           <div class="media-card">
-            <img src="${escapeHtml(r.path)}" alt="${escapeHtml(r.alt || "MAZELU Heat Exchange 3D render")}" loading="lazy" />
+            <img src="${escapeHtml(r.path)}" alt="${escapeHtml(r.alt || "OpenHX-Studio 3D render")}" loading="lazy" />
             <div class="muted" style="margin-top:6px; font-size:11px;">${escapeHtml(r.title || fname)}</div>
             ${btnHtml}
           </div>
@@ -1449,7 +2372,7 @@ async function loadAssetManifest() {
       const combined = [...(manifest.anchors || []), ...(manifest.community || [])];
       anchorsGrid.innerHTML = combined.map((a) => `
         <div class="media-card">
-          <img src="${escapeHtml(a.path)}" alt="${escapeHtml(a.alt || "MAZELU Heat Exchange Wuxi Hudai workshop")}" loading="lazy" />
+          <img src="${escapeHtml(a.path)}" alt="${escapeHtml(a.alt || "OpenHX-Studio workshop reference")}" loading="lazy" />
           <div class="muted" style="margin-top:6px; font-size:11px;">${escapeHtml(a.title || "")}</div>
         </div>
       `).join("");
@@ -1468,7 +2391,8 @@ async function loadDatasetAndBenchmark(datasetPaths) {
         const nr = s.numeric_ranges || {};
         $("datasetSummaryBody").innerHTML = [
           ["Dataset", s.dataset_name],
-          ["Rows / Sample", `${Number(s.total_rows).toLocaleString()} total (${s.sample_rows} in preview CSV)`],
+          ["Rows / Whitelist", `${Number(s.total_rows).toLocaleString()} rows · ${Object.keys(s.tube_alloy_distribution || {}).join(", ")}`],
+          ["CSV SHA-256", String(s.source_csv_sha256 || "").slice(0, 24) + "..."],
           ["Scope", s.regulatory_scope],
           ["Steam Range (MPa.g)", `${nr.steam_pressure_mpa_g?.min} .. ${nr.steam_pressure_mpa_g?.max} MPa (${nr.steam_sat_temp_c?.min} .. ${nr.steam_sat_temp_c?.max} C)`],
           ["Heat Duty (kW/m2)", `${nr.heat_duty_kw_per_m2_face?.min} .. ${nr.heat_duty_kw_per_m2_face?.max} (mean ${nr.heat_duty_kw_per_m2_face?.mean})`],
@@ -1481,11 +2405,33 @@ async function loadDatasetAndBenchmark(datasetPaths) {
       if (cResp.ok) {
         const c = await cResp.json();
         const tb = c.thermalequip_bench_500 || {};
+        const lb = Array.isArray(c.leaderboard) ? c.leaderboard : (Array.isArray(tb.leaderboard) ? tb.leaderboard : null);
+        const lbBody = $("benchLeaderboardBody");
+        if (lbBody) {
+          if (lb && lb.length > 0) {
+            lbBody.innerHTML = lb.map((row) => `
+              <tr>
+                <td><strong>${escapeHtml(row.model || row.name)}</strong></td>
+                <td>${escapeHtml(row.track_a_pct ?? row.track_a ?? "--")}%</td>
+                <td>${escapeHtml(row.track_b_pct ?? row.track_b ?? "--")}%</td>
+                <td>${escapeHtml(row.track_c_pct ?? row.track_c ?? "--")}%</td>
+                <td>${escapeHtml(row.track_d_pct ?? row.track_d ?? "--")}%</td>
+                <td><strong>${escapeHtml(row.overall_pct ?? row.overall ?? "--")}%</strong></td>
+              </tr>
+            `).join("");
+          } else {
+            lbBody.innerHTML = [
+              ["DeepSeek-Chat (Zero-Shot Baseline)", "38.00%", "41.33%", "63.00%", "70.00%", "50.40%"],
+              ["OpenHX + MCP Deterministic Solver", "-", "-", "-", "-", `${tb.deterministic_grounding_overall_pct ?? 100}%`],
+            ].map(([m, a, b, cVal, d, o]) => `<tr><td><strong>${escapeHtml(m)}</strong></td><td>${escapeHtml(a)}</td><td>${escapeHtml(b)}</td><td>${escapeHtml(cVal)}</td><td>${escapeHtml(d)}</td><td><strong>${escapeHtml(o)}</strong></td></tr>`).join("");
+          }
+        }
         $("benchSummaryBody").innerHTML = [
-          ["Compute Target", `${c.colab_gpu} (${c.colab_compute_units} CU)`],
-          ["Benchmark Size", `${tb.sample_size} deterministic items (SHA-256 locked)`],
-          ["DeepSeek-Chat Zero-Shot", `${tb.deepseek_chat_baseline_accuracy_pct}% overall (${tb.deepseek_thermal_calculation_accuracy_pct}% Track B)`],
-          ["Deterministic Grounding (v2)", `${tb.deterministic_grounding_overall_pct ?? 100}% overall (${tb.deterministic_grounding_track_b_pct ?? 100}% Track B)`],
+          ["Execution Target", c.execution_target || c.colab_gpu || "In-Repo Python + Node ESM"],
+          ["Benchmark Size", `${tb.sample_size} deterministic items`],
+          ["Whitelist Alloys", (tb.materials_whitelist || []).join(", ")],
+          ["Cross-Lang Parity", `<= ${tb.python_js_parity_abs_tol ?? 1e-6} abs/rel tol`],
+          ["Deterministic Grounding", `${tb.deterministic_grounding_overall_pct ?? 100}% overall (${tb.deterministic_grounding_track_b_pct ?? 100}% Track B)`],
         ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
       }
     }
@@ -1585,7 +2531,7 @@ function bindStageControls() {
   };
 }
 
-// === Boot ===
+// === 启动初始化 ===
 document.addEventListener("DOMContentLoaded", () => {
   populateFlangeSelectors();
   init3DStage();
@@ -1599,34 +2545,53 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnLangEN").onclick = () => applyLanguage("en");
   $("btnLangZH").onclick = () => applyLanguage("zh");
 
+  document.querySelectorAll(".persona-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchPersona(btn.dataset.persona));
+  });
+
+  // 顶部导航自动切换至所属角色面板
+  document.querySelectorAll("[data-nav-persona]").forEach((a) => {
+    a.addEventListener("click", () => switchPersona(a.dataset.navPersona));
+  });
+
   document.querySelectorAll(".preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
   });
 
-  // Smart default liquid temp when switching between hot_water and chilled_water
-  $("inFluidMode").addEventListener("change", () => {
-    const mode = $("inFluidMode").value;
-    const isIp = unitSystem === "IP";
-    const airT = Number($("inAirTemp").value);
-    const liqT = Number($("inLiqTemp").value);
-    if (mode === "hot_water" && (!Number.isFinite(liqT) || liqT <= airT)) {
-      $("inLiqTemp").value = isIp ? "185.0" : "85.0";
-    } else if (mode === "chilled_water" && (!Number.isFinite(liqT) || liqT >= airT)) {
-      $("inLiqTemp").value = isIp ? "44.6" : "7.0";
-    }
-    recomputeAll();
-  });
-
-  document.querySelectorAll("input, select").forEach((el) => {
-    if (el.id === "glbAssetSelect" || el.id === "inFluidMode") return;
+  const inputIds = [
+    "inFluidMode", "inFlowArrangement", "inLength", "inHeight", "inRows", "inTubePitch", "inTubeOd", "inTubeWall",
+    "inFinOd", "inFinThk", "inTubeMat", "inFinMat", "inFinBond", "inFinPitch", "inAirflow", "inAirTemp", "inAirRh",
+    "inAirCorr", "inCoilEquipType", "inFrictionModel", "inRoughness",
+    "inSteamGauge", "inLiqTemp", "inLiqFlow", "inGlycol", "inH2o", "inSo3", "inHcl", "inWallTemp",
+    "inChloride", "inDesignPress", "inScopeDn", "inMarket", "inEquipType",
+    "inFlangeDn", "inFlangeOd", "inFlangePcd", "inFlangeChord", "inFlangeBolts", "inFlangeHole", "inCompareFlange",
+    "inQuoteBRows", "inQuoteBWall", "inQuoteBMat", "inQuoteBFinPitch",
+  ];
+  inputIds.forEach((id) => {
+    const el = $(id);
+    if (!el) return;
     el.addEventListener("input", recomputeAll);
     el.addEventListener("change", recomputeAll);
   });
 
-  // Detect URL ?lang=zh or saved preference
+  // R&D 交互按钮与实时绑定
+  $("btnRunBellDelaware").onclick = recomputeRnDAll;
+  $("btnRunVibration").onclick = recomputeRnDAll;
+  $("btnRunPrecheck").onclick = recomputeRnDAll;
+  $("btnRunSweep").onclick = recomputeRnDAll;
+  $("btnRunExpCompare").onclick = recomputeRnDAll;
+
+  // Workshop 交互按钮与实时绑定
+  $("btnRunNesting").onclick = recomputeWorkshopAll;
+  $("btnRunWps").onclick = recomputeWorkshopAll;
+  $("btnRunCnc").onclick = recomputeWorkshopAll;
+  $("btnRunPressureTest").onclick = recomputeWorkshopAll;
+  $("btnRunCaliperCard").onclick = recomputeWorkshopAll;
+
   const urlLang = new URLSearchParams(window.location.search).get("lang");
-  let savedLang = "en";
-  try { savedLang = localStorage.getItem("open_hx_lang") || "en"; } catch (_) {}
+  const savedLang = (() => {
+    try { return localStorage.getItem("open_hx_lang"); } catch (_) { return null; }
+  })();
   applyLanguage(urlLang === "zh" || (!urlLang && savedLang === "zh") ? "zh" : "en");
   loadAssetManifest();
 });

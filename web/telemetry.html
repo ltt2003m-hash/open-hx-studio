@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenHX-Studio | Repository Status &amp; Local Engineering Session Ledger</title>
+  <title>OpenHX-Studio | Repository Status &amp; Local Engineering Ledger</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -13,11 +13,15 @@
         <div class="brand-mark">HX</div>
         <div>
           <div class="brand-title">OpenHX-Studio Status</div>
-          <div class="brand-sub">Repository Metrics &amp; Local Session Log &middot; MAZELU Heat Exchange</div>
+          <div class="brand-sub" data-i18n="tele_sub">Repository Snapshot &amp; Local Engineering Session Ledger · Zero-CDN</div>
         </div>
       </div>
       <div class="controls-bar">
-        <a class="btn" href="./index.html">&larr; Back to Engineering Workbench</a>
+        <div class="unit-toggle" role="group" aria-label="Language">
+          <button type="button" id="btnLangEN" class="active">EN</button>
+          <button type="button" id="btnLangZH">中文</button>
+        </div>
+        <a class="btn" href="./index.html" data-i18n="tele_back">&larr; Back to Engineering Workbench</a>
         <a class="btn btn-amber" href="https://github.com/ltt2003m-hash/open-hx-studio" target="_blank" rel="noopener">GitHub Repo</a>
       </div>
     </div>
@@ -25,43 +29,55 @@
 
   <main class="container" style="padding-top:20px;">
     <section class="card module-section">
-      <div class="kicker">PUBLIC REPOSITORY METRICS &amp; LOCAL RECEIPT LEDGER</div>
-      <h1>OpenHX-Studio Repository Metrics &amp; Local Inquiry Receipts</h1>
+      <div class="kicker" data-i18n="tele_kicker">OFFLINE-FIRST REPOSITORY SNAPSHOT &amp; LOCAL RECEIPT LEDGER</div>
+      <h1 data-i18n="tele_h1">OpenHX-Studio Repository Metrics &amp; Local Workbench Receipts</h1>
       <p class="muted" id="telemetrySourceNote">
-        Querying GitHub Public API with automatic silent fallback to verified CI snapshot (<code>./data/telemetry_snapshot.json</code>) on rate-limiting.
+        Loaded from verified local CI snapshot (<code>./data/telemetry_snapshot.json</code>) with zero external network calls.
       </p>
+
+      <div class="export-bar">
+        <button type="button" class="btn btn-primary" id="btnRefreshLiveGithub" data-i18n="tele_btn_live">Query Live GitHub API (Optional)</button>
+      </div>
 
       <div class="kpi-strip" style="margin-top:16px;">
         <div class="kpi-box">
-          <div class="kpi-label">GITHUB STARS</div>
+          <div class="kpi-label" data-i18n="tele_stars">GITHUB STARS</div>
           <div class="kpi-val" id="statStars">--</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">FORKS</div>
+          <div class="kpi-label" data-i18n="tele_forks">FORKS</div>
           <div class="kpi-val" id="statForks">--</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">RELEASE DOWNLOADS</div>
+          <div class="kpi-label" data-i18n="tele_downloads">RELEASE DOWNLOADS</div>
           <div class="kpi-val" id="statDownloads">--</div>
         </div>
       </div>
 
       <div class="split-2" style="margin-top:18px;">
         <div class="output-panel">
-          <h3>Repository Metadata &amp; Snapshot Status</h3>
-          <table class="data-table">
-            <tbody id="repoMetaBody"></tbody>
-          </table>
+          <h3 data-i18n="tele_meta_h3">Repository Metadata &amp; Snapshot Status</h3>
+          <div class="table-scroll">
+            <table class="data-table">
+              <tbody id="repoMetaBody"></tbody>
+            </table>
+          </div>
         </div>
         <div class="output-panel">
-          <h3>Local Browser Inquiry Receipts</h3>
-          <p class="muted">Records engineering inquiries and parameter handoffs saved in this browser's local storage.</p>
-          <table class="data-table">
-            <thead>
-              <tr><th>Timestamp</th><th>Action</th><th>Details</th></tr>
-            </thead>
-            <tbody id="funnelBody"></tbody>
-          </table>
+          <h3 data-i18n="tele_ledger_h3">Local Browser Workbench Receipts</h3>
+          <p class="muted" data-i18n="tele_ledger_desc">Records offline RFQ exports, CAD downloads, and parameter handoffs saved in this browser's local storage.</p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="tele_th_ts">Timestamp</th>
+                  <th data-i18n="tele_th_act">Action</th>
+                  <th data-i18n="tele_th_det">Details</th>
+                </tr>
+              </thead>
+              <tbody id="funnelBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -69,13 +85,52 @@
 
   <footer>
     <div class="container">
-      <strong>OpenHX-Studio</strong> &middot; Maintained by <strong>MAZELU Heat Exchange</strong> &middot;
-      <code>sales@wxjnhr.com</code> &middot; <a href="https://www.wxjnhr.com/en/" target="_blank" rel="noopener">Official Engineering Portal</a>
+      <strong>OpenHX-Studio</strong> &middot; MIT License &middot; Pure-Browser Zero-CDN Heat Exchanger Engineering Workbench &middot;
+      <a href="https://github.com/ltt2003m-hash/open-hx-studio" target="_blank" rel="noopener">ltt2003m-hash/open-hx-studio</a>
     </div>
   </footer>
 
   <script type="module">
     const REPO = "ltt2003m-hash/open-hx-studio";
+    let lang = "en";
+    try {
+      if (localStorage.getItem("open_hx_lang") === "zh") lang = "zh";
+    } catch (_) {}
+
+    const I18N = {
+      en: {
+        tele_sub: "Repository Snapshot & Local Engineering Session Ledger · Zero-CDN",
+        tele_back: "← Back to Engineering Workbench",
+        tele_kicker: "OFFLINE-FIRST REPOSITORY SNAPSHOT & LOCAL RECEIPT LEDGER",
+        tele_h1: "OpenHX-Studio Repository Metrics & Local Workbench Receipts",
+        tele_btn_live: "Query Live GitHub API (Optional)",
+        tele_stars: "GITHUB STARS",
+        tele_forks: "FORKS",
+        tele_downloads: "RELEASE DOWNLOADS",
+        tele_meta_h3: "Repository Metadata & Snapshot Status",
+        tele_ledger_h3: "Local Browser Workbench Receipts",
+        tele_ledger_desc: "Records offline RFQ exports, CAD downloads, and parameter handoffs saved in this browser's local storage.",
+        tele_th_ts: "Timestamp",
+        tele_th_act: "Action",
+        tele_th_det: "Details",
+      },
+      zh: {
+        tele_sub: "仓库离线快照与本地工程操作台账 · 零外部依赖",
+        tele_back: "← 返回换热器工程工作台",
+        tele_kicker: "离线优先仓库快照 · 本地浏览器操作台账",
+        tele_h1: "OpenHX-Studio 仓库指标与本地工程记录",
+        tele_btn_live: "手动查询 GitHub 实时 API（可选）",
+        tele_stars: "GITHUB 星标",
+        tele_forks: "分支数 FORKS",
+        tele_downloads: "发行版下载量",
+        tele_meta_h3: "仓库元数据与快照状态",
+        tele_ledger_h3: "本地浏览器操作回执台账",
+        tele_ledger_desc: "记录在本浏览器本地存储中生成的离线询价单、CAD 图纸导出与规格复制记录。",
+        tele_th_ts: "时间戳",
+        tele_th_act: "操作类型",
+        tele_th_det: "详情",
+      },
+    };
 
     function esc(s) {
       return String(s ?? "")
@@ -86,99 +141,46 @@
         .replace(/'/g, "&#39;");
     }
 
-    function silentFetchJson(url) {
-      return new Promise((resolve) => {
-        if (typeof Worker === "undefined" || typeof Blob === "undefined") {
-          resolve({ ok: false, data: null });
-          return;
-        }
-        const workerSrc = `
-          self.onmessage = async (ev) => {
-            try {
-              const r = await fetch(ev.data, { headers: { Accept: "application/vnd.github+json" } });
-              if (!r.ok) { self.postMessage({ ok: false, status: r.status, data: null }); return; }
-              const data = await r.json();
-              self.postMessage({ ok: true, status: r.status, data });
-            } catch (_) {
-              self.postMessage({ ok: false, status: 0, data: null });
-            }
-          };
-        `;
-        const blobUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
-        const worker = new Worker(blobUrl);
-        const timer = setTimeout(() => {
-          worker.terminate();
-          URL.revokeObjectURL(blobUrl);
-          resolve({ ok: false, data: null });
-        }, 6000);
-        worker.onmessage = (e) => {
-          clearTimeout(timer);
-          worker.terminate();
-          URL.revokeObjectURL(blobUrl);
-          resolve(e.data);
-        };
-        worker.onerror = () => {
-          clearTimeout(timer);
-          worker.terminate();
-          URL.revokeObjectURL(blobUrl);
-          resolve({ ok: false, data: null });
-        };
-        worker.postMessage(url);
+    let cachedSnapshot = null;
+    let liveState = null;
+
+    function renderView() {
+      const zh = lang === "zh";
+      document.documentElement.lang = zh ? "zh-CN" : "en";
+      document.getElementById("btnLangEN").classList.toggle("active", !zh);
+      document.getElementById("btnLangZH").classList.toggle("active", zh);
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (key && I18N[lang][key]) el.textContent = I18N[lang][key];
       });
-    }
 
-    async function loadTelemetry() {
-      let snapshot = null;
-      try {
-        const sResp = await fetch("./data/telemetry_snapshot.json", { cache: "no-store" });
-        if (sResp.ok) snapshot = await sResp.json();
-      } catch (_) {}
-
-      let liveRepo = null;
-      let liveDownloads = null;
-      let liveLatestRelease = null;
-      let degraded = false;
-
-      const repoRes = await silentFetchJson(`https://api.github.com/repos/${REPO}`);
-      if (repoRes.ok && repoRes.data) {
-        liveRepo = repoRes.data;
-        const relRes = await silentFetchJson(`https://api.github.com/repos/${REPO}/releases`);
-        if (relRes.ok && Array.isArray(relRes.data)) {
-          liveDownloads = relRes.data.reduce(
-            (acc, rel) => acc + (rel.assets || []).reduce((a, b) => a + (b.download_count || 0), 0),
-            0
-          );
-          liveLatestRelease = relRes.data[0]?.tag_name || "None published yet";
-        } else {
-          degraded = true;
-        }
-      } else {
-        degraded = true;
-      }
-
-      const stars = liveRepo ? liveRepo.stargazers_count : (snapshot?.stars ?? 0);
-      const forks = liveRepo ? liveRepo.forks_count : (snapshot?.forks ?? 0);
-      const downloads = liveDownloads !== null ? liveDownloads : (snapshot?.release_downloads ?? 0);
-      const updated = liveRepo ? liveRepo.updated_at : (snapshot?.updated_at ?? "static snapshot");
-      const latestRelease = !degraded
-        ? liveLatestRelease
-        : (snapshot?.latest_release ?? "None published yet");
+      const snap = cachedSnapshot || {};
+      const stars = liveState ? liveState.stars : (snap.stars ?? 0);
+      const forks = liveState ? liveState.forks : (snap.forks ?? 0);
+      const downloads = liveState ? liveState.downloads : (snap.release_downloads ?? 0);
+      const updated = liveState ? liveState.updated : (snap.updated_at ?? "static snapshot");
+      const latestRelease = liveState ? liveState.latestRelease : (snap.latest_release ?? "r2026.12.26");
 
       document.getElementById("statStars").textContent = String(stars);
       document.getElementById("statForks").textContent = String(forks);
       document.getElementById("statDownloads").textContent = String(downloads);
 
-      document.getElementById("telemetrySourceNote").textContent = degraded
-        ? `GitHub Public API rate-limited or offline — silently displaying verified CI snapshot (${snapshot?.updated_at || "cached"}).`
-        : "Live GitHub Public API metrics active (with CI snapshot fallback ready).";
+      document.getElementById("telemetrySourceNote").textContent = liveState
+        ? (zh ? "已连接 GitHub 公共 API 获取实时仓库数据。" : "Live GitHub Public API metrics active.")
+        : (zh
+            ? `已从本地验证快照 (./data/telemetry_snapshot.json, ${updated}) 加载，零外部网络请求。`
+            : `Loaded from verified local CI snapshot (./data/telemetry_snapshot.json, ${updated}) with zero external network calls.`);
 
-      document.getElementById("repoMetaBody").innerHTML = [
-        ["Repository", REPO],
-        ["Mode", degraded ? "Static CI Snapshot Fallback" : "Live GitHub Public API"],
-        ["Last Updated", updated],
-        ["Latest Release Tag", latestRelease],
-        ["Engineering Desk", "sales@wxjnhr.com"],
-      ].map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
+      const rows = [
+        [zh ? "开源仓库" : "Repository", REPO],
+        [zh ? "数据模式" : "Mode", liveState ? (zh ? "GitHub 实时 API" : "Live GitHub Public API") : (zh ? "离线零依赖 CI 快照" : "Offline Zero-CDN CI Snapshot")],
+        [zh ? "最后更新" : "Last Updated", updated],
+        [zh ? "最新版本" : "Latest Release Tag", latestRelease],
+        [zh ? "运行形态" : "Workbench Mode", snap.workbench_mode?.medium || "offline_zero_cdn_web"],
+      ];
+      document.getElementById("repoMetaBody").innerHTML = rows
+        .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
+        .join("");
 
       let events = [];
       try {
@@ -187,7 +189,7 @@
 
       const funnelBody = document.getElementById("funnelBody");
       if (events.length === 0) {
-        funnelBody.innerHTML = `<tr><td colspan="3" class="muted">No local engineering inquiries recorded in this browser session yet.</td></tr>`;
+        funnelBody.innerHTML = `<tr><td colspan="3" class="muted">${esc(zh ? "当前浏览器会话暂无本地记录。" : "No local engineering actions recorded in this browser session yet.")}</td></tr>`;
       } else {
         funnelBody.innerHTML = events.slice(0, 15).map((ev) =>
           `<tr><td>${esc((ev.ts || "").slice(0, 19).replace("T", " "))}</td><td>${esc(ev.type)}</td><td>${esc(ev.series || "-")} (${esc(ev.ref_id || ev.source || "web")})</td></tr>`
@@ -195,7 +197,57 @@
       }
     }
 
-    loadTelemetry();
+    async function loadLocalSnapshot() {
+      try {
+        const sResp = await fetch("./data/telemetry_snapshot.json", { cache: "no-store" });
+        if (sResp.ok) cachedSnapshot = await sResp.json();
+      } catch (_) {}
+      renderView();
+    }
+
+    document.getElementById("btnLangEN").onclick = () => {
+      lang = "en";
+      try { localStorage.setItem("open_hx_lang", "en"); } catch (_) {}
+      renderView();
+    };
+    document.getElementById("btnLangZH").onclick = () => {
+      lang = "zh";
+      try { localStorage.setItem("open_hx_lang", "zh"); } catch (_) {}
+      renderView();
+    };
+
+    document.getElementById("btnRefreshLiveGithub").onclick = async () => {
+      const btn = document.getElementById("btnRefreshLiveGithub");
+      btn.disabled = true;
+      try {
+        const r = await fetch(`https://api.github.com/repos/${REPO}`, { headers: { Accept: "application/vnd.github+json" } });
+        if (r.ok) {
+          const data = await r.json();
+          let dl = 0;
+          let tag = cachedSnapshot?.latest_release ?? "none";
+          const rr = await fetch(`https://api.github.com/repos/${REPO}/releases`, { headers: { Accept: "application/vnd.github+json" } });
+          if (rr.ok) {
+            const rels = await rr.json();
+            if (Array.isArray(rels)) {
+              dl = rels.reduce((acc, rel) => acc + (rel.assets || []).reduce((a, b) => a + (b.download_count || 0), 0), 0);
+              if (rels[0]?.tag_name) tag = rels[0].tag_name;
+            }
+          }
+          liveState = {
+            stars: data.stargazers_count ?? 0,
+            forks: data.forks_count ?? 0,
+            downloads: dl,
+            updated: data.updated_at ?? "",
+            latestRelease: tag,
+          };
+        }
+      } catch (_) {} finally {
+        btn.disabled = false;
+        renderView();
+      }
+    };
+
+    loadLocalSnapshot();
   </script>
 </body>
 </html>

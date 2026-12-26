@@ -1,22 +1,33 @@
 {
-  "schema_version": "2026.12.25",
-  "publisher": "MAZELU Heat Exchange",
-  "colab_compute_units": 1800,
-  "colab_gpu": "NVIDIA L4",
-  "colab_notebook_url": "https://colab.research.google.com/github/ltt2003m-hash/industrial-heat-exchanger-flange-and-survey-kit/blob/main/colab_suite/MAZELU_1800CU_Master_Colab.ipynb",
+  "schema_version": "2026.12.26",
+  "publisher": "OpenHX-Studio Contributors",
+  "execution_target": "In-Repo Deterministic Python + Node ESM Kernel (Zero External Notebook Dependency)",
+  "supported_materials": [
+    "Copper",
+    "304",
+    "316L",
+    "20#",
+    "09CrCuSb"
+  ],
   "repro_commands": {
-    "dataset_100k": "python track_b_coolprop_thermal_dataset.py --mode colab --rows 100000",
-    "parametric_cad_124": "python track_a_parametric_cad_factory.py",
-    "thermalequip_bench_500": "python evaluate.py --self-test"
+    "full_pytest_suite": "python -m pytest -v",
+    "js_esm_parity_suite": "node --test tests/kernel.test.mjs",
+    "cli_sweep_benchmark": "open-hx sweep --param airflow_m3_h --values 8000,12000,16000,20000 --format csv",
+    "cli_step_validation": "open-hx export-step --target coil --out coil.step"
   },
   "thermalequip_bench_500": {
-    "dataset_sha256": "16ea200a2729905b25b55f8a3f48c1917dd421dc097c44247556d79e6a9364fa",
     "sample_size": 500,
+    "materials_whitelist": [
+      "Copper",
+      "304",
+      "316L",
+      "20#",
+      "09CrCuSb"
+    ],
     "deterministic_grounding_overall_pct": 100.0,
     "deterministic_grounding_track_b_pct": 100.0,
-    "colab_legacy_v1_baseline_pct": 66.0,
-    "colab_legacy_track_b_pct": 93.33,
-    "deepseek_chat_baseline_accuracy_pct": 50.4,
-    "deepseek_thermal_calculation_accuracy_pct": 41.33
+    "python_js_parity_abs_tol": 1e-06,
+    "baseline_llm_zero_shot_accuracy_pct": 50.4,
+    "baseline_llm_thermal_calc_pct": 41.33
   }
 }

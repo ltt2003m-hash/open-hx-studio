@@ -12,20 +12,51 @@ from .cad_export import (
     generate_flange_stl,
     validate_r12_dxf,
 )
-from .corrosion import calc_multi_acid_dew_point, check_regulatory_scope, select_corrosion_material
-from .flange import check_flange_collision, chord_to_pcd_mm, load_flange_records, match_flange_caliper, render_flange_collision_svg
+from .corrosion import (
+    calc_multi_acid_dew_point,
+    check_regulatory_scope,
+    load_materials_matrix,
+    select_corrosion_material,
+)
+from .flange import (
+    check_flange_collision,
+    chord_to_pcd_mm,
+    load_flange_records,
+    match_flange_caliper,
+    render_flange_collision_svg,
+)
+from .mcp_server import MCP_TOOLS, handle_jsonrpc_message, run_mcp_server
+from .step_export import generate_coil_step, generate_flange_step, validate_step_ap214
 from .thermo import (
+    analyze_operating_envelope,
+    calc_airside_gray_webb,
     calc_epsilon_ntu,
     calc_lmtd,
+    calc_shellside_bell_delaware,
+    calc_thin_wall_precheck,
+    calc_tube_vibration_tema,
     calc_tubeside_gnielinski,
     calc_wet_coil_psychrometrics,
+    compare_experimental_data,
+    export_experimental_comparison_csv,
+    export_experimental_comparison_json,
+    export_sweep_csv,
     if97_hfg_kj_kg,
     if97_psat_mpa,
     if97_tsat_c,
     rate_finned_coil,
     steam_properties_from_gauge,
+    sweep_parameter,
 )
 from .weight_audit import audit_competing_quotes, compute_bare_core_weight
+from .workshop_pkg import (
+    calc_welding_wps_card,
+    generate_caliper_gauge_card,
+    generate_cnc_drilling_gcode,
+    generate_pressure_test_record,
+    optimize_cutting_stock_1d,
+    parse_and_validate_gcode,
+)
 
 __version__ = "1.0.0"
 
@@ -35,12 +66,23 @@ __all__ = [
     "calc_epsilon_ntu",
     "calc_wet_coil_psychrometrics",
     "calc_tubeside_gnielinski",
+    "calc_airside_gray_webb",
+    "calc_shellside_bell_delaware",
+    "calc_tube_vibration_tema",
+    "calc_thin_wall_precheck",
     "rate_finned_coil",
+    "sweep_parameter",
+    "analyze_operating_envelope",
+    "compare_experimental_data",
+    "export_sweep_csv",
+    "export_experimental_comparison_csv",
+    "export_experimental_comparison_json",
     "if97_psat_mpa",
     "if97_tsat_c",
     "if97_hfg_kj_kg",
     "steam_properties_from_gauge",
     "calc_multi_acid_dew_point",
+    "load_materials_matrix",
     "select_corrosion_material",
     "check_regulatory_scope",
     "load_flange_records",
@@ -60,4 +102,16 @@ __all__ = [
     "generate_confirmation_svg",
     "generate_datasheet_json",
     "generate_datasheet_csv",
+    "generate_flange_step",
+    "generate_coil_step",
+    "validate_step_ap214",
+    "optimize_cutting_stock_1d",
+    "calc_welding_wps_card",
+    "generate_cnc_drilling_gcode",
+    "parse_and_validate_gcode",
+    "generate_pressure_test_record",
+    "generate_caliper_gauge_card",
+    "MCP_TOOLS",
+    "handle_jsonrpc_message",
+    "run_mcp_server",
 ]

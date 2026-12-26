@@ -16,6 +16,7 @@ from open_hx import (
     check_regulatory_scope,
     check_stl_watertight,
     chord_to_pcd_mm,
+    compute_bare_core_weight,
     generate_coil_dxf,
     generate_coil_scad,
     generate_coil_stl,
@@ -63,6 +64,8 @@ const out = {{
   gost_match: gost100,
   collision: k.checkFlangeCollision(en100, ansi100),
   quote_audit: k.auditCompetingQuotes(payload.spec_a, payload.spec_b),
+  bare_weight_zh: k.computeBareCoreWeight(payload.spec_zh),
+  rated_zh: k.rateFinnedCoil(payload.rated_zh),
   flange_dxf: flangeDxf,
   flange_dxf_valid: c.validateR12Dxf(flangeDxf),
   flange_stl: flangeStl,
@@ -109,13 +112,13 @@ def test_python_vs_esm_golden_parity():
     rated_steam_input = dict(
         finned_length_mm=1400.0, finned_height_mm=900.0, rows=4, tube_pitch_mm=50.0,
         tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="304", fin_od_mm=43.0, fin_pitch_mm=3.2,
-        fin_thickness_mm=0.35, fin_material="Aluminum", fin_bond_method="bimetallic_extruded",
+        fin_thickness_mm=0.35, fin_material="Copper", fin_bond_method="integral_rolled",
         airflow_m3_h=18000.0, t_air_in_c=15.0, tube_fluid="saturated_steam", steam_gauge_mpa=0.35,
     )
     rated_wet_input = dict(
         finned_length_mm=1200.0, finned_height_mm=800.0, rows=6, tube_pitch_mm=38.0,
         tube_od_mm=16.0, tube_wall_mm=1.0, tube_material="Copper", fin_od_mm=34.0, fin_pitch_mm=2.5,
-        fin_thickness_mm=0.25, fin_material="Aluminum", fin_bond_method="plate_collar",
+        fin_thickness_mm=0.25, fin_material="Copper", fin_bond_method="plate_collar",
         airflow_m3_h=10000.0, t_air_in_c=34.0, rh_air_in_pct=70.0, tube_fluid="chilled_water",
         t_tube_in_c=7.0, liquid_flow_m3_h=16.0, glycol_wt_pct=15.0, flow_arrangement="cross_counterflow",
     )
@@ -129,7 +132,17 @@ def test_python_vs_esm_golden_parity():
     spec_b = dict(
         finned_length_mm=1500.0, finned_height_mm=1000.0, rows=3, tube_pitch_mm=50.0,
         tube_od_mm=21.3, tube_wall_mm=1.2, tube_material="304", fin_od_mm=43.0,
-        fin_pitch_mm=4.2, fin_thickness_mm=0.30, fin_material="Aluminum",
+        fin_pitch_mm=4.2, fin_thickness_mm=0.30, fin_material="Copper",
+    )
+    spec_zh = dict(
+        finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+        tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="ND钢", fin_od_mm=43.0,
+        fin_pitch_mm=3.2, fin_thickness_mm=0.35, fin_material="紫铜",
+    )
+    rated_zh = dict(
+        finned_length_mm=1200.0, finned_height_mm=800.0, rows=4, tube_pitch_mm=50.0,
+        tube_od_mm=21.3, tube_wall_mm=2.0, tube_material="ND钢", fin_od_mm=43.0,
+        fin_pitch_mm=3.2, fin_thickness_mm=0.35, fin_material="紫铜", fin_bond_method="整体轧制",
     )
 
     js_res = _run_node_parity({
@@ -140,6 +153,8 @@ def test_python_vs_esm_golden_parity():
         "corr_input": corr_input,
         "spec_a": spec_a,
         "spec_b": spec_b,
+        "spec_zh": spec_zh,
+        "rated_zh": rated_zh,
     })
 
     py_flanges = load_flange_records()
@@ -168,6 +183,8 @@ def test_python_vs_esm_golden_parity():
     _assert_close(gost100, js_res["gost_match"], "gost_match")
     _assert_close(check_flange_collision(en100, ansi100), js_res["collision"], "collision")
     _assert_close(audit_competing_quotes(spec_a, spec_b), js_res["quote_audit"], "quote_audit")
+    _assert_close(compute_bare_core_weight(**spec_zh), js_res["bare_weight_zh"], "bare_weight_zh")
+    _assert_close(rate_finned_coil(**rated_zh), js_res["rated_zh"], "rated_zh")
 
     # Byte-exact CAD output parity
     py_flange_dxf = generate_flange_dxf(gost100)

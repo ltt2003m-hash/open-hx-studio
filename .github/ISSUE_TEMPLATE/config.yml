@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: "Interactive 3D Workbench & Instant DXF/STL (Zero Login)"
-    url: https://ltt2003m-hash.github.io/open-hx-studio/?utm_source=github&utm_medium=issue_chooser&utm_campaign=open_hx_studio_launch
-    about: Launch the browser-side thermal solver, 5-standard flange matcher, and 3D coil CAD exporter directly without installing anything.
-  - name: "30-Second No-Drawing Replacement Coil RFQ & Weight Auditor"
-    url: https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=github&utm_medium=issue_chooser&utm_campaign=open_hx_studio_launch&ref_tool=open-hx-studio
-    about: Request a budgetary replacement coil quote or bare-core weight check from MAZELU Heat Exchange (MOQ 1 custom drop-in fabrication, sales@wxjnhr.com).
+  - name: "Interactive 3D Workbench (Zero Login, Zero CDN)"
+    url: https://ltt2003m-hash.github.io/open-hx-studio/
+    about: Launch the pure-browser thermal solver, Bell-Delaware & TEMA FIV analyzer, 5-standard flange matcher, AP214 STEP exporter, and workshop CAM pack generator.
+  - name: "Engineering Whitepapers & Case Studies"
+    url: https://github.com/ltt2003m-hash/open-hx-studio/blob/main/docs/WHITEPAPER_EN.md
+    about: Review exact correlations, applicability bounds, STEP B-Rep topology rules, and reproducible engineering benchmarks.
   - name: "Engineering Discussions & Sizing Q&A"
     url: https://github.com/ltt2003m-hash/open-hx-studio/discussions
-    about: Ask about flange standards (EN/ANSI/JIS/GOST/HG), acid dew-point alloys, or custom retrofit engineering cases.
+    about: Ask about flange standards (HG/T 20592, EN 1092-1, ANSI B16.5, JIS B2220, GOST 33259), acid dew-point alloys, or reproducible sizing cases.

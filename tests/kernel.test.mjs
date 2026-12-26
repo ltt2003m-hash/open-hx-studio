@@ -6,6 +6,9 @@ import {
   auditCompetingQuotes,
   calcLmtd,
   calcMultiAcidDewPoint,
+  calcThinWallPrecheck,
+  calcTubeVibrationTema,
+  calcTubesideGnielinski,
   checkFlangeCollision,
   checkRegulatoryScope,
   chordToPcdMm,
@@ -66,7 +69,7 @@ test("OpenHX-Studio Browser ESM Kernel", async (t) => {
     const wetLow = rateFinnedCoil({
       finned_length_mm: 1200, finned_height_mm: 800, rows: 6, tube_pitch_mm: 38,
       tube_od_mm: 16, tube_wall_mm: 1.0, tube_material: "Copper", fin_od_mm: 34,
-      fin_pitch_mm: 2.5, fin_thickness_mm: 0.25, fin_material: "Aluminum",
+      fin_pitch_mm: 2.5, fin_thickness_mm: 0.25, fin_material: "Copper",
       fin_bond_method: "plate_collar", airflow_m3_h: 10000, t_air_in_c: 34,
       rh_air_in_pct: 70, tube_fluid: "chilled_water", t_tube_in_c: 7, liquid_flow_m3_h: 1.0,
     });
@@ -100,5 +103,31 @@ test("OpenHX-Studio Browser ESM Kernel", async (t) => {
     const coilStl = generateCoilStl(spec);
     assert.equal(checkStlWatertight(coilStl).watertight, true);
     assert.ok(generateCoilScad(spec, rec).includes("flange_thickness"));
+  });
+
+  await t.test("enforces R4 material & fin-process whitelist and rejects Aluminum/TA2/2205/Hastelloy", () => {
+    const zh = rateFinnedCoil({ tube_material: "ND钢", fin_material: "紫铜", fin_bond_method: "整体轧制" });
+    assert.ok(zh.total_duty_kw > 0);
+    for (const bad of ["Aluminum", "铝", "铝翅片", "1060铝", "1100", "20G", "20g", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy"]) {
+      assert.throws(() => rateFinnedCoil({ fin_material: bad }));
+      assert.throws(() => rateFinnedCoil({ tube_material: bad }));
+      assert.throws(() => computeBareCoreWeight({
+        finned_length_mm: 1200, finned_height_mm: 800, rows: 4, tube_pitch_mm: 50,
+        tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: "304", fin_od_mm: 43.0, fin_pitch_mm: 3.2, fin_material: bad,
+      }));
+      assert.throws(() => calcTubesideGnielinski({
+        finned_length_mm: 1200, finned_height_mm: 800, rows: 4, tube_pitch_mm: 50,
+        tube_od_mm: 21.3, tube_wall_mm: 2.0, tube_material: bad, liquid_flow_m3_h: 12.0,
+      }));
+      assert.throws(() => calcTubeVibrationTema({
+        tube_od_mm: 25, tube_wall_mm: 2, tube_pitch_mm: 32, unsupported_span_mm: 500,
+        crossflow_velocity_m_s: 0.9, shell_fluid_rho_kg_m3: 995, tube_material: bad,
+        youngs_modulus_gpa: 110, tube_density_kg_m3: 4500,
+      }));
+      assert.throws(() => calcThinWallPrecheck({
+        material: bad, design_pressure_mpa: 0.05, shell_id_mm: 400, shell_thickness_mm: 6,
+      }));
+    }
+    assert.throws(() => rateFinnedCoil({ fin_bond_method: "epoxy_bond" }));
   });
 });
