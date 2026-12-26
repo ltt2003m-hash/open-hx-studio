@@ -139,15 +139,19 @@ class _StepBuilder:
         same_sense: bool,
         inner_loops: Optional[List[int]] = None,
     ) -> int:
-        bounds = [f"#{self.add(f'FACE_OUTER_BOUND(\'\',#{outer_loop},.T.)')}"]
+        fob = self.add(f"FACE_OUTER_BOUND('',#{outer_loop},.T.)")
+        bounds = [f"#{fob}"]
         if inner_loops:
             for il in inner_loops:
-                bounds.append(f"#{self.add(f'FACE_BOUND(\'\',#{il},.T.)')}")
+                fb = self.add(f"FACE_BOUND('',#{il},.T.)")
+                bounds.append(f"#{fb}")
         sense = ".T." if same_sense else ".F."
-        return self.add(f"ADVANCED_FACE('',({','.join(bounds)}),#{surf_id},{sense})")
+        bounds_str = ",".join(bounds)
+        return self.add(f"ADVANCED_FACE('',({bounds_str}),#{surf_id},{sense})")
 
     def add_solid(self, name: str, face_ids: List[int]) -> int:
-        shell = self.add(f"CLOSED_SHELL('',({','.join(f'#{f}' for f in face_ids)}))")
+        faces_str = ",".join(f"#{f}" for f in face_ids)
+        shell = self.add(f"CLOSED_SHELL('',({faces_str}))")
         solid = self.add(f"MANIFOLD_SOLID_BREP('{name}',#{shell})")
         self.solids.append(solid)
         return solid
