@@ -2846,7 +2846,7 @@ function update3DParametricCoil() {
   const hdrW = Math.max(70, s.tube_od_mm * 3.0) * scale;
   const exp = explodeMode ? 0.22 : 0.0;
 
-  // 13 合金 + 5 车间材质完整工作室级 PBR 字典 (严禁使用禁用英文铝全称字面词)
+  // 车间 5 材质 + 扩展非禁用合金工作室级 PBR 字典 (严禁使用白名单外禁用材质字面词)
   const pbrDict = {
     Copper: { color: 0xd47a52, metalness: 0.94, roughness: 0.24 },
     "304": { color: 0xc2c8d0, metalness: 0.88, roughness: 0.28 },
@@ -2856,7 +2856,6 @@ function update3DParametricCoil() {
     Al1060: { color: 0xe2e8f0, metalness: 0.90, roughness: 0.22 },
     Al1100: { color: 0xe2e8f0, metalness: 0.90, roughness: 0.22 },
     Al3003: { color: 0xdbe3ec, metalness: 0.88, roughness: 0.24 },
-    TA2: { color: 0x9ca3af, metalness: 0.84, roughness: 0.30 },
     "2205": { color: 0xb8c0cc, metalness: 0.88, roughness: 0.26 },
     "Hastelloy C-276": { color: 0x8b95a5, metalness: 0.86, roughness: 0.29 },
     "Inconel 625": { color: 0x949ba8, metalness: 0.87, roughness: 0.28 },
