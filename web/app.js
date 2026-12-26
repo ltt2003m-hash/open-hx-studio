@@ -44,6 +44,7 @@ import {
   msToFpm,
   msToFts,
   paToInh2o,
+  parseCalibrationCsv,
   psigToMpaGauge,
   rateFinnedCoil,
   renderFlangeCollisionSvg,
@@ -71,23 +72,45 @@ import {
   generateCaliperGaugeCard,
   generateCncDrillingGcode,
   generatePressureTestRecord,
+  generateSkipWeldingPlan,
+  generateWeighbridgeSheet,
   optimizeCuttingStock1d,
   parseAndValidateGcode,
 } from "./js/workshop_pkg.mjs";
 
 let unitSystem = "SI"; // "SI" | "IP"
 let lang = "en"; // "en" | "zh"
+let theme = "light"; // "light" | "dark"
 let activePersona = "procurement"; // "procurement" | "rnd" | "workshop"
 let strict5AlloyMode = false; // 5-alloy SSOT mode; strict5AlloyMode=true activates explicit shop-gate banner & error checks
 let shopModeViolationMsg = "";
+let viewMode = "solid"; // "solid" | "xray" | "explode" | "section"
 let explodeMode = false;
+let xrayMode = false;
 let wireMode = false;
+let sectionMode = false;
+let sectionOffsetPct = 0;
 let lastState = {};
 let lastRnDState = {};
 let lastWorkshopState = {};
 let lastBenchmarksReport = null;
 let occtSummaryData = null;
 let glbOriginalPositions = new Map();
+
+const CALIBRATOR_PRESETS = {
+  coil_5col: `case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa
+EXP-01,10000,20,132.0,42.0
+EXP-02,15000,20,174.0,88.0
+EXP-03,18000,25,190.0,124.0
+EXP-04,22000,30,208.0,180.0`,
+  coil_11col_fouled: `case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg
+COIL-FOUL-01,coil,18.0,15000,85.0,76.5,20.0,55.2,175.8,0.145,142.0
+COIL-THIN-02,coil,18.0,15000,85.0,74.2,20.0,62.4,212.5,0.118,118.0`,
+  ael_specimen: `case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg,theoretical_mass_kg
+SPECIMEN-AEL800,ael,48.0,65.0,95.0,71.0,28.0,45.8,1318.5,24.5,2845.0,2860.0`,
+  preheater_nd: `case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg,theoretical_mass_kg
+PRE-ND-01,preheater,16000,14500,260.0,158.0,25.0,137.0,564.0,1.85,1820.0,1800.0`,
+};
 
 const MATERIAL_SELECT_IDS = [
   "inTubeMat",
@@ -144,7 +167,7 @@ const I18N = {
     p_ws_sub: "AP214 STEP · 6m Nesting · ER309L WPS · CNC .nc",
     qs_kicker: "30-SECOND BUYER QUICK-START · 5-ALLOY SSOT LIBRARY & STRICT 5-ALLOY SHOP MODE",
     qs_title: "Click a Common Scenario to Auto-Fill Verified Parameters & Read Plain-Language Verdicts",
-    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or handoff to MAZELU RFQ Builder.",
+    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or handoff to MAZELU Heat Exchange RFQ Builder.",
     btn_shop_mode_off: "5-Alloy SSOT (Shop Mode: OFF)",
     btn_shop_mode_on: "Strict 5-Alloy Shop Mode: ON",
     btn_shop_bar_off: "Enable Strict 5-Alloy Shop Mode",
@@ -353,10 +376,10 @@ const I18N = {
     lbl_rfq_series: "Target Equipment Series",
     lbl_rfq_notes: "Additional Field Notes (A×B×C×D / Handing / Flange)",
     btn_rfq_submit: "Submit RFQ & Generate Pack (.JSON/.TXT)",
-    btn_rfq_handoff: "Handoff to MAZELU RFQ Builder",
+    btn_rfq_handoff: "Handoff to MAZELU Heat Exchange RFQ Builder",
     btn_rfq_copy: "Copy Bilingual Spec Sheet",
     btn_rfq_gh: "Copy GitHub Issue Markdown",
-    rfq_ready: "Ready: Submit RFQ (Web3Forms + offline .JSON/.TXT pack) or launch MAZELU Quick RFQ Builder with live geometry payload.",
+    rfq_ready: "Ready: Submit RFQ (Web3Forms + offline .JSON/.TXT pack) or launch MAZELU Heat Exchange Quick RFQ Builder with live geometry payload.",
     // Select options
     opt_steam: "Saturated Steam (IAPWS-IF97)",
     opt_chw: "Chilled Water / Glycol (Wet & Dry)",
@@ -407,7 +430,7 @@ const I18N = {
     p_ws_sub: "AP214 STEP · 6m下料 · ER309L焊卡 · CNC .nc",
     qs_kicker: "普通采购 30 秒零门槛向导 · 5 材质 SSOT 工业库与 Strict 5-Alloy 车间门禁",
     qs_title: "点击下方典型采购场景自动填好参数，一眼看懂 4 格红绿灯结论",
-    qs_desc: "第 1 步：点选场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改）；第 2 步：看 4 张红绿灯体检卡避坑；第 3 步：直接下载 STEP/DXF/STL/SVG 图纸或一键直达 MAZELU 官方报价器。",
+    qs_desc: "第 1 步：点选场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改）；第 2 步：看 4 张红绿灯体检卡避坑；第 3 步：直接下载 STEP/DXF/STL/SVG 图纸或一键直达 MAZELU Heat Exchange 官方报价器。",
     btn_shop_mode_off: "5 材质 SSOT (车间红线: 关)",
     btn_shop_mode_on: "严格 5 材质车间模式: 开",
     btn_shop_bar_off: "开启 Strict 5-Alloy 车间模式",
@@ -606,7 +629,7 @@ const I18N = {
     occt_kpi_coil: "7 实体带法兰盘管",
     ds_h3_left: "10 万条 CoolProp 确定性物性集与复现入口",
     ds_h3_right: "ThermalEquip-Bench 多模型实测榜单与样本明细",
-    m6_kicker: "模块 06 · 采购技术规格单与 MAZELU 制造伙伴直达询价",
+    m6_kicker: "模块 06 · 采购技术规格单与 MAZELU Heat Exchange 制造伙伴直达询价",
     m6_title: "提交结构化 RFQ、直达 MAZELU Heat Exchange 报价器或导出离线包 (.JSON / .TXT)",
     m6_desc: "由 OpenHX-Studio 开源社区维护 (MIT 开源协议)，官方制造合作伙伴：MAZELU Heat Exchange (wxjnhr.com · sales@wxjnhr.com)。仅作常压 <0.1 MPa 设备工程选型，支持 Web3Forms 提交、一键携带计算载荷跳转官方报价器与纯离线 .JSON/.TXT 回执下载。",
     m6_out: "实时结构化参数包与询价回执",
@@ -616,10 +639,10 @@ const I18N = {
     lbl_rfq_series: "意向设备系列",
     lbl_rfq_notes: "现场补充说明 (A×B×C×D / 面对进风面左右向 / 法兰)",
     btn_rfq_submit: "提交询价并生成规格包 (.JSON/.TXT)",
-    btn_rfq_handoff: "携带参数直达 MAZELU 报价器",
+    btn_rfq_handoff: "携带参数直达 MAZELU Heat Exchange 报价器",
     btn_rfq_copy: "一键复制双语技术清单",
     btn_rfq_gh: "复制 GitHub Issue Markdown",
-    rfq_ready: "就绪：点击提交询价（含离线 .JSON/.TXT 回执下载）或一键携带实时几何参数直达 MAZELU 报价器。",
+    rfq_ready: "就绪：点击提交询价（含离线 .JSON/.TXT 回执下载）或一键携带实时几何参数直达 MAZELU Heat Exchange 报价器。",
     // Select options
     opt_steam: "饱和蒸汽 (IAPWS-IF97)",
     opt_chw: "冷水 / 乙二醇防冻液 (湿/干工况)",
@@ -653,6 +676,22 @@ function showToast(msg) {
 }
 
 function downloadText(filename, content, mime = "text/plain;charset=utf-8") {
+  if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.save_file === "function") {
+    Promise.resolve(window.pywebview.api.save_file(filename, String(content ?? ""), false))
+      .then((res) => {
+        if (res && res.saved) {
+          showToast(lang === "zh" ? `已通过桌面原生保存对话框导出: ${res.path || filename}` : `Saved via desktop dialog: ${res.path || filename}`);
+        }
+      })
+      .catch(() => {
+        _browserBlobDownload(filename, content, mime);
+      });
+    return;
+  }
+  _browserBlobDownload(filename, content, mime);
+}
+
+function _browserBlobDownload(filename, content, mime = "text/plain;charset=utf-8") {
   const blob = new Blob([content], { type: mime });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1100,7 +1139,7 @@ function updateShopModeUi() {
           : "Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) & corrosion limits.");
   }
   if (heroBadge) {
-    heroBadge.className = `badge-pill ${strict5AlloyMode ? "badge-warn" : "badge-ok"}`;
+    heroBadge.className = `status-chip ${strict5AlloyMode ? "warn" : "ok"}`;
     heroBadge.textContent = zh
       ? (strict5AlloyMode ? "Strict 5-Alloy 车间模式" : "5 材质 SSOT 白名单")
       : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode" : "5-Alloy SSOT Whitelist");
@@ -1179,10 +1218,10 @@ function renderActiveMaterialCard(s) {
         <div class="mat-prop-cell"><div class="lbl">&alpha;(T) / S(T)</div><div class="val">${tProps.alpha_1e6_k}e-6/K · ${tProps.allowable_stress_mpa} MPa</div></div>
         <div class="mat-prop-cell"><div class="lbl">Vel / Cl- Limit</div><div class="val">${tProps.velocity_min_m_s}–${tProps.velocity_max_m_s} m/s · &le;${tProps.corrosion.chloride_max_ppm_ge60c} ppm</div></div>
       </div>
-      <div class="hint-text" style="margin-top:6px;">
+        <span class="hint-text" style="margin-top:6px; display:block;">
         ${escapeHtml(tProps.corrosion.summary)} (${escapeHtml(tProps.corrosion.citation)})
-        ${compat.warnings.length ? `<br/><span style="color:#fca5a5;">${escapeHtml(compat.warnings.join(" | "))}</span>` : ""}
-      </div>
+        ${compat.warnings.length ? `<br/><span style="color:var(--danger);">${escapeHtml(compat.warnings.join(" | "))}</span>` : ""}
+      </span>
     `;
   } catch (err) {
     card.innerHTML = `<div class="alert-item alert-danger">${escapeHtml(err.message)}</div>`;
@@ -1200,7 +1239,7 @@ function renderMaterialsMatrix() {
   body.innerHTML = matList.map((m) => {
     const p = getMaterialPropsAtTemp(m.key, evalTemp, { clamp_temp: true, strict_5alloy_mode: strict5AlloyMode });
     const modeLabel = "5-SSOT";
-    const modeStyle = m.is_shop_5alloy ? "color:#a7f3d0;" : "color:#7dd3fc;";
+    const modeStyle = m.is_shop_5alloy ? "color:var(--ok);" : "color:var(--accent);";
     return `
       <tr>
         <td><strong>${escapeHtml(m.key)}</strong></td>
@@ -1611,12 +1650,12 @@ function recomputeAll() {
     try {
       const stepTxt = generateCoilStep(specA, flangeMatches?.[0] ?? null);
       stepValidation = validateStepAp214(stepTxt);
-      quickBadge.className = `badge-pill ${stepValidation.valid ? "badge-ok" : "badge-danger"}`;
+      quickBadge.className = `status-chip ${stepValidation.valid ? "ok" : "danger"}`;
       quickBadge.textContent = stepValidation.valid
         ? (zh ? `AP214 STEP 已校核 (${stepValidation.solid_count} 实体 · 残差 ${stepValidation.max_vertex_residual_mm} mm)` : `AP214 STEP VALID (${stepValidation.solid_count} solids · res ${stepValidation.max_vertex_residual_mm} mm)`)
         : "STEP INVALID";
     } catch (_) {
-      quickBadge.className = "badge-pill badge-warn";
+      quickBadge.className = "status-chip warn";
       quickBadge.textContent = "STEP CHECK";
     }
   }
@@ -1677,33 +1716,43 @@ function renderSensitivitySweepSvg(sweepRes) {
     .map((p, idx) => `${idx === 0 ? "M" : "L"}${xPx(p.value).toFixed(1)},${yDp(p.air_pressure_drop_pa).toFixed(1)}`)
     .join(" ");
 
+  const isDark = theme === "dark";
+  const bgCol = isDark ? "#141416" : "#F8F9FB";
+  const axisCol = isDark ? "#3A3A3C" : "#C7C7CC";
+  const inkCol = isDark ? "#F5F5F7" : "#1D1D1F";
+  const mutedCol = isDark ? "#A1A1A6" : "#5C5C61";
+  const dutyCol = isDark ? "#0A84FF" : "#0071E3";
+  const dpCol = isDark ? "#FF9F0A" : "#C25E00";
+  const okCol = isDark ? "#30D158" : "#1E7533";
+  const badCol = isDark ? "#FF453A" : "#C90014";
+
   const dots = pts.map((p) => {
     if (p.total_duty_kw === null) return "";
-    const fill = p.feasible ? "#10b981" : "#ef4444";
-    return `<circle cx="${xPx(p.value).toFixed(1)}" cy="${yDuty(p.total_duty_kw).toFixed(1)}" r="4.5" fill="${fill}" stroke="#080d14" stroke-width="1.2" />`;
+    const fill = p.feasible ? okCol : badCol;
+    return `<circle cx="${xPx(p.value).toFixed(1)}" cy="${yDuty(p.total_duty_kw).toFixed(1)}" r="4.5" fill="${fill}" stroke="${bgCol}" stroke-width="1.4" />`;
   }).join("");
 
   const title = zh
     ? `参数扫描: ${sweepRes.param_name} (蓝=负荷 kW, 橙=风阻 Pa, 红区=物理越界不可行)`
-    : `Sensitivity Sweep: ${sweepRes.param_name} (Cyan=Duty kW, Amber=Air dP Pa, Red=Infeasible)`;
+    : `Sensitivity Sweep: ${sweepRes.param_name} (Blue=Duty kW, Amber=Air dP Pa, Red=Infeasible)`;
 
   return `
     <svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sensitivity Sweep Chart">
-      <rect width="${w}" height="${h}" fill="#080d14" />
-      <text x="${padL}" y="18" fill="#cbd5e1" font-size="11" font-family="monospace">${escapeHtml(title)}</text>
+      <rect width="${w}" height="${h}" fill="${bgCol}" rx="10" />
+      <text x="${padL}" y="18" fill="${inkCol}" font-size="11" font-family="-apple-system,Segoe UI,sans-serif" font-weight="600">${escapeHtml(title)}</text>
       ${infeasibleRects}
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="#334155" stroke-width="1" />
-      <line x1="${padL}" y1="${padT + ch}" x2="${padL + cw}" y2="${padT + ch}" stroke="#334155" stroke-width="1" />
-      <line x1="${padL + cw}" y1="${padT}" x2="${padL + cw}" y2="${padT + ch}" stroke="#334155" stroke-width="1" />
-      <path d="${dutyPath}" fill="none" stroke="#38bdf8" stroke-width="2.4" />
-      <path d="${dpPath}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" />
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + ch}" stroke="${axisCol}" stroke-width="1" />
+      <line x1="${padL}" y1="${padT + ch}" x2="${padL + cw}" y2="${padT + ch}" stroke="${axisCol}" stroke-width="1" />
+      <line x1="${padL + cw}" y1="${padT}" x2="${padL + cw}" y2="${padT + ch}" stroke="${axisCol}" stroke-width="1" />
+      <path d="${dutyPath}" fill="none" stroke="${dutyCol}" stroke-width="2.4" />
+      <path d="${dpPath}" fill="none" stroke="${dpCol}" stroke-width="2" stroke-dasharray="5 3" />
       ${dots}
-      <text x="6" y="${padT + 10}" fill="#38bdf8" font-size="10" font-family="monospace">${dMax.toFixed(0)} kW</text>
-      <text x="6" y="${padT + ch}" fill="#38bdf8" font-size="10" font-family="monospace">0</text>
-      <text x="${padL + cw + 4}" y="${padT + 10}" fill="#f59e0b" font-size="10" font-family="monospace">${pMax.toFixed(0)} Pa</text>
-      <text x="${padL}" y="${h - 12}" fill="#94a3b8" font-size="10" font-family="monospace">${xMin.toFixed(1)}</text>
-      <text x="${padL + cw * 0.45}" y="${h - 12}" fill="#94a3b8" font-size="10" font-family="monospace">${escapeHtml(sweepRes.param_name)}</text>
-      <text x="${padL + cw - 36}" y="${h - 12}" fill="#94a3b8" font-size="10" font-family="monospace">${xMax.toFixed(1)}</text>
+      <text x="6" y="${padT + 10}" fill="${dutyCol}" font-size="10" font-family="monospace">${dMax.toFixed(0)} kW</text>
+      <text x="6" y="${padT + ch}" fill="${dutyCol}" font-size="10" font-family="monospace">0</text>
+      <text x="${padL + cw + 4}" y="${padT + 10}" fill="${dpCol}" font-size="10" font-family="monospace">${pMax.toFixed(0)} Pa</text>
+      <text x="${padL}" y="${h - 12}" fill="${mutedCol}" font-size="10" font-family="monospace">${xMin.toFixed(1)}</text>
+      <text x="${padL + cw * 0.45}" y="${h - 12}" fill="${mutedCol}" font-size="10" font-family="monospace">${escapeHtml(sweepRes.param_name)}</text>
+      <text x="${padL + cw - 36}" y="${h - 12}" fill="${mutedCol}" font-size="10" font-family="monospace">${xMax.toFixed(1)}</text>
     </svg>
   `;
 }
@@ -1873,7 +1922,7 @@ function recomputeRnDAll() {
     env.matrix.forEach((row) => {
       envHtml += `<tr><th>${row[0].airflow_m3_h}</th>`;
       row.forEach((cell) => {
-        const cls = cell.feasible ? "color:#a7f3d0;" : "color:#fecaca;";
+        const cls = cell.feasible ? "color:var(--ok);font-weight:600;" : "color:var(--danger);font-weight:600;";
         const txt = cell.total_duty_kw !== null
           ? `${cell.total_duty_kw.toFixed(1)}kW${cell.feasible ? "" : " !"}`
           : "ERR";
@@ -1887,7 +1936,7 @@ function recomputeRnDAll() {
     $("sweepSvgBox").innerHTML = `<div class="alert-item alert-danger">${escapeHtml(err.message)}</div>`;
   }
 
-  // 5. 试验实测数据对比
+  // 5. Workshop / Test-Bench Calibrator (5-col + 11-col CSV, Rf back-calc & ±3% Weighbridge)
   try {
     const baseSpec = {
       ...(lastState.specA || {}),
@@ -1897,21 +1946,51 @@ function recomputeRnDAll() {
       t_tube_in_c: lastState.s?.t_tube_in_c ?? 7.0,
       liquid_flow_m3_h: lastState.s?.liquid_flow_m3_h ?? 16.0,
       fin_bond_method: lastState.s?.fin_bond_method ?? "integral_rolled",
+      theoretical_mass_kg: lastState.audit?.quote_a?.bare_core_mass_kg ?? undefined,
     };
-    const records = parseExperimentalCsvText($("expCsvInput").value);
-    const comp = compareExperimentalData(baseSpec, records);
+    const records = parseCalibrationCsv($("expCsvInput").value);
+    const comp = compareExperimentalData(baseSpec, records, strict5AlloyMode);
     lastRnDState.expComparison = comp;
+
+    const rfStatus = comp.fouling_status || "CLEAN";
+    const rfValStr = comp.rf_backcalc_m2k_w !== null && comp.rf_backcalc_m2k_w !== undefined
+      ? `Rf ${comp.rf_backcalc_m2k_w} m2K/W · ${rfStatus}`
+      : rfStatus;
+    const rfBadge = $("calibratorRfBadge");
+    if (rfBadge) {
+      rfBadge.className = `badge-pill ${rfStatus === "CLEAN" ? "badge-ok" : (rfStatus === "MODERATE_FOULING" ? "badge-warn" : "badge-danger")}`;
+      rfBadge.textContent = rfValStr;
+    }
+
+    const wbStatus = comp.weighbridge_alert || "NOT_PROVIDED";
+    const wbBadge = $("calibratorMassBadge");
+    if (wbBadge) {
+      wbBadge.className = `badge-pill ${wbStatus === "PASS" || wbStatus === "NOT_PROVIDED" ? "badge-ok" : (wbStatus === "OVERWEIGHT_AUDIT" ? "badge-warn" : "badge-danger")}`;
+      wbBadge.textContent = comp.delta_mass_pct !== null && comp.delta_mass_pct !== undefined
+        ? `${wbStatus} (${comp.delta_mass_pct >= 0 ? "+" : ""}${comp.delta_mass_pct}%)`
+        : `Weighbridge: ${wbStatus}`;
+    }
 
     $("expMetricsBody").innerHTML = [
       [zh ? "平均绝对误差 MAE" : "Duty MAE", `${comp.duty_mae_kw} kW`],
       [zh ? "均方根误差 RMSE" : "Duty RMSE", `${comp.duty_rmse_kw} kW`],
       [zh ? "平均相对误差 MAPE" : "Duty MAPE / Max Rel%", `${comp.duty_mape_pct}% (max ${comp.duty_max_rel_err_pct}%)`],
-      [zh ? "风阻平均相对误差 dP MAPE" : "Air dP MAPE", comp.dp_mape_pct !== null ? `${comp.dp_mape_pct}%` : "N/A"],
+      [zh ? "风阻/压降 MAPE" : "dP MAPE", comp.dp_mape_pct !== null ? `${comp.dp_mape_pct}%` : "N/A"],
+      [zh ? "反算污垢热阻 Rf" : "Back-Calc Rf", rfValStr],
+      [zh ? "地磅 ±3% 净重校验" : "Weighbridge (±3%)", wbBadge ? wbBadge.textContent : wbStatus],
     ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
 
-    $("expRowsBody").innerHTML = comp.rows.map((r) =>
-      `<tr><td>${escapeHtml(r.case_id)}</td><td>${r.measured_duty_kw}</td><td>${r.predicted_duty_kw}</td><td>${r.rel_err_pct}%</td><td>${r.dp_rel_err_pct ?? "-"}%</td></tr>`
-    ).join("");
+    $("expRowsBody").innerHTML = comp.rows.map((r) => `
+      <tr>
+        <td>${escapeHtml(r.case_id)}</td>
+        <td>${r.measured_duty_kw}</td>
+        <td>${r.predicted_duty_kw}</td>
+        <td>${r.rel_err_pct}%</td>
+        <td>${r.dp_rel_err_pct ?? "-"}%</td>
+        <td>${r.rf_backcalc_m2k_w ?? "-"} (${escapeHtml(r.fouling_status || "-")})</td>
+        <td>${escapeHtml(r.weighbridge_alert || "-")}${r.delta_mass_pct !== null && r.delta_mass_pct !== undefined ? ` (${r.delta_mass_pct}%)` : ""}</td>
+      </tr>
+    `).join("");
   } catch (err) {
     $("expMetricsBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
     $("expRowsBody").innerHTML = "";
@@ -1940,31 +2019,39 @@ function renderCncToolpathSvg(gcodeRes, plateBounds) {
   const tx = (x) => cx + x * scale;
   const ty = (y) => cy - y * scale;
 
+  const isDark = theme === "dark";
+  const bgCol = isDark ? "#141416" : "#F8F9FB";
+  const outlineCol = isDark ? "#48484A" : "#AEAEB2";
+  const inkCol = isDark ? "#F5F5F7" : "#1D1D1F";
+  const holeCol = isDark ? "#0A84FF" : "#0071E3";
+  const pathCol = isDark ? "#FF9F0A" : "#C25E00";
+  const originCol = isDark ? "#30D158" : "#1E7533";
+
   let outline = "";
   if (plateBounds?.shape === "circle") {
-    outline = `<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="${((plateBounds.diameter_mm / 2) * scale).toFixed(1)}" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" />`;
+    outline = `<circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="${((plateBounds.diameter_mm / 2) * scale).toFixed(1)}" fill="none" stroke="${outlineCol}" stroke-width="1.5" stroke-dasharray="4 3" />`;
   } else if (plateBounds?.shape === "rect") {
     const x0 = tx(plateBounds.x_min_mm);
     const y0 = ty(plateBounds.y_min_mm + plateBounds.height_mm);
-    outline = `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(plateBounds.width_mm * scale).toFixed(1)}" height="${(plateBounds.height_mm * scale).toFixed(1)}" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" />`;
+    outline = `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(plateBounds.width_mm * scale).toFixed(1)}" height="${(plateBounds.height_mm * scale).toFixed(1)}" fill="none" stroke="${outlineCol}" stroke-width="1.5" stroke-dasharray="4 3" />`;
   }
 
   let pathStr = `M${tx(0).toFixed(1)},${ty(0).toFixed(1)}`;
   holes.forEach((p) => { pathStr += ` L${tx(p.x).toFixed(1)},${ty(p.y).toFixed(1)}`; });
 
   const holeCircles = holes.map((p, idx) => `
-    <circle cx="${tx(p.x).toFixed(1)}" cy="${ty(p.y).toFixed(1)}" r="${Math.max(4, (p.d / 2) * scale).toFixed(1)}" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.4" />
-    <text x="${(tx(p.x) + 6).toFixed(1)}" y="${(ty(p.y) - 4).toFixed(1)}" fill="#e2e8f0" font-size="9" font-family="monospace">${idx + 1}</text>
+    <circle cx="${tx(p.x).toFixed(1)}" cy="${ty(p.y).toFixed(1)}" r="${Math.max(4, (p.d / 2) * scale).toFixed(1)}" fill="${isDark ? "rgba(10,132,255,0.22)" : "rgba(0,113,227,0.14)"}" stroke="${holeCol}" stroke-width="1.4" />
+    <text x="${(tx(p.x) + 6).toFixed(1)}" y="${(ty(p.y) - 4).toFixed(1)}" fill="${inkCol}" font-size="9" font-family="monospace">${idx + 1}</text>
   `).join("");
 
   return `
     <svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CNC Drilling Toolpath Preview">
-      <rect width="${w}" height="${h}" fill="#080d14" />
-      <text x="12" y="18" fill="#cbd5e1" font-size="11" font-family="monospace">CNC NN+2-opt Path (${holes.length} holes · saved ${gcodeRes.travel_saved_pct}%)</text>
+      <rect width="${w}" height="${h}" fill="${bgCol}" rx="10" />
+      <text x="12" y="18" fill="${inkCol}" font-size="11" font-family="-apple-system,Segoe UI,sans-serif" font-weight="600">CNC NN+2-opt Path (${holes.length} holes · saved ${gcodeRes.travel_saved_pct}%)</text>
       ${outline}
-      <circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="4" fill="#10b981" />
-      <text x="${(tx(0) + 6).toFixed(1)}" y="${(ty(0) + 12).toFixed(1)}" fill="#10b981" font-size="9" font-family="monospace">G54 (0,0)</text>
-      <path d="${pathStr}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 2" />
+      <circle cx="${tx(0).toFixed(1)}" cy="${ty(0).toFixed(1)}" r="4" fill="${originCol}" />
+      <text x="${(tx(0) + 6).toFixed(1)}" y="${(ty(0) + 12).toFixed(1)}" fill="${originCol}" font-size="9" font-family="monospace">G54 (0,0)</text>
+      <path d="${pathStr}" fill="none" stroke="${pathCol}" stroke-width="1.4" stroke-dasharray="4 2" />
       ${holeCircles}
     </svg>
   `;
@@ -2025,12 +2112,45 @@ function recomputeWorkshopAll() {
       [zh ? "总锯缝损耗" : "Total Saw Kerf", `${nest.total_kerf_mm} mm`],
     ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
     $("nestWarnings").innerHTML = nest.warnings.map((w) => `<div class="alert-item alert-warn">${escapeHtml(w)}</div>`).join("");
+    if ($("nestSvgBox") && nest.svg_text) $("nestSvgBox").innerHTML = nest.svg_text;
     $("nestBarsBody").innerHTML = nest.bars.map((b) =>
       `<tr><td>#${b.bar_no}</td><td>${escapeHtml(b.cuts.map((c) => `${c.part_id}:${c.length_mm}`).join(" + "))}</td><td>${b.used_mm}</td><td>${b.remnant_mm} ${b.reusable_offcut ? "(OK)" : ""}</td></tr>`
     ).join("");
   } catch (err) {
     $("nestSummaryBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
     $("nestBarsBody").innerHTML = "";
+    if ($("nestSvgBox")) $("nestSvgBox").innerHTML = "";
+  }
+
+  // 2B. 管板对称防变形跳焊路径 (Q1 -> Q3 -> Q2 -> Q4)
+  try {
+    const swPasses = Math.max(1, Math.min(4, Number($("skipWeldPassCount")?.value || 1)));
+    const swInterpass = Math.max(50, Number($("skipWeldInterpass")?.value || 150));
+    const swHoles = [];
+    const pitch = Number(lastState.s?.tube_pitch_mm || 50.0);
+    const od = Number(lastState.s?.tube_od_mm || 21.3);
+    for (let r = -2; r <= 2; r++) {
+      for (let c = -2; c <= 2; c++) {
+        const x = c * pitch + (Math.abs(r) % 2 === 1 ? pitch * 0.5 : 0);
+        const y = r * pitch * 0.8660254;
+        if (Math.hypot(x, y) <= pitch * 2.45) {
+          swHoles.push({ x: Number(x.toFixed(2)), y: Number(y.toFixed(2)), d: Number((od + 0.3).toFixed(2)) });
+        }
+      }
+    }
+    const skipPlan = generateSkipWeldingPlan(swHoles, swPasses, swInterpass, 2);
+    lastWorkshopState.skipWeld = skipPlan;
+    if ($("skipWeldSummaryBody")) {
+      $("skipWeldSummaryBody").innerHTML = [
+        [zh ? "对角跳焊象限序" : "Quadrant Order", skipPlan.quadrant_order.join(" -> ")],
+        [zh ? "管口总数 / 焊道数" : "Joints / Passes", `${skipPlan.total_joints} joints × ${skipPlan.pass_count} pass (max interpass ${skipPlan.interpass_max_c} C)`],
+        [zh ? "最小 / 平均跳距" : "Min / Avg Jump", `${skipPlan.min_jump_mm} mm / ${skipPlan.avg_jump_mm} mm`],
+      ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
+    }
+    if ($("skipWeldSvgBox")) $("skipWeldSvgBox").innerHTML = skipPlan.svg_text;
+  } catch (err) {
+    if ($("skipWeldSummaryBody")) $("skipWeldSummaryBody").innerHTML = `<tr><th>Error</th><td>${escapeHtml(err.message)}</td></tr>`;
+    if ($("skipWeldSvgBox")) $("skipWeldSvgBox").innerHTML = "";
   }
 
   // 3. 焊接工艺卡 (WPS)
@@ -2145,6 +2265,39 @@ function recomputeWorkshopAll() {
     ).join("");
   } catch (err) {
     $("caliperItemsBody").innerHTML = `<tr><td colspan="5">${escapeHtml(err.message)}</td></tr>`;
+  }
+
+  // 7. 车间过磅实称 ±3% 验收单
+  try {
+    const theoMass = Number(lastState.audit?.quote_a?.bare_core_mass_kg || 146.8);
+    const rawMeas = $("wbMeasuredMass")?.value?.trim() ?? "";
+    const spareKg = Number($("wbSpareMass")?.value || 0);
+    const tag = $("wbEquipTag")?.value?.trim() || "HX-COIL-01";
+    const wb = generateWeighbridgeSheet({
+      theoretical_mass_kg: theoMass,
+      measured_mass_kg: rawMeas === "" ? null : Number(rawMeas),
+      tolerance_pct: 3.0,
+      equipment_tag: tag,
+      spare_accessories_kg: spareKg,
+    });
+    const wbLines = [
+      `=== WORKSHOP DRY WEIGHBRIDGE ACCEPTANCE SHEET (±${wb.tolerance_pct}%) ===`,
+      `Equipment Tag         : ${wb.equipment_tag}`,
+      `Bare-Core Theory Mass : ${wb.theoretical_mass_kg.toFixed(2)} kg`,
+      `Accessories Allowance : ${wb.spare_accessories_kg.toFixed(2)} kg`,
+      `Target Gross Dry Mass : ${wb.target_gross_kg.toFixed(2)} kg`,
+      `Pass Band (±${wb.tolerance_pct}%)     : [${wb.lower_limit_kg.toFixed(2)}, ${wb.upper_limit_kg.toFixed(2)}] kg`,
+      `Measured Scale Mass   : ${wb.measured_mass_kg !== null ? `${wb.measured_mass_kg.toFixed(2)} kg` : "________________ kg (Fill at Scale)"}`,
+      `Deviation             : ${wb.delta_kg !== null ? `${wb.delta_kg >= 0 ? "+" : ""}${wb.delta_kg.toFixed(2)} kg (${wb.delta_pct >= 0 ? "+" : ""}${wb.delta_pct.toFixed(2)}%)` : "PENDING"}`,
+      `Verdict               : ${wb.verdict}`,
+      `Engineering Note      : ${wb.note}`,
+      `Drawing Stage / Claim : 方案报批图 | 按合同约定`,
+    ];
+    wb.sheet_text = wbLines.join("\n");
+    lastWorkshopState.weighbridge = wb;
+    if ($("weighbridgePreview")) $("weighbridgePreview").textContent = wb.sheet_text;
+  } catch (err) {
+    if ($("weighbridgePreview")) $("weighbridgePreview").textContent = err.message;
   }
 }
 
@@ -2327,6 +2480,18 @@ function bindExports() {
     if (!lastWorkshopState.nesting) recomputeWorkshopAll();
     if (lastWorkshopState.nesting) downloadText("01_6m_cut_nesting.csv", lastWorkshopState.nesting.csv_text, "text/csv;charset=utf-8");
   };
+  $("btnExportNestingSvg")?.addEventListener("click", () => {
+    if (!lastWorkshopState.nesting) recomputeWorkshopAll();
+    if (lastWorkshopState.nesting?.svg_text) downloadText("01_6m_cut_nesting.svg", lastWorkshopState.nesting.svg_text, "image/svg+xml;charset=utf-8");
+  });
+  $("btnDownloadSkipWeldSvg")?.addEventListener("click", () => {
+    if (!lastWorkshopState.skipWeld) recomputeWorkshopAll();
+    if (lastWorkshopState.skipWeld?.svg_text) downloadText("06_tubesheet_skip_weld.svg", lastWorkshopState.skipWeld.svg_text, "image/svg+xml;charset=utf-8");
+  });
+  $("btnDownloadWeighbridgeTxt")?.addEventListener("click", () => {
+    if (!lastWorkshopState.weighbridge) recomputeWorkshopAll();
+    if (lastWorkshopState.weighbridge?.sheet_text) downloadText("07_weighbridge_acceptance.txt", lastWorkshopState.weighbridge.sheet_text);
+  });
   $("btnDownloadWpsTxt").onclick = () => {
     if (!lastWorkshopState.wps) recomputeWorkshopAll();
     if (lastWorkshopState.wps) downloadText("02_welding_wps_card.txt", lastWorkshopState.wps.card_text);
@@ -2345,7 +2510,7 @@ function bindExports() {
   };
 }
 
-// === Web3Forms 直连投递 + MAZELU 官方报价器联动 + 纯离线规格包兜底 ===
+// === Web3Forms 直连投递 + MAZELU Heat Exchange 官方报价器联动 + 纯离线规格包兜底 ===
 const WEB3FORMS_ACCESS_KEY = "938f8241-1abf-44d0-8da5-da3386c53661";
 
 function bindRfqLoop() {
@@ -2449,6 +2614,22 @@ function bindRfqLoop() {
     recordLocalEvent("copy_github_issue_md", { series: $("rfqSeries").value });
     showToast(lang === "zh" ? "已复制 GitHub Issue Markdown 模板。" : "GitHub Issue Markdown copied to clipboard.");
   });
+
+  const handoffBtn = $("btnHandoffWxjnhr");
+  if (handoffBtn) {
+    handoffBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      updatePayloadPreview();
+      const targetUrl = handoffBtn.href;
+      try { copyText(buildBuyerSpecText()); } catch (_) {}
+      recordLocalEvent("handoff_wxjnhr", { series: $("rfqSeries")?.value || "" });
+      const win = window.open(targetUrl, "_blank");
+      if (!win) {
+        window.location.href = targetUrl;
+      }
+      showToast(lang === "zh" ? "已复制双语参数并打开 MAZELU Heat Exchange 官方报价器…" : "Parameters copied — opening MAZELU Heat Exchange Quick RFQ portal...");
+    });
+  }
 }
 
 // === 自托管 Three.js 3D 舞台 ===
@@ -2498,12 +2679,26 @@ function applyGlbViewModes() {
   });
 }
 
+function update3DStudioLighting() {
+  if (!threeCtx) return;
+  const isDark = theme === "dark";
+  threeCtx.scene.background = new THREE.Color(isDark ? 0x141416 : 0xf2f2f5);
+  if (threeCtx.grid) {
+    threeCtx.scene.remove(threeCtx.grid);
+    threeCtx.grid.geometry?.dispose?.();
+  }
+  const grid = new THREE.GridHelper(5, 16, isDark ? 0x3a3a3c : 0xc7c7cc, isDark ? 0x242426 : 0xe5e5ea);
+  grid.position.y = -0.65;
+  threeCtx.scene.add(grid);
+  threeCtx.grid = grid;
+}
+
 function init3DStage() {
   const canvas = $("threeStage");
   const wrap = canvas.parentElement;
   let renderer = null;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   } catch (_) {
     renderer = null;
   }
@@ -2518,6 +2713,7 @@ function init3DStage() {
   renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
 
   const scene = new THREE.Scene();
+  scene.background = new THREE.Color(theme === "dark" ? 0x141416 : 0xf2f2f5);
   const camera = new THREE.PerspectiveCamera(42, wrap.clientWidth / Math.max(1, wrap.clientHeight), 0.1, 100);
   camera.position.set(2.4, 1.5, 2.7);
 
@@ -2525,15 +2721,16 @@ function init3DStage() {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
 
-  scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
-  const dir1 = new THREE.DirectionalLight(0xffffff, 1.4);
-  dir1.position.set(4, 6, 5);
+  // Apple 工业产品摄影棚柔和三点光
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd1d5db, 1.15));
+  const dir1 = new THREE.DirectionalLight(0xffffff, 1.35);
+  dir1.position.set(4.5, 6.5, 5.5);
   scene.add(dir1);
-  const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.6);
-  dir2.position.set(-4, -2, -3);
+  const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.55);
+  dir2.position.set(-4, 2, -3.5);
   scene.add(dir2);
 
-  const grid = new THREE.GridHelper(5, 16, 0x243247, 0x162131);
+  const grid = new THREE.GridHelper(5, 16, theme === "dark" ? 0x3a3a3c : 0xc7c7cc, theme === "dark" ? 0x242426 : 0xe5e5ea);
   grid.position.y = -0.65;
   scene.add(grid);
 
@@ -2542,7 +2739,7 @@ function init3DStage() {
   scene.add(parametricGroup);
   scene.add(glbGroup);
 
-  threeCtx = { renderer, scene, camera, controls, parametricGroup, glbGroup, wrap, gltfLoader: new GLTFLoader() };
+  threeCtx = { renderer, scene, camera, controls, parametricGroup, glbGroup, wrap, grid, gltfLoader: new GLTFLoader() };
 
   const onResize = () => {
     if (!threeCtx) return;
@@ -2697,7 +2894,7 @@ function renderLiteratureBenchmarks() {
   }
 
   const rowsHtml = rep.results.map((r) => {
-    const badgeCls = r.passed ? "color:#a7f3d0; font-weight:700;" : "color:#fca5a5; font-weight:700;";
+    const badgeCls = r.passed ? "color:var(--ok); font-weight:700;" : "color:var(--danger); font-weight:700;";
     return `
       <tr>
         <td><strong>${escapeHtml(r.case_id)}</strong></td>
@@ -2899,7 +3096,7 @@ async function loadAssetManifest() {
         : (manifest.community || []);
       platesGrid.innerHTML = plates.map((p) => `
         <div class="media-card">
-          <img src="${escapeHtml(p.path)}" alt="${escapeHtml(p.alt || p.title || "OpenHX-Studio 4K engineering plate")}" loading="lazy" />
+          <img src="${escapeHtml(p.path)}" alt="${escapeHtml(p.alt || p.title || "OpenHX-Studio 4K engineering plate")}" loading="eager" />
           <div class="muted" style="margin-top:8px; font-size:12px;">
             ${p.tag ? `<strong>${escapeHtml(p.tag)}</strong> &middot; ` : ""}${escapeHtml(p.title || p.path)}
           </div>
@@ -2919,7 +3116,7 @@ async function loadAssetManifest() {
           : "";
         return `
           <div class="media-card">
-            <img src="${escapeHtml(r.path)}" alt="${escapeHtml(r.alt || "OpenHX-Studio 3D render")}" loading="lazy" />
+            <img src="${escapeHtml(r.path)}" alt="${escapeHtml(r.alt || "OpenHX-Studio 3D render")}" loading="eager" />
             <div class="muted" style="margin-top:6px; font-size:11px;">${escapeHtml(r.title || fname)}</div>
             ${btnHtml}
           </div>
@@ -2939,7 +3136,7 @@ async function loadAssetManifest() {
       const combined = [...(manifest.anchors || []), ...(manifest.community || [])];
       anchorsGrid.innerHTML = combined.map((a) => `
         <div class="media-card">
-          <img src="${escapeHtml(a.path)}" alt="${escapeHtml(a.alt || "OpenHX-Studio workshop reference")}" loading="lazy" />
+          <img src="${escapeHtml(a.path)}" alt="${escapeHtml(a.alt || "OpenHX-Studio workshop reference")}" loading="eager" />
           <div class="muted" style="margin-top:6px; font-size:11px;">${escapeHtml(a.title || "")}</div>
         </div>
       `).join("");
@@ -3056,32 +3253,103 @@ function bindShowcaseTabs() {
 }
 
 function bindStageControls() {
-  $("btnViewIso").onclick = () => {
-    explodeMode = false;
-    wireMode = false;
-    $("btnViewIso").classList.add("active");
-    $("btnViewExplode").classList.remove("active");
-    $("btnViewWire").classList.remove("active");
-    if (threeCtx) {
-      threeCtx.camera.position.set(2.4, 1.5, 2.7);
-      threeCtx.controls.target.set(0, 0, 0);
+  const setStageModeButtons = (activeId) => {
+    ["btnViewSolid", "btnViewXray", "btnViewExplode", "btnViewSection", "btnViewWire"].forEach((id) => {
+      const el = $(id);
+      if (el) el.classList.toggle("active", id === activeId);
+    });
+  };
+  const refreshStage = () => {
+    if ($("glbAssetSelect")?.value === "parametric") update3DParametricCoil();
+    else applyGlbViewModes();
+  };
+  const applySectionPlane = (pct) => {
+    if (!threeCtx || !threeCtx.renderer) return;
+    if (pct === null) {
+      threeCtx.renderer.localClippingEnabled = false;
+      threeCtx.renderer.clippingPlanes = [];
+      return;
     }
-    if ($("glbAssetSelect").value === "parametric") update3DParametricCoil();
-    else applyGlbViewModes();
+    threeCtx.renderer.localClippingEnabled = true;
+    const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), (Number(pct) / 100) * 1.4);
+    threeCtx.renderer.clippingPlanes = [plane];
   };
-  $("btnViewExplode").onclick = () => {
-    explodeMode = !explodeMode;
-    $("btnViewExplode").classList.toggle("active", explodeMode);
-    if ($("glbAssetSelect").value === "parametric") update3DParametricCoil();
-    else applyGlbViewModes();
-  };
-  $("btnViewWire").onclick = () => {
-    wireMode = !wireMode;
-    $("btnViewWire").classList.toggle("active", wireMode);
-    if ($("glbAssetSelect").value === "parametric") update3DParametricCoil();
-    else applyGlbViewModes();
-  };
-  $("glbAssetSelect").onchange = () => {
+
+  if ($("btnViewIso")) {
+    $("btnViewIso").onclick = () => {
+      explodeMode = false;
+      wireMode = false;
+      setStageModeButtons("btnViewSolid");
+      const bar = $("sectionCutBar");
+      if (bar) bar.classList.remove("active");
+      applySectionPlane(null);
+      if (threeCtx) {
+        threeCtx.camera.position.set(2.4, 1.5, 2.7);
+        threeCtx.controls.target.set(0, 0, 0);
+      }
+      refreshStage();
+    };
+  }
+  if ($("btnViewSolid")) {
+    $("btnViewSolid").onclick = () => {
+      explodeMode = false;
+      wireMode = false;
+      setStageModeButtons("btnViewSolid");
+      const bar = $("sectionCutBar");
+      if (bar) bar.classList.remove("active");
+      applySectionPlane(null);
+      refreshStage();
+    };
+  }
+  if ($("btnViewXray")) {
+    $("btnViewXray").onclick = () => {
+      explodeMode = false;
+      wireMode = true;
+      setStageModeButtons("btnViewXray");
+      const bar = $("sectionCutBar");
+      if (bar) bar.classList.remove("active");
+      applySectionPlane(null);
+      refreshStage();
+    };
+  }
+  if ($("btnViewExplode")) {
+    $("btnViewExplode").onclick = () => {
+      explodeMode = !explodeMode;
+      wireMode = false;
+      setStageModeButtons(explodeMode ? "btnViewExplode" : "btnViewSolid");
+      const bar = $("sectionCutBar");
+      if (bar) bar.classList.remove("active");
+      applySectionPlane(null);
+      refreshStage();
+    };
+  }
+  if ($("btnViewSection")) {
+    $("btnViewSection").onclick = () => {
+      explodeMode = false;
+      wireMode = false;
+      setStageModeButtons("btnViewSection");
+      const bar = $("sectionCutBar");
+      if (bar) bar.classList.add("active");
+      const slider = $("sectionCutSlider");
+      applySectionPlane(slider ? slider.value : 0);
+      refreshStage();
+    };
+  }
+  if ($("sectionCutSlider")) {
+    $("sectionCutSlider").oninput = (e) => {
+      const val = e.target.value;
+      if ($("sectionCutVal")) $("sectionCutVal").textContent = `${val}%`;
+      applySectionPlane(val);
+    };
+  }
+  if ($("btnViewWire")) {
+    $("btnViewWire").onclick = () => {
+      wireMode = !wireMode;
+      $("btnViewWire").classList.toggle("active", wireMode);
+      refreshStage();
+    };
+  }
+  if ($("glbAssetSelect")) $("glbAssetSelect").onchange = () => {
     const val = $("glbAssetSelect").value;
     if (!threeCtx) return;
     if (val === "parametric") {
@@ -3118,6 +3386,25 @@ function bindStageControls() {
   };
 }
 
+function applyTheme(nextTheme) {
+  theme = nextTheme === "dark" ? "dark" : "light";
+  if (theme === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+  try { localStorage.setItem("open_hx_theme", theme); } catch (_) {}
+  $("btnThemeLight")?.classList.toggle("active", theme === "light");
+  $("btnThemeDark")?.classList.toggle("active", theme === "dark");
+  update3DStudioLighting();
+  if (lastRnDState.sweep && $("sweepSvgBox")) {
+    $("sweepSvgBox").innerHTML = renderSensitivitySweepSvg(lastRnDState.sweep);
+  }
+  if (lastWorkshopState.cnc && $("cncToolpathSvg")) {
+    $("cncToolpathSvg").innerHTML = renderCncToolpathSvg(lastWorkshopState.cnc, null);
+  }
+}
+
 // === 启动初始化 ===
 document.addEventListener("DOMContentLoaded", () => {
   populateMaterialSelectors();
@@ -3132,6 +3419,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnUnitIP").onclick = () => switchUnitSystem("IP");
   $("btnLangEN").onclick = () => applyLanguage("en");
   $("btnLangZH").onclick = () => applyLanguage("zh");
+  $("btnThemeLight")?.addEventListener("click", () => applyTheme("light"));
+  $("btnThemeDark")?.addEventListener("click", () => applyTheme("dark"));
   $("btnShopModeToggle")?.addEventListener("click", () => setStrict5AlloyMode(!strict5AlloyMode));
   $("btnShopModeBar")?.addEventListener("click", () => setStrict5AlloyMode(!strict5AlloyMode));
   $("btnProbeShopGate")?.addEventListener("click", () => probeShopModeGate("Bronze-C95400"));
@@ -3197,13 +3486,39 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnRunPrecheck").onclick = recomputeRnDAll;
   $("btnRunSweep").onclick = recomputeRnDAll;
   $("btnRunExpCompare").onclick = recomputeRnDAll;
+  $("btnLoadExpPreset")?.addEventListener("click", () => {
+    const key = $("expPresetSelect")?.value || "coil_5col";
+    if (CALIBRATOR_PRESETS[key] && $("expCsvInput")) {
+      $("expCsvInput").value = CALIBRATOR_PRESETS[key];
+      recomputeRnDAll();
+      showToast(lang === "zh" ? "已加载权威实测数据集并完成校准" : "Loaded authoritative benchmark CSV and ran calibrator.");
+    }
+  });
+  $("expCsvFile")?.addEventListener("change", (ev) => {
+    const f = ev.target?.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if ($("expCsvInput")) $("expCsvInput").value = String(reader.result || "");
+      recomputeRnDAll();
+    };
+    reader.readAsText(f);
+  });
 
   // Workshop 交互按钮与实时绑定
   $("btnRunNesting").onclick = recomputeWorkshopAll;
+  $("btnRunSkipWeld")?.addEventListener("click", recomputeWorkshopAll);
   $("btnRunWps").onclick = recomputeWorkshopAll;
   $("btnRunCnc").onclick = recomputeWorkshopAll;
+  $("btnRunWeighbridge")?.addEventListener("click", recomputeWorkshopAll);
   $("btnRunPressureTest").onclick = recomputeWorkshopAll;
   $("btnRunCaliperCard").onclick = recomputeWorkshopAll;
+
+  const urlTheme = new URLSearchParams(window.location.search).get("theme");
+  const savedTheme = (() => {
+    try { return localStorage.getItem("open_hx_theme"); } catch (_) { return null; }
+  })();
+  applyTheme(urlTheme === "dark" || (!urlTheme && savedTheme === "dark") ? "dark" : "light");
 
   const urlLang = new URLSearchParams(window.location.search).get("lang");
   const savedLang = (() => {

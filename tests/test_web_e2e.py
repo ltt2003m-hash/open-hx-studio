@@ -203,20 +203,20 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             assert plates_ok is True, "7 cutaway plates in #flowPlatesGrid failed to load"
 
             page.click("#tabBtnLitBench")
-            assert "14 / 14 PASS" in page.text_content("#litBenchStatusBadge")
-            assert page.locator("#litBenchBody tr").count() == 14
+            assert "17 / 17 PASS" in page.text_content("#litBenchStatusBadge")
+            assert page.locator("#litBenchBody tr").count() == 17
             page.click("#btnRunLitBench")
             with page.expect_download() as dl_lit_json:
                 page.click("#btnExportLitBenchJson")
             lit_json_path = tmp_path / "lit_bench.json"
             dl_lit_json.value.save_as(lit_json_path)
             import json as _lit_json
-            assert _lit_json.loads(lit_json_path.read_text(encoding="utf-8"))["passed_cases"] == 14
+            assert _lit_json.loads(lit_json_path.read_text(encoding="utf-8"))["passed_cases"] == 17
             with page.expect_download() as dl_lit_csv:
                 page.click("#btnExportLitBenchCsv")
             lit_csv_path = tmp_path / "lit_bench.csv"
             dl_lit_csv.value.save_as(lit_csv_path)
-            assert "BM-14" in lit_csv_path.read_text(encoding="utf-8")
+            assert "BM-17" in lit_csv_path.read_text(encoding="utf-8")
 
             page.click("#tabBtnOcctVerify")
             assert "VALID" in page.text_content("#occtStatusBadge")
@@ -346,7 +346,7 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             _assert_no_horizontal_overflow(page, "desktop_telemetry")
             assert "ltt2003m-hash/open-hx-studio" in page.text_content("#repoMetaBody")
             assert "VALID" in page.text_content("#teleOcctBody")
-            assert "14/14 PASS" in page.text_content("#teleBenchBody")
+            assert "17/17 PASS" in page.text_content("#teleBenchBody")
 
             assert console_errors == [], f"Console errors on desktop: {console_errors}"
             assert page_errors == [], f"Page errors on desktop: {page_errors}"

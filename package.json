@@ -35,7 +35,8 @@
     "./step": "./web/js/step_export.mjs",
     "./workshop": "./web/js/workshop_pkg.mjs",
     "./flanges": "./web/js/flange_data.mjs",
-    "./materials": "./web/js/materials_data.mjs"
+    "./materials": "./web/js/materials_data.mjs",
+    "./benchmarks": "./web/js/benchmarks_data.mjs"
   },
   "files": [
     "web/js/",

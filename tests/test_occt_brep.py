@@ -133,50 +133,50 @@ def test_occt_coil_bare_and_flanged_coaxial_holes_py_and_js():
         "tube_pitch_mm": 50.0,
         "tube_od_mm": 21.3,
     }
-    g = _coil_geom(coil_spec)
-    fl, fh, depth, hdr_w = g["fl"], g["fh"], g["depth"], g["header_w"]
-    bare_vol = fl * fh * depth + 2.0 * hdr_w * (fh - 20.0) * (depth - 20.0) + 2.0 * fl * 24.0 * depth
+    from open_hx.step_export import compute_coil_step_layout
 
+    lay_bare = compute_coil_step_layout(coil_spec)
     res_bare = verify_step_with_occt(
         generate_coil_step(coil_spec),
-        expected_solid_count=5,
-        expected_volume_mm3=bare_vol,
-        expected_bbox_mm=(-hdr_w - 1.0, -25.0, 0.0, fl + hdr_w + 1.0, fh + 25.0, depth),
+        expected_solid_count=lay_bare["expected_solid_count"],
+        expected_volume_mm3=lay_bare["expected_volume_mm3"],
+        expected_bbox_mm=lay_bare["expected_bbox_mm"],
+        check_interference=True,
     )
     assert res_bare["valid"] is True, res_bare["errors"]
-    assert res_bare["solid_count"] == 5
+    assert res_bare["solid_count"] == lay_bare["expected_solid_count"] >= 20
     assert res_bare["volume_rel_error"] < 1e-5
+    assert res_bare["interference_check"]["passed"] is True
+    assert res_bare["interference_check"]["max_intersection_vol_mm3"] <= 1e-3
 
     gost100 = match_flange_caliper(dn_mm=100, standard="GOST", pressure_class="PN16")[0]
-    f_thk = float(gost100.get("thickness_mm", 20.0))
-    fl_vol = (math.pi / 4.0) * (
-        gost100["od_mm"] ** 2 - gost100["dn_mm"] ** 2 - gost100["bolt_count"] * gost100["bolt_hole_mm"] ** 2
-    ) * f_thk
-    flanged_vol = bare_vol + 2.0 * fl_vol
-    cx_noz = -0.5 * hdr_w - 1.0
-    r_out = 0.5 * gost100["od_mm"]
+    lay_fl = compute_coil_step_layout(coil_spec, gost100)
+    cx_noz = lay_fl["cx_noz"]
 
     py_flanged_step = generate_coil_step(coil_spec, gost100)
     res_flanged = verify_step_with_occt(
         py_flanged_step,
-        expected_solid_count=7,
-        expected_volume_mm3=flanged_vol,
-        expected_bbox_mm=(min(-hdr_w - 1.0, cx_noz - r_out), -25.0, -f_thk - 5.0, fl + hdr_w + 1.0, fh + 25.0, depth),
-        expected_cylinder_holes=[
-            {"r_mm": 0.5 * gost100["dn_mm"], "count": 2},
-            {"r_mm": 0.5 * gost100["bolt_hole_mm"], "count": 2 * gost100["bolt_count"]},
-        ],
+        expected_solid_count=lay_fl["expected_solid_count"],
+        expected_volume_mm3=lay_fl["expected_volume_mm3"],
+        expected_bbox_mm=lay_fl["expected_bbox_mm"],
+        check_interference=True,
     )
     assert res_flanged["valid"] is True, res_flanged["errors"]
-    # 明确拦截历史缺陷：孔未平移会导致 OCCT 识别为 25 个碎片实体而非 7 个实体
-    assert res_flanged["solid_count"] == 7
-    assert res_flanged["cylinder_hole_count"] == 18
+    assert res_flanged["solid_count"] == lay_fl["expected_solid_count"]
+    assert res_flanged["interference_check"]["passed"] is True
+    assert res_flanged["interference_check"]["max_intersection_vol_mm3"] <= 1e-3
 
-    # 校验每个识别出的螺栓孔圆心均位于对应法兰盘内 (|cx - cx_noz| <= r_pcd + 0.1)
-    for h in res_flanged["cylinder_holes"]:
+    # 校验两片法兰上探测到的螺栓孔均围绕对应接管法兰中心 (cx_noz, cy_in/cy_out) 分布
+    bolt_r = 0.5 * gost100["bolt_hole_mm"]
+    bolt_holes_found = [
+        h for h in res_flanged["cylinder_holes"]
+        if abs(h["r_mm"] - bolt_r) < 0.05
+    ]
+    assert len(bolt_holes_found) == 2 * gost100["bolt_count"]
+    for h in bolt_holes_found:
         hx, hy, _ = h["center_perp_mm"]
         assert abs(hx - cx_noz) <= 0.5 * gost100["pcd_mm"] + 0.1
-        assert min(abs(hy - 0.75 * fh), abs(hy - 0.25 * fh)) <= 0.5 * gost100["pcd_mm"] + 0.1
+        assert min(abs(hy - lay_fl["cy_in"]), abs(hy - lay_fl["cy_out"])) <= 0.5 * gost100["pcd_mm"] + 0.1
 
     # 验证 Node ESM step_export.mjs 输出与 Python 字节级一致且通过 OCCT
     js_code = (
@@ -215,8 +215,10 @@ def test_occt_stl_and_dxf_cross_verification():
     )
     assert fl_stl_res["valid"] is True, fl_stl_res["errors"]
 
+    dxf_fl_txt = generate_flange_dxf(gost100)
+    assert "ENGRAVE" in dxf_fl_txt
     dxf_fl = verify_dxf_geometry(
-        generate_flange_dxf(gost100),
+        dxf_fl_txt,
         expected_bbox_mm=(-gost100["od_mm"] * 0.57, gost100["od_mm"] * 0.57, -gost100["od_mm"] * 0.57, gost100["od_mm"] * 0.57),
         expected_min_circles=11,
         expected_min_lines=2,
@@ -225,8 +227,10 @@ def test_occt_stl_and_dxf_cross_verification():
     assert dxf_fl["valid"] is True, dxf_fl["errors"]
 
     sx = fl + hdr_w + 80.0
+    dxf_cl_txt = generate_coil_dxf(coil_spec)
+    assert "BEND_LINE" in dxf_cl_txt and "ENGRAVE" in dxf_cl_txt
     dxf_cl = verify_dxf_geometry(
-        generate_coil_dxf(coil_spec),
+        dxf_cl_txt,
         expected_bbox_mm=(-hdr_w, sx + depth, 0.0, fh),
         expected_min_circles=1,
         expected_min_lines=10,

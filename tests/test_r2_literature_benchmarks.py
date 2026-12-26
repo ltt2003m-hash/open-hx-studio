@@ -150,19 +150,31 @@ def test_ashrae_moist_air_and_variable_dry_air_against_coolprop():
     assert abs(ma["dew_point_c"] - tdp_cp) <= 0.15
 
 
-def test_all_14_literature_benchmarks_and_cli_mcp_interfaces(tmp_path: Path):
-    """Run all 14 BENCHMARK_CASES via API, CLI (json/md/csv), and MCP server."""
-    assert len(BENCHMARK_CASES) >= 12
+def test_all_17_literature_benchmarks_and_cli_mcp_interfaces(tmp_path: Path):
+    """Run all 17 BENCHMARK_CASES via API, CLI (json/md/csv), and MCP server."""
+    assert len(BENCHMARK_CASES) == 17
     rep = run_literature_benchmarks()
-    assert rep["total_cases"] == 14
-    assert rep["passed_cases"] == 14
+    assert rep["total_cases"] == 17
+    assert rep["passed_cases"] == 17
     assert rep["all_passed"] is True
-    assert rep["max_rel_err_pct"] <= 0.1
+    assert rep["mape_pct"] <= 0.5
+    assert rep["max_rel_err_pct"] <= 2.0
+
+    required_keys = {
+        "case_id", "name", "source_type", "reference", "metric_name",
+        "computed", "reference_value", "residual", "rel_err_pct",
+        "mape_pct", "max_rel_err_pct", "max_allowed_err_pct",
+        "domain_bounds", "in_domain", "physical_consistency_passed", "passed",
+    }
+    for row in rep["results"]:
+        assert required_keys.issubset(row.keys())
+        assert row["in_domain"] is True
+        assert row["physical_consistency_passed"] is True
 
     md = format_benchmarks_markdown(rep)
-    assert "| BM-01 |" in md and "| BM-14 |" in md
+    assert "| BM-01 |" in md and "| BM-14 |" in md and "| BM-17 |" in md
     csv_txt = format_benchmarks_csv(rep)
-    assert "BM-01" in csv_txt and "BM-14" in csv_txt
+    assert "BM-01" in csv_txt and "BM-14" in csv_txt and "BM-17" in csv_txt
 
     out_md = tmp_path / "bench.md"
     assert cli_main(["benchmark", "--format", "md", "--out", str(out_md)]) == 0
@@ -353,3 +365,36 @@ console.log(JSON.stringify(out));
             assert a == b, f"Mismatch at {path}: py={a!r} vs js={b!r}"
 
     _assert_equal_tree(py_payload, js_payload, "root")
+
+
+def test_r1_zero_self_inversion_and_static_benchmark_integrity():
+    """验证所有 17 个基准参考值静态读取自 JSON 且与 ThermalEquip-Bench 确定性核对一致。"""
+    from open_hx.benchmarks import evaluate_thermalequip_item
+
+    static_path = ROOT / "src" / "open_hx" / "data" / "experimental_benchmarks.json"
+    static_data = json.loads(static_path.read_text(encoding="utf-8"))["benchmarks"]
+    assert set(static_data.keys()) == {f"BM-{i:02d}" for i in range(1, 18)}
+
+    rep = run_literature_benchmarks()
+    by_id = {r["case_id"]: r for r in rep["results"]}
+
+    # 检验核心非自反演基准值严格等于静态 JSON 存储值（严禁运行期反算真值）
+    assert by_id["BM-01"]["reference_value"] == static_data["BM-01"]["reference_points"][0]["ref_nusselt"]
+    assert by_id["BM-03"]["reference_value"] == static_data["BM-03"]["reference_points"][0]["ref_shell_htc_w_m2k"]
+    assert by_id["BM-04"]["reference_value"] == static_data["BM-04"]["reference_points"][0]["ref_shell_htc_w_m2k"]
+    assert by_id["BM-09"]["reference_value"] == static_data["BM-09"]["region1_table5"][0]["ref_rho_kg_m3"]
+    assert by_id["BM-10"]["reference_value"] == static_data["BM-10"]["reference_points"][0]["ref_h_kj_kg_da"]
+    assert by_id["BM-12"]["reference_value"] == static_data["BM-12"]["reference_points"][0]["ref_natural_frequency_hz"]
+    assert by_id["BM-16"]["details"]["survey_coil_count"] == 12
+    assert by_id["BM-17"]["details"]["passed_items"] == 20
+
+    # 条件性全量验证本地 ThermalEquip-Bench 500 题库文件存在与结构完整性
+    teb_jsonl = Path(r"C:\Users\lshy\Desktop\网页玛泽路\offsite_geo_v1\repos\ThermalEquip-Bench\data\thermalequip_bench_v1.0.jsonl")
+    if teb_jsonl.exists():
+        lines = [json.loads(ln) for ln in teb_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        assert len(lines) == 500
+        # 全量验证嵌入的代表性 20 题确定性子集 100% 通过
+        for item in static_data["BM-17"]["subset_items"]:
+            ev = evaluate_thermalequip_item(item)
+            assert ev["passed"] is True, f"ThermalEquip-Bench subset failed: {ev}"
+

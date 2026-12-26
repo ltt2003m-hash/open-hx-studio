@@ -53,10 +53,10 @@
     "valid": true,
     "errors": [],
     "entity_counts": {
-      "LINE": 2,
+      "LINE": 3,
       "CIRCLE": 11,
       "ARC": 0,
-      "TEXT": 2
+      "TEXT": 3
     },
     "bbox_mm": [
       -122.55,
@@ -70,10 +70,10 @@
     "valid": true,
     "errors": [],
     "entity_counts": {
-      "LINE": 30,
+      "LINE": 37,
       "CIRCLE": 64,
       "ARC": 0,
-      "TEXT": 2
+      "TEXT": 3
     },
     "bbox_mm": [
       -70.0,
@@ -275,57 +275,100 @@
       "holes_summary": "1 bore + 8 bolts"
     },
     {
-      "label": "Coil Bare Frame (5 Solids)",
-      "solid_count": 5,
+      "label": "Coil Production (40 Solids)",
+      "solid_count": 40,
       "brep_check_valid": true,
-      "occt_volume_mm3": 283127484.144,
-      "expected_volume_mm3": 283127484.144,
-      "volume_rel_error": 2.1052228453058068e-16,
-      "occt_surface_area_mm2": 5299009.6637,
+      "occt_volume_mm3": 9368155.4107,
+      "expected_volume_mm3": 9368155.4107,
+      "volume_rel_error": 5.169510085719573e-14,
+      "occt_surface_area_mm2": 7684919.879,
       "bbox_mm": [
-        -71.0,
-        -25.0,
-        0.0,
-        1271.0,
-        825.0,
+        -74.0,
+        -25.2,
+        -10.0,
+        1274.0,
+        825.2,
         253.20508
       ],
       "bbox_max_abs_error_mm": 2.842170943040401e-14,
-      "cylinder_hole_count": 0,
-      "cylinder_hole_groups": [],
-      "cylinder_face_count": 0,
-      "holes_summary": "0 (box frame)"
+      "cylinder_hole_count": 100,
+      "cylinder_hole_groups": [
+        {
+          "r_mm": 30.1,
+          "count": 2
+        },
+        {
+          "r_mm": 16.8,
+          "count": 2
+        },
+        {
+          "r_mm": 10.95,
+          "count": 64
+        },
+        {
+          "r_mm": 8.946,
+          "count": 32
+        }
+      ],
+      "cylinder_face_count": 288,
+      "interference_check": {
+        "total_pairs": 780,
+        "aabb_candidate_pairs": 64,
+        "checked_pairs": 64,
+        "interfering_pairs": [],
+        "max_intersection_vol_mm3": 0.0,
+        "tolerance_mm3": 0.001,
+        "passed": true
+      },
+      "holes_summary": "Plates + Tubes + Headers + Necks"
     },
     {
-      "label": "Coil + 2x GOST DN100 (7 Solids)",
-      "solid_count": 7,
+      "label": "Coil + 2x GOST DN100 (42 Solids)",
+      "solid_count": 42,
       "brep_check_valid": true,
-      "occt_volume_mm3": 284184096.0012,
-      "expected_volume_mm3": 284184096.0012,
-      "volume_rel_error": 4.194791025543017e-16,
-      "occt_surface_area_mm2": 5462350.4905,
+      "occt_volume_mm3": 12155996.5098,
+      "expected_volume_mm3": 12155996.5098,
+      "volume_rel_error": 2.9113415594378477e-15,
+      "occt_surface_area_mm2": 8318161.0491,
       "bbox_mm": [
-        -143.5,
-        -25.0,
-        -25.0,
-        1271.0,
-        825.0,
+        -167.5,
+        -25.2,
+        -30.0,
+        1316.0,
+        825.2,
         253.20508
       ],
       "bbox_max_abs_error_mm": 2.842170943040401e-14,
-      "cylinder_hole_count": 18,
+      "cylinder_hole_count": 118,
       "cylinder_hole_groups": [
         {
           "r_mm": 50.0,
-          "count": 2
+          "count": 6
+        },
+        {
+          "r_mm": 10.95,
+          "count": 64
         },
         {
           "r_mm": 9.0,
           "count": 16
+        },
+        {
+          "r_mm": 8.946,
+          "count": 32
         }
       ],
-      "cylinder_face_count": 40,
-      "holes_summary": "2 bores + 16 bolts"
+      "cylinder_face_count": 328,
+      "interference_check": {
+        "total_pairs": 861,
+        "aabb_candidate_pairs": 66,
+        "checked_pairs": 66,
+        "interfering_pairs": [],
+        "max_intersection_vol_mm3": 0.0,
+        "tolerance_mm3": 0.001,
+        "passed": true
+      },
+      "holes_summary": "Zero Overlap + 2x8 Bolts"
     }
   ],
   "render_assets": [

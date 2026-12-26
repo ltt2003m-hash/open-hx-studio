@@ -88,7 +88,7 @@ jobs:
           assert len(wheels) == 1 and len(sdists) == 1
           with zipfile.ZipFile(wheels[0]) as zf:
               names = zf.namelist()
-              for j in ("materials_5std.json", "materials_industrial.json", "flanges_dn15_dn600_5std.json"):
+              for j in ("materials_5std.json", "materials_industrial.json", "flanges_dn15_dn600_5std.json", "experimental_benchmarks.json"):
                   assert f"open_hx/data/{j}" in names, f"Missing {j} in wheel"
           with tarfile.open(sdists[0], "r:gz") as tf:
               names = tf.getnames()
@@ -122,34 +122,37 @@ jobs:
           python - <<'PY'
           import math
           from pathlib import Path
-          from open_hx.cad_export import _coil_geom
           from open_hx.flange import match_flange_caliper
           from open_hx.occt_verify import verify_step_with_occt
+          from open_hx.step_export import compute_coil_step_layout
 
-          g = _coil_geom({"finned_length_mm": 1200.0, "finned_height_mm": 800.0, "rows": 4, "tube_pitch_mm": 50.0, "tube_od_mm": 21.3})
-          bare_vol = g["fl"] * g["fh"] * g["depth"] + 2.0 * g["header_w"] * (g["fh"] - 20.0) * (g["depth"] - 20.0) + 2.0 * g["fl"] * 24.0 * g["depth"]
+          coil_spec = {"finned_length_mm": 1200.0, "finned_height_mm": 800.0, "rows": 4, "tube_pitch_mm": 50.0, "tube_od_mm": 21.3}
+          lay_bare = compute_coil_step_layout(coil_spec)
           r_coil = verify_step_with_occt(
               Path("/tmp/occt_coil.step"),
-              expected_solid_count=5,
-              expected_volume_mm3=bare_vol,
+              expected_solid_count=lay_bare["expected_solid_count"],
+              expected_volume_mm3=lay_bare["expected_volume_mm3"],
+              expected_bbox_mm=lay_bare["expected_bbox_mm"],
               volume_rel_tol=1e-4,
+              check_interference=True,
           )
           assert r_coil["valid"] and r_coil["brep_check_valid"] and r_coil["free_shell_count"] == 0
+          assert r_coil["interference_check"]["passed"]
 
           gost100 = match_flange_caliper(dn_mm=100, standard="GOST", pressure_class="PN16")[0]
-          fl_vol = (math.pi / 4.0) * (gost100["od_mm"] ** 2 - gost100["dn_mm"] ** 2 - gost100["bolt_count"] * gost100["bolt_hole_mm"] ** 2) * float(gost100.get("thickness_mm", 20.0))
+          lay_fl = compute_coil_step_layout(coil_spec, gost100)
           r_flanged = verify_step_with_occt(
               Path("/tmp/occt_coil_flanged.step"),
-              expected_solid_count=7,
-              expected_volume_mm3=bare_vol + 2.0 * fl_vol,
-              expected_cylinder_holes=[
-                  {"r_mm": 0.5 * gost100["dn_mm"], "count": 2},
-                  {"r_mm": 0.5 * gost100["bolt_hole_mm"], "count": 2 * gost100["bolt_count"]},
-              ],
+              expected_solid_count=lay_fl["expected_solid_count"],
+              expected_volume_mm3=lay_fl["expected_volume_mm3"],
+              expected_bbox_mm=lay_fl["expected_bbox_mm"],
               volume_rel_tol=1e-4,
+              check_interference=True,
           )
           assert r_flanged["valid"] and r_flanged["brep_check_valid"] and r_flanged["free_shell_count"] == 0
+          assert r_flanged["interference_check"]["passed"]
 
+          fl_vol = (math.pi / 4.0) * (gost100["od_mm"] ** 2 - gost100["dn_mm"] ** 2 - gost100["bolt_count"] * gost100["bolt_hole_mm"] ** 2) * float(gost100.get("thickness_mm", 20.0))
           r_flange = verify_step_with_occt(
               Path("/tmp/occt_flange.step"),
               expected_solid_count=1,

@@ -265,6 +265,50 @@ export function optimizeCuttingStock1d(
     ].join(","));
   }
 
+  const svgLines = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 ${Math.max(180, 96 + barsOut.length * 52)}" width="1120" height="${Math.max(180, 96 + barsOut.length * 52)}">`,
+    '  <rect width="100%" height="100%" fill="#ffffff"/>',
+    `  <text x="24" y="34" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">1D CUTTING STOCK NESTING | STOCK=${fmtPy(stockLen, 0)}mm KERF=${fmtPy(kerf, 1)}mm | BARS=${barsReq} UTIL=${fmtPy(utilPct, 2)}%</text>`,
+    `  <text x="24" y="56" font-family="monospace" font-size="12" fill="#475569">Reusable Offcuts (&gt;=${fmtPy(minReusable, 0)}mm): ${reusableCnt} pcs (${fmtPy(reusableMm, 1)}mm) | Scrap: ${fmtPy(scrapMm, 1)}mm (${fmtPy(scrapPct, 2)}%)</text>`,
+  ];
+  const palette = ["#2563eb", "#0891b2", "#7c3aed", "#0d9488", "#d97706"];
+  const barX0 = 130.0;
+  const barW = 850.0;
+  barsOut.forEach((b, bIdx) => {
+    const yTop = 78 + bIdx * 52;
+    svgLines.push(`  <text x="24" y="${yTop + 18}" font-family="monospace" font-size="12" fill="#0f172a">BAR #${String(b.bar_no).padStart(2, "0")}</text>`);
+    svgLines.push(`  <rect x="${fmtPy(barX0, 1)}" y="${yTop}" width="${fmtPy(barW, 1)}" height="28" fill="#f1f5f9" stroke="#334155" stroke-width="1"/>`);
+    let curMm = 0.0;
+    b.cuts.forEach((c, cIdx) => {
+      const cx = barX0 + (curMm / stockLen) * barW;
+      const cw = Math.max(1.0, (c.length_mm / stockLen) * barW);
+      const col = palette[cIdx % palette.length];
+      svgLines.push(`  <rect x="${fmtPy(cx, 2)}" y="${yTop + 1}" width="${fmtPy(cw, 2)}" height="26" fill="${col}" stroke="#ffffff" stroke-width="0.8"/>`);
+      if (cw >= 42.0) {
+        svgLines.push(`  <text x="${fmtPy(cx + 0.5 * cw, 2)}" y="${yTop + 18}" text-anchor="middle" font-family="monospace" font-size="10" fill="#ffffff">${fmtPy(c.length_mm, 0)}</text>`);
+      }
+      curMm += c.length_mm;
+      if (cIdx < b.cuts.length - 1 && kerf > 0.0) {
+        const kx = barX0 + (curMm / stockLen) * barW;
+        const kw = Math.max(0.8, (kerf / stockLen) * barW);
+        svgLines.push(`  <rect x="${fmtPy(kx, 2)}" y="${yTop + 1}" width="${fmtPy(kw, 2)}" height="26" fill="#0f172a"/>`);
+        curMm += kerf;
+      }
+    });
+    const remMm = b.remnant_mm;
+    if (remMm > 0.5) {
+      const rx = barX0 + (curMm / stockLen) * barW;
+      const rw = Math.max(1.0, (remMm / stockLen) * barW);
+      const rcol = b.reusable_offcut ? "#16a34a" : "#94a3b8";
+      svgLines.push(`  <rect x="${fmtPy(rx, 2)}" y="${yTop + 1}" width="${fmtPy(rw, 2)}" height="26" fill="${rcol}" opacity="0.85"/>`);
+      if (rw >= 36.0) {
+        svgLines.push(`  <text x="${fmtPy(rx + 0.5 * rw, 2)}" y="${yTop + 18}" text-anchor="middle" font-family="monospace" font-size="10" fill="#ffffff">${fmtPy(remMm, 0)}</text>`);
+      }
+    }
+    svgLines.push(`  <text x="992" y="${yTop + 18}" font-family="monospace" font-size="11" fill="#334155">Rem ${fmtPy(remMm, 0)}mm (${b.reusable_offcut ? "KEEP" : "SCRAP"})</text>`);
+  });
+  svgLines.push("</svg>");
+
   return {
     stock_length_mm: roundPy(stockLen, 2),
     kerf_mm: roundPy(kerf, 2),
@@ -283,6 +327,7 @@ export function optimizeCuttingStock1d(
     warnings,
     bars: barsOut,
     csv_text: csvRows.join("\n") + "\n",
+    svg_text: svgLines.join("\n") + "\n",
   };
 }
 
@@ -483,6 +528,7 @@ export function generateCncDrillingGcode({
   program_no = 1001,
   optimize_path = true,
   strict_5alloy_mode = false,
+  enable_multi_op = true,
 }) {
   if (!Array.isArray(holes) || holes.length === 0) {
     throw new Error("holes must be a non-empty list of {x, y, d}.");
@@ -550,14 +596,20 @@ export function generateCncDrillingGcode({
     }
   }
 
-  const matParams = {
-    Copper: [1400.0, 160.0],
-    "20#": [900.0, 110.0],
-    "09CrCuSb": [900.0, 110.0],
-    "304": [520.0, 65.0],
-    "316L": [520.0, 65.0],
+  const vcFrTable = {
+    Copper: [38.0, 0.16],
+    "20#": [26.0, 0.14],
+    "09CrCuSb": [20.0, 0.11],
+    "304": [14.0, 0.09],
+    "316L": [14.0, 0.09],
   };
-  const [baseS, baseF] = matParams[mat];
+  const [vcMMin, frMmRev] = vcFrTable[mat];
+  const calcSf = (diaMm, scaleV = 1.0, scaleF = 1.0) => {
+    const sRaw = (1000.0 * vcMMin * scaleV) / (Math.PI * diaMm);
+    const sRpm = Math.round(roundPy(Math.max(350.0, Math.min(3000.0, sRaw)), 0));
+    const fMm = Math.round(roundPy(Math.max(35.0, Math.min(480.0, sRpm * frMmRev * scaleF)), 0));
+    return [sRpm, fMm];
+  };
 
   const groups = new Map();
   for (const [hx, hy, hd] of normHoles) {
@@ -570,88 +622,197 @@ export function generateCncDrillingGcode({
   const rPlane = 3.0;
   const zDepth = -(thk + 4.0);
 
-  const lines = [
-    "%",
-    `O${String(prog).padStart(4, "0")} (OPENHX-STUDIO CNC DRILLING - MAT=${mat} THK=${fmtPy(thk, 1)}MM)`,
-    "G90 G21 G17 G40 G49 G80",
-  ];
-
   let totalUnopt = 0.0;
   let totalOpt = 0.0;
   let totalFeedTimeMin = 0.0;
   const orderedAll = [];
   const toolSummaries = [];
-
+  const bodyLines = [];
   const sortedDias = [...groups.keys()].sort((a, b) => a - b);
-  sortedDias.forEach((dGrp, idx) => {
-    const tIdx = idx + 1;
-    const pts = groups.get(dGrp);
-    let [order, unoptD, optD] = nn2OptPath(pts);
-    if (!optimize_path) {
-      order = pts.map((_, k) => k);
-      optD = unoptD;
+
+  if (enable_multi_op) {
+    const groupOrders = [];
+    const allPtsFlat = [];
+    for (const dGrp of sortedDias) {
+      const pts = groups.get(dGrp);
+      let [order, unoptD, optD] = nn2OptPath(pts);
+      if (!optimize_path) {
+        order = pts.map((_, k) => k);
+        optD = unoptD;
+      }
+      totalUnopt += unoptD;
+      totalOpt += optD;
+      groupOrders.push([dGrp, pts, order]);
+      for (const oI of order) allPtsFlat.push(pts[oI]);
     }
 
-    const sRpm = Math.round(roundPy(Math.max(180.0, Math.min(2800.0, baseS * (20.0 / dGrp))), 0));
-    const fMmMin = Math.round(roundPy(Math.max(35.0, Math.min(320.0, baseF * Math.sqrt(20.0 / dGrp))), 0));
-    const cycleCode = thk <= 1.5 * dGrp ? "G81" : "G83";
-    const qPeck = roundPy(Math.min(6.0, Math.max(2.0, 0.5 * dGrp)), 2);
-
-    totalUnopt += unoptD;
-    totalOpt += optD;
-    const strokePerHole = rPlane - zDepth;
-    totalFeedTimeMin += (pts.length * strokePerHole) / fMmMin;
-
-    const tTag = `T${String(tIdx).padStart(2, "0")}`;
-    const hTag = `H${String(tIdx).padStart(2, "0")}`;
-    lines.push(`${tTag} M06 (DRILL D=${fmtPy(dGrp, 2)}MM)`);
-    lines.push("G54 G00 X0.000 Y0.000");
-    lines.push(`G43 Z${fmtNc(zSafe, 3)} ${hTag} M03 S${sRpm} M08`);
-
-    const firstPt = pts[order[0]];
-    if (cycleCode === "G83") {
-      lines.push(
-        `G98 G83 X${fmtNc(firstPt[0], 3)} Y${fmtNc(firstPt[1], 3)} ` +
-        `Z${fmtNc(zDepth, 3)} R${fmtNc(rPlane, 3)} Q${fmtNc(qPeck, 2)} F${fMmMin}`
-      );
-    } else {
-      lines.push(
-        `G98 G81 X${fmtNc(firstPt[0], 3)} Y${fmtNc(firstPt[1], 3)} ` +
-        `Z${fmtNc(zDepth, 3)} R${fmtNc(rPlane, 3)} F${fMmMin}`
-      );
+    const [sSpot, fSpot] = calcSf(10.0, 1.0, 0.8);
+    const zSpot = -2.5;
+    bodyLines.push("T01 M06 (SPOT CENTER DRILL D=10.00MM)");
+    bodyLines.push("G54 G00 X0.000 Y0.000");
+    bodyLines.push(`G43 Z${fmtNc(zSafe, 3)} H01 M03 S${sSpot} M08`);
+    bodyLines.push(`G98 G81 X${fmtNc(allPtsFlat[0][0], 3)} Y${fmtNc(allPtsFlat[0][1], 3)} Z${fmtNc(zSpot, 3)} R${fmtNc(rPlane, 3)} F${fSpot}`);
+    for (let k = 1; k < allPtsFlat.length; k++) {
+      bodyLines.push(`X${fmtNc(allPtsFlat[k][0], 3)} Y${fmtNc(allPtsFlat[k][1], 3)}`);
     }
-    orderedAll.push({ x: normZero(firstPt[0]), y: normZero(firstPt[1]), d: dGrp });
-
-    for (let k = 1; k < order.length; k++) {
-      const pt = pts[order[k]];
-      lines.push(`X${fmtNc(pt[0], 3)} Y${fmtNc(pt[1], 3)}`);
-      orderedAll.push({ x: normZero(pt[0]), y: normZero(pt[1]), d: dGrp });
-    }
-
-    lines.push("G80");
-    lines.push(`G00 Z${fmtNc(zSafe, 3)} M09`);
+    bodyLines.push("G80");
+    bodyLines.push(`G00 Z${fmtNc(zSafe, 3)} M09`);
+    totalFeedTimeMin += (allPtsFlat.length * (rPlane - zSpot)) / fSpot;
     toolSummaries.push({
-      tool: tTag,
-      hole_dia_mm: dGrp,
-      hole_count: pts.length,
-      cycle: cycleCode,
-      spindle_rpm: sRpm,
-      feed_mm_min: fMmMin,
-      peck_q_mm: cycleCode === "G83" ? qPeck : 0.0,
+      tool: "T01",
+      operation: "SPOT_DRILL",
+      hole_dia_mm: 10.0,
+      hole_count: allPtsFlat.length,
+      cycle: "G81",
+      spindle_rpm: sSpot,
+      feed_mm_min: fSpot,
+      peck_q_mm: 0.0,
     });
-  });
 
-  lines.push("M05", "M30", "%");
+    groupOrders.forEach(([dGrp, pts, order], idx) => {
+      const tIdx = idx + 2;
+      const [sRpm, fMmMin] = calcSf(dGrp);
+      const qPeck = roundPy(Math.min(6.0, Math.max(2.0, 0.5 * dGrp)), 2);
+      const tTag = `T${String(tIdx).padStart(2, "0")}`;
+      const hTag = `H${String(tIdx).padStart(2, "0")}`;
+      bodyLines.push(`${tTag} M06 (TWIST DRILL D=${fmtPy(dGrp, 2)}MM)`);
+      bodyLines.push("G54 G00 X0.000 Y0.000");
+      bodyLines.push(`G43 Z${fmtNc(zSafe, 3)} ${hTag} M03 S${sRpm} M08`);
+      const firstPt = pts[order[0]];
+      bodyLines.push(`G98 G83 X${fmtNc(firstPt[0], 3)} Y${fmtNc(firstPt[1], 3)} Z${fmtNc(zDepth, 3)} R${fmtNc(rPlane, 3)} Q${fmtNc(qPeck, 2)} F${fMmMin}`);
+      orderedAll.push({ x: normZero(firstPt[0]), y: normZero(firstPt[1]), d: dGrp });
+      for (let k = 1; k < order.length; k++) {
+        const pt = pts[order[k]];
+        bodyLines.push(`X${fmtNc(pt[0], 3)} Y${fmtNc(pt[1], 3)}`);
+        orderedAll.push({ x: normZero(pt[0]), y: normZero(pt[1]), d: dGrp });
+      }
+      bodyLines.push("G80");
+      bodyLines.push(`G00 Z${fmtNc(zSafe, 3)} M09`);
+      totalFeedTimeMin += (pts.length * (rPlane - zDepth)) / fMmMin;
+      toolSummaries.push({
+        tool: tTag,
+        operation: "PECK_DRILL",
+        hole_dia_mm: dGrp,
+        hole_count: pts.length,
+        cycle: "G83",
+        spindle_rpm: sRpm,
+        feed_mm_min: fMmMin,
+        peck_q_mm: qPeck,
+      });
+    });
+
+    const tChIdx = groupOrders.length + 2;
+    const dCh = Math.max(12.0, roundPy(Math.max(...sortedDias) + 2.0, 2));
+    const [sCh, fCh] = calcSf(dCh, 0.6, 0.75);
+    const zCh = -1.5;
+    const tChTag = `T${String(tChIdx).padStart(2, "0")}`;
+    const hChTag = `H${String(tChIdx).padStart(2, "0")}`;
+    bodyLines.push(`${tChTag} M06 (CHAMFER/REAM D=${fmtPy(dCh, 2)}MM)`);
+    bodyLines.push("G54 G00 X0.000 Y0.000");
+    bodyLines.push(`G43 Z${fmtNc(zSafe, 3)} ${hChTag} M03 S${sCh} M08`);
+    bodyLines.push(`G98 G82 X${fmtNc(allPtsFlat[0][0], 3)} Y${fmtNc(allPtsFlat[0][1], 3)} Z${fmtNc(zCh, 3)} R${fmtNc(rPlane, 3)} P200 F${fCh}`);
+    for (let k = 1; k < allPtsFlat.length; k++) {
+      bodyLines.push(`X${fmtNc(allPtsFlat[k][0], 3)} Y${fmtNc(allPtsFlat[k][1], 3)}`);
+    }
+    bodyLines.push("G80");
+    bodyLines.push(`G00 Z${fmtNc(zSafe, 3)} M09`);
+    totalFeedTimeMin += (allPtsFlat.length * (rPlane - zCh)) / fCh + allPtsFlat.length * (0.2 / 60.0);
+    toolSummaries.push({
+      tool: tChTag,
+      operation: "CHAMFER_REAM",
+      hole_dia_mm: dCh,
+      hole_count: allPtsFlat.length,
+      cycle: "G82",
+      spindle_rpm: sCh,
+      feed_mm_min: fCh,
+      peck_q_mm: 0.0,
+    });
+  } else {
+    sortedDias.forEach((dGrp, idx) => {
+      const tIdx = idx + 1;
+      const pts = groups.get(dGrp);
+      let [order, unoptD, optD] = nn2OptPath(pts);
+      if (!optimize_path) {
+        order = pts.map((_, k) => k);
+        optD = unoptD;
+      }
+
+      const [sRpm, fMmMin] = calcSf(dGrp);
+      const cycleCode = thk <= 1.5 * dGrp ? "G81" : "G83";
+      const qPeck = roundPy(Math.min(6.0, Math.max(2.0, 0.5 * dGrp)), 2);
+
+      totalUnopt += unoptD;
+      totalOpt += optD;
+      const strokePerHole = rPlane - zDepth;
+      totalFeedTimeMin += (pts.length * strokePerHole) / fMmMin;
+
+      const tTag = `T${String(tIdx).padStart(2, "0")}`;
+      const hTag = `H${String(tIdx).padStart(2, "0")}`;
+      bodyLines.push(`${tTag} M06 (DRILL D=${fmtPy(dGrp, 2)}MM)`);
+      bodyLines.push("G54 G00 X0.000 Y0.000");
+      bodyLines.push(`G43 Z${fmtNc(zSafe, 3)} ${hTag} M03 S${sRpm} M08`);
+
+      const firstPt = pts[order[0]];
+      if (cycleCode === "G83") {
+        bodyLines.push(
+          `G98 G83 X${fmtNc(firstPt[0], 3)} Y${fmtNc(firstPt[1], 3)} ` +
+          `Z${fmtNc(zDepth, 3)} R${fmtNc(rPlane, 3)} Q${fmtNc(qPeck, 2)} F${fMmMin}`
+        );
+      } else {
+        bodyLines.push(
+          `G98 G81 X${fmtNc(firstPt[0], 3)} Y${fmtNc(firstPt[1], 3)} ` +
+          `Z${fmtNc(zDepth, 3)} R${fmtNc(rPlane, 3)} F${fMmMin}`
+        );
+      }
+      orderedAll.push({ x: normZero(firstPt[0]), y: normZero(firstPt[1]), d: dGrp });
+
+      for (let k = 1; k < order.length; k++) {
+        const pt = pts[order[k]];
+        bodyLines.push(`X${fmtNc(pt[0], 3)} Y${fmtNc(pt[1], 3)}`);
+        orderedAll.push({ x: normZero(pt[0]), y: normZero(pt[1]), d: dGrp });
+      }
+
+      bodyLines.push("G80");
+      bodyLines.push(`G00 Z${fmtNc(zSafe, 3)} M09`);
+      toolSummaries.push({
+        tool: tTag,
+        operation: "DRILL",
+        hole_dia_mm: dGrp,
+        hole_count: pts.length,
+        cycle: cycleCode,
+        spindle_rpm: sRpm,
+        feed_mm_min: fMmMin,
+        peck_q_mm: cycleCode === "G83" ? qPeck : 0.0,
+      });
+    });
+  }
+
   const savedPct = totalUnopt > 1e-9 ? roundPy(((totalUnopt - totalOpt) / totalUnopt) * 100.0, 2) : 0.0;
-  const rapidTimeMin = totalOpt / 10000.0;
-  const dwellRetractMin = nH * 0.025;
+  const rapidTimeMin = (totalOpt * (enable_multi_op ? 3.0 : 1.0)) / 10000.0;
+  const dwellRetractMin = nH * (enable_multi_op ? 0.045 : 0.025);
   const cycleMin = roundPy(rapidTimeMin + totalFeedTimeMin + dwellRetractMin, 2);
+
+  const toolListStr = toolSummaries.map((t) => `${t.tool}=${t.operation}_D${fmtPy(t.hole_dia_mm, 1)}_${t.cycle}`).join(", ");
+  const lines = [
+    "%",
+    `O${String(prog).padStart(4, "0")} (OPENHX-STUDIO CNC DRILLING - MAT=${mat} THK=${fmtPy(thk, 1)}MM)`,
+    `(TOOL LIST: ${toolListStr})`,
+    `(EST_CYCLE_TIME_MIN=${fmtPy(cycleMin, 2)})`,
+    "G90 G21 G17 G40 G49 G80",
+    ...bodyLines,
+    "M05",
+    "G28 G91 Z0",
+    "G90",
+    "M30",
+    "%",
+  ];
 
   return {
     program_no: prog,
     material: mat,
     plate_thickness_mm: roundPy(thk, 2),
     hole_count: nH,
+    multi_op: enable_multi_op,
     z_safe_mm: zSafe,
     r_plane_mm: rPlane,
     z_depth_mm: roundPy(zDepth, 3),
@@ -671,7 +832,7 @@ export function generateCncDrillingGcode({
 export function parseAndValidateGcode(gcodeText, expectedHoles = null) {
   const errors = [];
   if (!gcodeText || /[^\x00-\x7F]/.test(gcodeText)) {
-    return { valid: false, errors: ["G-Code must be non-empty ASCII."], holes_parsed: 0, coords: [] };
+    return { valid: false, errors: ["G-Code must be non-empty ASCII."], holes_parsed: 0, total_cycle_hits: 0, tools: [], est_cycle_time_min: 0.0, coords: [] };
   }
   if (gcodeText.includes("-0.000") || gcodeText.includes("NaN") || gcodeText.includes("Infinity")) {
     errors.push("Forbidden -0.000 or NaN/Infinity token found in G-Code.");
@@ -685,15 +846,24 @@ export function parseAndValidateGcode(gcodeText, expectedHoles = null) {
   if (!lines.some((l) => l.includes("G90") && l.includes("G21"))) errors.push("Missing G90 G21 metric absolute mode header.");
   if (!lines.some((l) => l.includes("M30"))) errors.push("Missing M30 program end.");
 
+  let estCycleTimeMin = 0.0;
+  const mEst = gcodeText.match(/EST_CYCLE_TIME_MIN=([\d.]+)/);
+  if (mEst) estCycleTimeMin = Number(mEst[1]);
+
   let inCycle = false;
   let cycleCount = 0;
   let g80Count = 0;
-  const coords = [];
+  const toolsSeen = [];
+  const allHits = [];
+  const uniqueCoords = [];
+  const seenKeys = new Set();
 
   for (const ln of lines) {
     const codePart = ln.replace(/\(.*?\)/g, "").trim();
     if (!codePart) continue;
-    if (codePart.includes("G83") || codePart.includes("G81")) {
+    const mTool = codePart.match(/\b(T\d{2})\b/);
+    if (mTool && !toolsSeen.includes(mTool[1])) toolsSeen.push(mTool[1]);
+    if (codePart.includes("G83") || codePart.includes("G82") || codePart.includes("G81")) {
       inCycle = true;
       cycleCount++;
     } else if (codePart.includes("G80")) {
@@ -704,21 +874,29 @@ export function parseAndValidateGcode(gcodeText, expectedHoles = null) {
     if (inCycle) {
       const mx = codePart.match(/X([-+]?\d+(?:\.\d+)?)/);
       const my = codePart.match(/Y([-+]?\d+(?:\.\d+)?)/);
-      if (mx && my) coords.push([Number(mx[1]), Number(my[1])]);
+      if (mx && my) {
+        const pt = [Number(mx[1]), Number(my[1])];
+        allHits.push(pt);
+        const key = `${roundPy(pt[0], 3)},${roundPy(pt[1], 3)}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          uniqueCoords.push(pt);
+        }
+      }
     }
   }
 
-  if (cycleCount === 0) errors.push("No G83/G81 drilling cycle found.");
+  if (cycleCount === 0) errors.push("No G81/G82/G83 drilling cycle found.");
   if (g80Count < cycleCount) errors.push("Unclosed drilling cycle (missing G80 cancel).");
 
   if (expectedHoles !== null && expectedHoles !== undefined) {
-    if (coords.length !== expectedHoles.length) {
-      errors.push(`Parsed hole count ${coords.length} != expected ${expectedHoles.length}.`);
+    if (uniqueCoords.length !== expectedHoles.length) {
+      errors.push(`Parsed unique hole count ${uniqueCoords.length} != expected ${expectedHoles.length}.`);
     } else {
       const expPts = expectedHoles.map((h) => [Number(h.x ?? h.x_mm), Number(h.y ?? h.y_mm)]);
       const used = new Array(expPts.length).fill(false);
       let unmatched = 0;
-      for (const [cx, cy] of coords) {
+      for (const [cx, cy] of uniqueCoords) {
         let hit = -1;
         for (let idx = 0; idx < expPts.length; idx++) {
           if (!used[idx] && Math.hypot(cx - expPts[idx][0], cy - expPts[idx][1]) < 0.01) {
@@ -736,9 +914,12 @@ export function parseAndValidateGcode(gcodeText, expectedHoles = null) {
   return {
     valid: errors.length === 0,
     errors,
-    holes_parsed: coords.length,
+    holes_parsed: uniqueCoords.length,
+    total_cycle_hits: allHits.length,
     cycle_count: cycleCount,
-    coords: coords.map(([x, y]) => ({ x, y })),
+    tools: toolsSeen,
+    est_cycle_time_min: estCycleTimeMin,
+    coords: uniqueCoords.map(([x, y]) => ({ x, y })),
   };
 }
 
@@ -899,5 +1080,199 @@ export function generateCaliperGaugeCard(equipmentType = "coil", specs = null) {
     trap_warnings: trapWarnings,
     inspection_claim: "按合同约定",
     card_text: lines.join("\n") + "\n",
+  };
+}
+
+export function generateSkipWeldingPlan(holes, passCount = 1, interpassMaxC = 150.0, ringCount = 2) {
+  if (!Array.isArray(holes) || holes.length === 0) throw new Error("holes must be a non-empty list of {x, y, d}.");
+  const nPass = posInt(passCount, "pass_count", 1);
+  const nRing = posInt(ringCount, "ring_count", 1);
+  const tInter = finiteFloat(interpassMaxC, "interpass_max_c", 0.0, false);
+
+  const pts = holes.map((h, idx) => [
+    finiteFloat(h.x !== undefined ? h.x : h.x_mm, `holes[${idx}].x`),
+    finiteFloat(h.y !== undefined ? h.y : h.y_mm, `holes[${idx}].y`),
+    finiteFloat((h.d !== undefined ? h.d : (h.d_mm !== undefined ? h.d_mm : 19.0)), `holes[${idx}].d`, 0.0, false),
+  ]);
+
+  const cx = pts.reduce((a, p) => a + p[0], 0.0) / pts.length;
+  const cy = pts.reduce((a, p) => a + p[1], 0.0) / pts.length;
+  const radii = pts.map(([hx, hy]) => Math.hypot(hx - cx, hy - cy));
+  const rMax = Math.max(...radii, 1e-6);
+
+  const quadOrder = ["Q1", "Q3", "Q2", "Q4"];
+  const buckets = new Map();
+  const quadCounts = { Q1: 0, Q3: 0, Q2: 0, Q4: 0 };
+
+  pts.forEach(([hx, hy, hd], idx) => {
+    const rad = radii[idx];
+    const dx = hx - cx;
+    const dy = hy - cy;
+    let q = "Q4";
+    if (dx >= -1e-9 && dy >= -1e-9) q = "Q1";
+    else if (dx < -1e-9 && dy < -1e-9) q = "Q3";
+    else if (dx < -1e-9 && dy >= -1e-9) q = "Q2";
+    quadCounts[q]++;
+    const ringIdx = Math.min(nRing - 1, Math.max(0, Math.floor((1.0 - Math.min(1.0, rad / rMax)) * nRing)));
+    const ang = Math.atan2(dy, dx);
+    const bKey = `${ringIdx}:${q}`;
+    if (!buckets.has(bKey)) buckets.set(bKey, []);
+    buckets.get(bKey).push([hx, hy, hd, rad, ang]);
+  });
+
+  for (const list of buckets.values()) {
+    list.sort((a, b) => (b[3] - a[3]) || (a[4] - b[4]));
+  }
+
+  const orderedPts = [];
+  for (let ringIdx = 0; ringIdx < nRing; ringIdx++) {
+    const ringBuckets = {};
+    for (const q of quadOrder) ringBuckets[q] = [...(buckets.get(`${ringIdx}:${q}`) || [])];
+    while (quadOrder.some((q) => ringBuckets[q].length > 0)) {
+      for (const q of quadOrder) {
+        if (ringBuckets[q].length > 0) {
+          const [hx, hy, hd] = ringBuckets[q].shift();
+          orderedPts.push([ringIdx + 1, q, hx, hy, hd]);
+        }
+      }
+    }
+  }
+
+  const sequence = [];
+  let stepNo = 0;
+  let prevXy = null;
+  const jumps = [];
+  for (let pNo = 1; pNo <= nPass; pNo++) {
+    for (const [ringNo, q, hx, hy, hd] of orderedPts) {
+      stepNo++;
+      const jDist = prevXy ? roundPy(Math.hypot(hx - prevXy[0], hy - prevXy[1]), 2) : 0.0;
+      if (prevXy) jumps.push(jDist);
+      sequence.push({
+        step: stepNo,
+        pass_no: pNo,
+        ring: ringNo,
+        quadrant: q,
+        x_mm: roundPy(hx, 3),
+        y_mm: roundPy(hy, 3),
+        d_mm: roundPy(hd, 2),
+        jump_from_prev_mm: jDist,
+      });
+      prevXy = [hx, hy];
+    }
+  }
+
+  const avgJump = jumps.length ? roundPy(jumps.reduce((a, b) => a + b, 0.0) / jumps.length, 2) : 0.0;
+  const minJump = jumps.length ? roundPy(Math.min(...jumps), 2) : 0.0;
+
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 100.0);
+  const scale = (760.0 - 160.0) / (span + 0.32 * span);
+  const tx = (x) => 380.0 + (x - cx) * scale;
+  const ty = (y) => 380.0 - (y - cy) * scale;
+  const qColors = { Q1: "#2563eb", Q3: "#dc2626", Q2: "#059669", Q4: "#d97706" };
+
+  const svgLines = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 790" width="760" height="790">',
+    '  <rect width="100%" height="100%" fill="#ffffff"/>',
+    `  <text x="24" y="34" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">SYMMETRIC SKIP-WELD PLAN (Q1-&gt;Q3-&gt;Q2-&gt;Q4) | JOINTS=${pts.length} PASSES=${nPass}</text>`,
+    `  <text x="24" y="56" font-family="monospace" font-size="12" fill="#475569">Interpass Max: ${fmtPy(tInter, 0)}C | Avg Jump: ${fmtPy(avgJump, 1)}mm | Q1:${quadCounts.Q1} Q3:${quadCounts.Q3} Q2:${quadCounts.Q2} Q4:${quadCounts.Q4}</text>`,
+    `  <circle cx="380.0" cy="380.0" r="${fmtPy((rMax + 20.0) * scale, 1)}" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>`,
+    '  <line x1="70" y1="380" x2="690" y2="380" stroke="#cbd5e1" stroke-dasharray="6,4" stroke-width="1"/>',
+    '  <line x1="380" y1="80" x2="380" y2="680" stroke="#cbd5e1" stroke-dasharray="6,4" stroke-width="1"/>',
+  ];
+  const firstPass = sequence.filter((s) => s.pass_no === 1);
+  for (let i = 0; i < firstPass.length - 1; i++) {
+    const a = firstPass[i], b = firstPass[i + 1];
+    svgLines.push(`  <line x1="${fmtPy(tx(a.x_mm), 1)}" y1="${fmtPy(ty(a.y_mm), 1)}" x2="${fmtPy(tx(b.x_mm), 1)}" y2="${fmtPy(ty(b.y_mm), 1)}" stroke="#94a3b8" stroke-width="0.9" stroke-dasharray="3,3"/>`);
+  }
+  for (const item of firstPass) {
+    const px = tx(item.x_mm), py = ty(item.y_mm);
+    const pr = Math.max(4.5, Math.min(14.0, 0.5 * item.d_mm * scale));
+    const col = qColors[item.quadrant];
+    svgLines.push(`  <circle cx="${fmtPy(px, 1)}" cy="${fmtPy(py, 1)}" r="${fmtPy(pr, 1)}" fill="${col}" fill-opacity="0.22" stroke="${col}" stroke-width="1.4"/>`);
+    if (firstPass.length <= 80 || item.step <= 16) {
+      svgLines.push(`  <text x="${fmtPy(px, 1)}" y="${fmtPy(py + 3, 1)}" text-anchor="middle" font-family="monospace" font-size="8" fill="#0f172a">${item.step}</text>`);
+    }
+  }
+  svgLines.push(
+    '  <text x="640" y="105" font-family="monospace" font-size="12" fill="#2563eb">Q1 (+,+)</text>',
+    '  <text x="90" y="105" font-family="monospace" font-size="12" fill="#059669">Q2 (-,+)</text>',
+    '  <text x="90" y="665" font-family="monospace" font-size="12" fill="#dc2626">Q3 (-,-)</text>',
+    '  <text x="640" y="665" font-family="monospace" font-size="12" fill="#d97706">Q4 (+,-)</text>',
+    '  <text x="24" y="766" font-family="monospace" font-size="11" fill="#334155">SEQ: Diagonal Q1 -> Q3 -> Q2 -> Q4 outer-to-inner to minimize thermal distortion.</text>',
+    '</svg>'
+  );
+
+  return {
+    quadrant_order: quadOrder,
+    total_joints: pts.length,
+    pass_count: nPass,
+    ring_count: nRing,
+    interpass_max_c: roundPy(tInter, 1),
+    quadrant_counts: quadCounts,
+    min_jump_mm: minJump,
+    avg_jump_mm: avgJump,
+    sequence,
+    dxf_entities: firstPass.map((it) => ({
+      layer: "WELD_SEQ",
+      step: it.step,
+      quadrant: it.quadrant,
+      x_mm: it.x_mm,
+      y_mm: it.y_mm,
+      d_mm: it.d_mm,
+    })),
+    svg_text: svgLines.join("\n") + "\n",
+  };
+}
+
+export function generateWeighbridgeSheet({
+  theoretical_mass_kg,
+  measured_mass_kg = null,
+  tolerance_pct = 3.0,
+  equipment_tag = "HX-COIL-01",
+  spare_accessories_kg = 0.0,
+} = {}) {
+  const baseKg = finiteFloat(theoretical_mass_kg, "theoretical_mass_kg", 0.0, false);
+  const accKg = Math.max(0.0, Number(spare_accessories_kg ?? 0.0));
+  const targetKg = roundPy(baseKg + accKg, 2);
+  const tol = Math.max(0.5, Math.min(15.0, Number(tolerance_pct ?? 3.0)));
+  const lowerKg = roundPy(targetKg * (1.0 - tol / 100.0), 2);
+  const upperKg = roundPy(targetKg * (1.0 + tol / 100.0), 2);
+
+  let measuredVal = null;
+  let deltaKg = null;
+  let deltaPct = null;
+  let verdict = "PENDING_WEIGHBRIDGE";
+  let note = `Awaiting final dry weighbridge reading; valid pass window [${fmtPy(lowerKg, 2)}, ${fmtPy(upperKg, 2)}] kg (+/-${fmtPy(tol, 1)}%).`;
+  if (measured_mass_kg !== null && measured_mass_kg !== undefined) {
+    measuredVal = roundPy(finiteFloat(measured_mass_kg, "measured_mass_kg", 0.0, false), 2);
+    deltaKg = roundPy(measuredVal - targetKg, 2);
+    deltaPct = roundPy((deltaKg / targetKg) * 100.0, 2);
+    if (measuredVal < lowerKg) {
+      verdict = "UNDERWEIGHT_ALERT";
+      note = `Measured mass ${fmtPy(measuredVal, 2)} kg < -${fmtPy(tol, 1)}% limit (${fmtPy(lowerKg, 2)} kg): audit tube wall / missing rows or headers.`;
+    } else if (measuredVal > upperKg) {
+      verdict = "OVERWEIGHT_AUDIT";
+      note = `Measured mass ${fmtPy(measuredVal, 2)} kg > +${fmtPy(tol, 1)}% limit (${fmtPy(upperKg, 2)} kg): verify scale tare or unlogged heavy nozzles.`;
+    } else {
+      verdict = "PASS";
+      note = `Measured mass ${fmtPy(measuredVal, 2)} kg is within +/-${fmtPy(tol, 1)}% acceptance band [${fmtPy(lowerKg, 2)}, ${fmtPy(upperKg, 2)}] kg.`;
+    }
+  }
+
+  return {
+    equipment_tag: String(equipment_tag),
+    theoretical_mass_kg: roundPy(baseKg, 2),
+    spare_accessories_kg: roundPy(accKg, 2),
+    target_gross_kg: targetKg,
+    tolerance_pct: roundPy(tol, 2),
+    lower_limit_kg: lowerKg,
+    upper_limit_kg: upperKg,
+    measured_mass_kg: measuredVal,
+    delta_kg: deltaKg,
+    delta_pct: deltaPct,
+    verdict,
+    note,
   };
 }

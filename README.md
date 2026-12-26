@@ -93,7 +93,7 @@ OpenHX-Studio enforces a verified industrial alloy library with full temperature
 | 1. Procurement Quick-Start (Zero Technical Barrier) | 2. R&D Physics Sweep & Boundary Validation | 3. Workshop STEP B-Rep & CAM Pack |
 | :---: | :---: | :---: |
 | <img src="docs/assets/workbench_procurement.png" alt="Procurement Quick-Start Workbench" width="280" /> | <img src="docs/assets/workbench_rnd_sweep.png" alt="R&D Physics Sweep Workbench" width="280" /> | <img src="docs/assets/workbench_cnc_wps.png" alt="Workshop CAM & CNC Toolpath Workbench" width="280" /> |
-| 5-Alloy SSOT + one-click `Strict 5-Alloy Shop Mode`, 5 scenario presets, 4 traffic-light verdicts, 5-std flange caliper lookup, bare-core mass anti-downgrade audit, Web3Forms/MAZELU RFQ handoff & offline `.JSON`/`.TXT` export. | **Bell-Delaware**, **Kern**, **Gnielinski / Colebrook**, **Wang (2000) / Gray-Webb / Briggs-Young**, **TEMA / Pettigrew & Taylor FIV**, **ASME/GB** pre-check, 1D/2D sweeps & 14/14 live literature benchmarks. | Zero-dependency **ISO 10303-21 AP214 `.step`**, strict `AC1009` R12 `.dxf`, 2-manifold `.stl`, 6 m 1D cutting-stock nesting, `ER309L` WPS cards, NN+2-opt CNC `.nc` G-Code, pressure test & caliper gauge cards. |
+| 5-Alloy SSOT + one-click `Strict 5-Alloy Shop Mode`, 5 scenario presets, 4 traffic-light verdicts, 5-std flange caliper lookup, bare-core mass anti-downgrade audit, Web3Forms / MAZELU Heat Exchange RFQ handoff & offline `.JSON`/`.TXT` export. | **Bell-Delaware**, **Kern**, **Gnielinski / Colebrook**, **Wang (2000) / Gray-Webb / Briggs-Young**, **TEMA / Pettigrew & Taylor FIV**, **ASME/GB** pre-check, 1D/2D sweeps & 17/17 live literature benchmarks. | Zero-dependency **ISO 10303-21 AP214 `.step`**, strict `AC1009` R12 `.dxf`, 2-manifold `.stl`, 6 m 1D cutting-stock nesting, `ER309L` WPS cards, NN+2-opt CNC `.nc` G-Code, pressure test & caliper gauge cards. |
 
 - **Live Zero-CDN Web Workbench**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/)
 - **Repository Telemetry Ledger**: [https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html](https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html)
@@ -104,7 +104,7 @@ OpenHX-Studio enforces a verified industrial alloy library with full temperature
 ## Quickstart by Role
 
 ### 1. Zero-Install Browser Mode (Procurement & Field Inspection)
-Open [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (or serve `web/` over any local static HTTP server). Toggle **EN | 中文**, **SI | IP**, and **5-Alloy SSOT ↔ Strict 5-Alloy Shop Mode**, inspect the 4 traffic lights, run the **14-case Literature Benchmarks**, inspect **OCCT B-Rep & Section Cuts**, browse **7 Blender 4.5.3 Cycles OPTIX 1920x1080 cutaway WebP plates**, and download `.step`, `.dxf`, `.stl`, `.svg`, or handoff directly to the MAZELU RFQ Builder.
+Open [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (or serve `web/` over any local static HTTP server). Toggle **EN | 中文**, **SI | IP**, and **5-Alloy SSOT ↔ Strict 5-Alloy Shop Mode**, inspect the 4 traffic lights, run the **17-case Literature Benchmarks**, inspect **OCCT B-Rep & Section Cuts**, browse **7 Blender 4.5.3 Cycles OPTIX 1920x1080 cutaway WebP plates**, and download `.step`, `.dxf`, `.stl`, `.svg`, or handoff directly to the MAZELU Heat Exchange RFQ Builder.
 
 ### 2. CLI & Python API (R&D Engineers & Shop CAM)
 

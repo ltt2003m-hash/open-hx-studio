@@ -92,6 +92,33 @@ function roundPy(num, digits = 0) {
   return Math.round(scaled) / factor;
 }
 
+function buildFrame(zDir, xDir = null) {
+  const w = normVec(zDir);
+  let u = null;
+  if (xDir !== null && xDir !== undefined) {
+    const xr = normVec(xDir);
+    const dw = dot(xr, w);
+    const proj = [xr[0] - w[0] * dw, xr[1] - w[1] * dw, xr[2] - w[2] * dw];
+    if (Math.sqrt(proj[0] * proj[0] + proj[1] * proj[1] + proj[2] * proj[2]) > 1e-9) {
+      u = normVec(proj);
+    }
+  }
+  if (u === null) {
+    const ref = Math.abs(w[0]) < 0.9 ? [1.0, 0.0, 0.0] : [0.0, 1.0, 0.0];
+    u = normVec(cross(ref, w));
+  }
+  const v = normVec(cross(w, u));
+  return [u, v, w];
+}
+
+function localPt(origin, u, v, w, lx, ly, lz) {
+  return [
+    origin[0] + lx * u[0] + ly * v[0] + lz * w[0],
+    origin[1] + lx * u[1] + ly * v[1] + lz * w[1],
+    origin[2] + lx * u[2] + ly * v[2] + lz * w[2],
+  ];
+}
+
 class StepBuilder {
   /** ISO 10303-21 AP214 纯 JS 实体构建器（与 Python _StepBuilder 1:1 对齐）。 */
   constructor(productName, description) {
@@ -260,6 +287,276 @@ class StepBuilder {
     return this.addSolid(name, faces);
   }
 
+  addOrientedCylinderSolid(name, origin, axisDir, xDir, length, rOuter, holes = null) {
+    const [u, v, w] = buildFrame(axisDir, xDir);
+    const holeList = holes ? [...holes] : [];
+    const faces = [];
+
+    const pB0 = localPt(origin, u, v, w, rOuter, 0.0, 0.0);
+    const pB1 = localPt(origin, u, v, w, -rOuter, 0.0, 0.0);
+    const pT0 = localPt(origin, u, v, w, rOuter, 0.0, length);
+    const pT1 = localPt(origin, u, v, w, -rOuter, 0.0, length);
+
+    const vb0 = this.vertex(pB0);
+    const vb1 = this.vertex(pB1);
+    const vt0 = this.vertex(pT0);
+    const vt1 = this.vertex(pT1);
+
+    const cBot = origin;
+    const cTop = localPt(origin, u, v, w, 0.0, 0.0, length);
+    const cb1 = this.circleEdge(vb0, vb1, cBot, rOuter, w, u);
+    const cb2 = this.circleEdge(vb1, vb0, cBot, rOuter, w, u);
+    const ct1 = this.circleEdge(vt0, vt1, cTop, rOuter, w, u);
+    const ct2 = this.circleEdge(vt1, vt0, cTop, rOuter, w, u);
+    const ev0 = this.lineEdge(vb0, vt0, pB0, pT0);
+    const ev1 = this.lineEdge(vb1, vt1, pB1, pT1);
+
+    const cylOut = this.add(`CYLINDRICAL_SURFACE('',#${this.axis2(cBot, w, u)},${fmtReal(rOuter, 6)})`);
+    faces.push(this.advFace(this.orientedLoop([[cb1, true], [ev1, true], [ct1, false], [ev0, false]]), cylOut, true));
+    faces.push(this.advFace(this.orientedLoop([[cb2, true], [ev0, true], [ct2, false], [ev1, false]]), cylOut, true));
+
+    const topInnerLoops = [];
+    const botInnerLoops = [];
+    for (const [hx, hy, hr] of holeList) {
+      const hpB0 = localPt(origin, u, v, w, hx + hr, hy, 0.0);
+      const hpB1 = localPt(origin, u, v, w, hx - hr, hy, 0.0);
+      const hpT0 = localPt(origin, u, v, w, hx + hr, hy, length);
+      const hpT1 = localPt(origin, u, v, w, hx - hr, hy, length);
+      const hvb0 = this.vertex(hpB0);
+      const hvb1 = this.vertex(hpB1);
+      const hvt0 = this.vertex(hpT0);
+      const hvt1 = this.vertex(hpT1);
+
+      const hcB = localPt(origin, u, v, w, hx, hy, 0.0);
+      const hcT = localPt(origin, u, v, w, hx, hy, length);
+      const hcb1 = this.circleEdge(hvb0, hvb1, hcB, hr, w, u);
+      const hcb2 = this.circleEdge(hvb1, hvb0, hcB, hr, w, u);
+      const hct1 = this.circleEdge(hvt0, hvt1, hcT, hr, w, u);
+      const hct2 = this.circleEdge(hvt1, hvt0, hcT, hr, w, u);
+      const hev0 = this.lineEdge(hvb0, hvt0, hpB0, hpT0);
+      const hev1 = this.lineEdge(hvb1, hvt1, hpB1, hpT1);
+
+      const cylH = this.add(`CYLINDRICAL_SURFACE('',#${this.axis2(hcB, w, u)},${fmtReal(hr, 6)})`);
+      faces.push(this.advFace(this.orientedLoop([[hcb1, false], [hev0, true], [hct1, true], [hev1, false]]), cylH, false));
+      faces.push(this.advFace(this.orientedLoop([[hcb2, false], [hev1, true], [hct2, true], [hev0, false]]), cylH, false));
+      topInnerLoops.push(this.orientedLoop([[hct2, false], [hct1, false]]));
+      botInnerLoops.push(this.orientedLoop([[hcb1, true], [hcb2, true]]));
+    }
+
+    const plTop = this.add(`PLANE('',#${this.axis2(cTop, w, u)})`);
+    faces.push(this.advFace(this.orientedLoop([[ct1, true], [ct2, true]]), plTop, true, topInnerLoops));
+    const plBot = this.add(`PLANE('',#${this.axis2(cBot, [-w[0], -w[1], -w[2]], u)})`);
+    faces.push(this.advFace(this.orientedLoop([[cb2, false], [cb1, false]]), plBot, true, botInnerLoops));
+    return this.addSolid(name, faces);
+  }
+
+  _addSlotThroughFaces(origin, u, v, w, lz, sx, sy, halfStraight, rSlot, faces, topInnerLoops, botInnerLoops) {
+    const d = halfStraight;
+    const r = rSlot;
+    const pB = [
+      localPt(origin, u, v, w, sx + d, sy - r, 0.0),
+      localPt(origin, u, v, w, sx + d, sy + r, 0.0),
+      localPt(origin, u, v, w, sx - d, sy + r, 0.0),
+      localPt(origin, u, v, w, sx - d, sy - r, 0.0),
+    ];
+    const pT = [
+      localPt(origin, u, v, w, sx + d, sy - r, lz),
+      localPt(origin, u, v, w, sx + d, sy + r, lz),
+      localPt(origin, u, v, w, sx - d, sy + r, lz),
+      localPt(origin, u, v, w, sx - d, sy - r, lz),
+    ];
+    const vb = pB.map((p) => this.vertex(p));
+    const vt = pT.map((p) => this.vertex(p));
+    const ev = [0, 1, 2, 3].map((k) => this.lineEdge(vb[k], vt[k], pB[k], pT[k]));
+
+    const crB = localPt(origin, u, v, w, sx + d, sy, 0.0);
+    const crT = localPt(origin, u, v, w, sx + d, sy, lz);
+    const clB = localPt(origin, u, v, w, sx - d, sy, 0.0);
+    const clT = localPt(origin, u, v, w, sx - d, sy, lz);
+
+    const cbr = this.circleEdge(vb[0], vb[1], crB, r, w, u);
+    const ctr = this.circleEdge(vt[0], vt[1], crT, r, w, u);
+    const lbt = this.lineEdge(vb[1], vb[2], pB[1], pB[2]);
+    const ltt = this.lineEdge(vt[1], vt[2], pT[1], pT[2]);
+    const cbl = this.circleEdge(vb[2], vb[3], clB, r, w, u);
+    const ctl = this.circleEdge(vt[2], vt[3], clT, r, w, u);
+    const lbb = this.lineEdge(vb[3], vb[0], pB[3], pB[0]);
+    const ltb = this.lineEdge(vt[3], vt[0], pT[3], pT[0]);
+
+    const cylR = this.add(`CYLINDRICAL_SURFACE('',#${this.axis2(crB, w, u)},${fmtReal(r, 6)})`);
+    faces.push(this.advFace(this.orientedLoop([[cbr, false], [ev[0], true], [ctr, true], [ev[1], false]]), cylR, false));
+
+    const negV = [-v[0], -v[1], -v[2]];
+    const negU = [-u[0], -u[1], -u[2]];
+    const plUp = this.add(`PLANE('',#${this.axis2(pB[1], negV, negU)})`);
+    faces.push(this.advFace(this.orientedLoop([[lbt, false], [ev[1], true], [ltt, true], [ev[2], false]]), plUp, true));
+
+    const cylL = this.add(`CYLINDRICAL_SURFACE('',#${this.axis2(clB, w, u)},${fmtReal(r, 6)})`);
+    faces.push(this.advFace(this.orientedLoop([[cbl, false], [ev[2], true], [ctl, true], [ev[3], false]]), cylL, false));
+
+    const plDn = this.add(`PLANE('',#${this.axis2(pB[3], v, u)})`);
+    faces.push(this.advFace(this.orientedLoop([[lbb, false], [ev[3], true], [ltb, true], [ev[0], false]]), plDn, true));
+
+    topInnerLoops.push(this.orientedLoop([[ctr, false], [ltb, false], [ctl, false], [ltt, false]]));
+    botInnerLoops.push(this.orientedLoop([[cbr, true], [lbt, true], [cbl, true], [lbb, true]]));
+  }
+
+  addPerforatedPlateSolid(name, origin, xDir, zDir, lx, ly, lz, holes = null, slots = null) {
+    const [u, v, w] = buildFrame(zDir, xDir);
+    const pts = [
+      localPt(origin, u, v, w, 0.0, 0.0, 0.0),
+      localPt(origin, u, v, w, lx, 0.0, 0.0),
+      localPt(origin, u, v, w, lx, ly, 0.0),
+      localPt(origin, u, v, w, 0.0, ly, 0.0),
+      localPt(origin, u, v, w, 0.0, 0.0, lz),
+      localPt(origin, u, v, w, lx, 0.0, lz),
+      localPt(origin, u, v, w, lx, ly, lz),
+      localPt(origin, u, v, w, 0.0, ly, lz),
+    ];
+    const vs = pts.map((p) => this.vertex(p));
+    const edgePairs = [
+      [0, 1], [1, 2], [2, 3], [3, 0],
+      [4, 5], [5, 6], [6, 7], [7, 4],
+      [0, 4], [1, 5], [2, 6], [3, 7],
+    ];
+    const es = edgePairs.map(([a, b]) => this.lineEdge(vs[a], vs[b], pts[a], pts[b]));
+
+    const negU = [-u[0], -u[1], -u[2]];
+    const negV = [-v[0], -v[1], -v[2]];
+    const negW = [-w[0], -w[1], -w[2]];
+    const sideDefs = [
+      [pts[0], negV, u, [[es[0], true], [es[9], true], [es[4], false], [es[8], false]]],
+      [pts[2], v, negU, [[es[2], true], [es[11], true], [es[6], false], [es[10], false]]],
+      [pts[1], u, v, [[es[1], true], [es[10], true], [es[5], false], [es[9], false]]],
+      [pts[3], negU, negV, [[es[3], true], [es[8], true], [es[7], false], [es[11], false]]],
+    ];
+    const faces = [];
+    for (const [orig, nDir, xd, eloop] of sideDefs) {
+      const pl = this.add(`PLANE('',#${this.axis2(orig, nDir, xd)})`);
+      faces.push(this.advFace(this.orientedLoop(eloop), pl, true));
+    }
+
+    const topInner = [];
+    const botInner = [];
+    for (const [hx, hy, hr] of (holes || [])) {
+      const hb0 = localPt(origin, u, v, w, hx + hr, hy, 0.0);
+      const hb1 = localPt(origin, u, v, w, hx - hr, hy, 0.0);
+      const ht0 = localPt(origin, u, v, w, hx + hr, hy, lz);
+      const ht1 = localPt(origin, u, v, w, hx - hr, hy, lz);
+      const hvb0 = this.vertex(hb0), hvb1 = this.vertex(hb1), hvt0 = this.vertex(ht0), hvt1 = this.vertex(ht1);
+      const hcb = localPt(origin, u, v, w, hx, hy, 0.0);
+      const hct = localPt(origin, u, v, w, hx, hy, lz);
+      const hcb1 = this.circleEdge(hvb0, hvb1, hcb, hr, w, u);
+      const hcb2 = this.circleEdge(hvb1, hvb0, hcb, hr, w, u);
+      const hct1 = this.circleEdge(hvt0, hvt1, hct, hr, w, u);
+      const hct2 = this.circleEdge(hvt1, hvt0, hct, hr, w, u);
+      const hev0 = this.lineEdge(hvb0, hvt0, hb0, ht0);
+      const hev1 = this.lineEdge(hvb1, hvt1, hb1, ht1);
+      const cylH = this.add(`CYLINDRICAL_SURFACE('',#${this.axis2(hcb, w, u)},${fmtReal(hr, 6)})`);
+      faces.push(this.advFace(this.orientedLoop([[hcb1, false], [hev0, true], [hct1, true], [hev1, false]]), cylH, false));
+      faces.push(this.advFace(this.orientedLoop([[hcb2, false], [hev1, true], [hct2, true], [hev0, false]]), cylH, false));
+      topInner.push(this.orientedLoop([[hct2, false], [hct1, false]]));
+      botInner.push(this.orientedLoop([[hcb1, true], [hcb2, true]]));
+    }
+
+    for (const [sx, sy, dHalf, rSlot] of (slots || [])) {
+      this._addSlotThroughFaces(origin, u, v, w, lz, sx, sy, dHalf, rSlot, faces, topInner, botInner);
+    }
+
+    const plBot = this.add(`PLANE('',#${this.axis2(pts[0], negW, u)})`);
+    faces.push(this.advFace(this.orientedLoop([[es[3], false], [es[2], false], [es[1], false], [es[0], false]]), plBot, true, botInner));
+
+    const plTop = this.add(`PLANE('',#${this.axis2(pts[4], w, u)})`);
+    faces.push(this.advFace(this.orientedLoop([[es[4], true], [es[5], true], [es[6], true], [es[7], true]]), plTop, true, topInner));
+    return this.addSolid(name, faces);
+  }
+
+  addCChannelSolid(name, x0, x1, y0, y1, z0, z1, thk = 3.0, openUp = true, webSlots = null) {
+    let prof, webOuterIdx, webInnerIdx, webSlotOrigin, webU, webV, webW;
+    if (openUp) {
+      prof = [
+        [y0, z1],
+        [y0, z0],
+        [y1, z0],
+        [y1, z0 + thk],
+        [y0 + thk, z0 + thk],
+        [y0 + thk, z1 - thk],
+        [y1, z1 - thk],
+        [y1, z1],
+      ];
+      webOuterIdx = 0;
+      webInnerIdx = 4;
+      webSlotOrigin = [x0, y0, z1];
+      webU = [1.0, 0.0, 0.0];
+      webV = [0.0, 0.0, -1.0];
+      webW = [0.0, 1.0, 0.0];
+    } else {
+      prof = [
+        [y1, z0],
+        [y1, z1],
+        [y0, z1],
+        [y0, z1 - thk],
+        [y1 - thk, z1 - thk],
+        [y1 - thk, z0 + thk],
+        [y0, z0 + thk],
+        [y0, z0],
+      ];
+      webOuterIdx = 0;
+      webInnerIdx = 4;
+      webSlotOrigin = [x0, y1, z0];
+      webU = [1.0, 0.0, 0.0];
+      webV = [0.0, 0.0, 1.0];
+      webW = [0.0, -1.0, 0.0];
+    }
+
+    const nP = prof.length;
+    const ptsL = prof.map(([py, pz]) => [x0, py, pz]);
+    const ptsR = prof.map(([py, pz]) => [x1, py, pz]);
+    const vsL = ptsL.map((p) => this.vertex(p));
+    const vsR = ptsR.map((p) => this.vertex(p));
+
+    const eb = prof.map((_, i) => this.lineEdge(vsL[i], vsL[(i + 1) % nP], ptsL[i], ptsL[(i + 1) % nP]));
+    const et = prof.map((_, i) => this.lineEdge(vsR[i], vsR[(i + 1) % nP], ptsR[i], ptsR[(i + 1) % nP]));
+    const ex = prof.map((_, i) => this.lineEdge(vsL[i], vsR[i], ptsL[i], ptsR[i]));
+
+    const faces = [];
+    const webTopInners = [];
+    const webBotInners = [];
+    for (const [sxAbs, szAbs, dHalf, rSlot] of (webSlots || [])) {
+      const svLocal = openUp ? (z1 - szAbs) : (szAbs - z0);
+      this._addSlotThroughFaces(
+        webSlotOrigin, webU, webV, webW, thk,
+        sxAbs - x0, svLocal, dHalf, rSlot,
+        faces, webTopInners, webBotInners,
+      );
+    }
+
+    const plL = this.add(`PLANE('',#${this.axis2(ptsL[0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0])})`);
+    const capL = [];
+    for (let i = nP - 1; i >= 0; i--) capL.push([eb[i], false]);
+    faces.push(this.advFace(this.orientedLoop(capL), plL, true));
+
+    const plR = this.add(`PLANE('',#${this.axis2(ptsR[0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])})`);
+    const capR = [];
+    for (let i = 0; i < nP; i++) capR.push([et[i], true]);
+    faces.push(this.advFace(this.orientedLoop(capR), plR, true));
+
+    for (let i = 0; i < nP; i++) {
+      const inext = (i + 1) % nP;
+      const pA = ptsL[i], pB = ptsL[inext];
+      const dSeg = normVec(sub(pB, pA));
+      const nSide = cross(dSeg, [1.0, 0.0, 0.0]);
+      const plS = this.add(`PLANE('',#${this.axis2(pA, nSide, dSeg)})`);
+      const eloop = [[eb[i], true], [ex[inext], true], [et[i], false], [ex[i], false]];
+      let inners = null;
+      if (i === webOuterIdx && webBotInners.length) inners = webBotInners;
+      else if (i === webInnerIdx && webTopInners.length) inners = webTopInners;
+      faces.push(this.advFace(this.orientedLoop(eloop), plS, true, inners));
+    }
+
+    return this.addSolid(name, faces);
+  }
+
   build() {
     if (!this.solids.length) {
       throw new Error("STEP assembly must contain at least one MANIFOLD_SOLID_BREP.");
@@ -333,43 +630,275 @@ export function generateFlangeStep(record, thicknessMm = null, boreMm = null) {
 }
 
 /**
- * 生成翅片盘管多实体装配 B-Rep .step（芯体、左右集管、上下安装槽独立 CLOSED_SHELL）。
+ * 计算生产级多实体翅片盘管 B-Rep 装配布局与精确解析体积基准（零实体干涉）。
  */
-export function generateCoilStep(spec, flangeRecord = null) {
+export function computeCoilStepLayout(spec, flangeRecord = null) {
   const g = coilGeom(spec);
-  const { fl, fh, depth, headerW: hdrW } = g;
+  const { fl, fh, depth, headerW: hdrW, pt, od, fod } = g;
+  const rows = Math.round(g.rows);
 
-  const builder = new StepBuilder("open_hx_coil", "Parametric Finned-Tube Coil Assembly");
-  builder.addBoxSolid("Core_Envelope", 0.0, 0.0, 0.0, fl, fh, depth);
-  builder.addBoxSolid("Header_Left", -hdrW - 1.0, 10.0, 10.0, -1.0, fh - 10.0, depth - 10.0);
-  builder.addBoxSolid("Header_Right", fl + 1.0, 10.0, 10.0, fl + hdrW + 1.0, fh - 10.0, depth - 10.0);
-  builder.addBoxSolid("Channel_Top", 0.0, fh + 1.0, 0.0, fl, fh + 25.0, depth);
-  builder.addBoxSolid("Channel_Bottom", 0.0, -25.0, 0.0, fl, -1.0, depth);
+  let plateThk = Math.max(2.0, Math.min(10.0, Number(spec.side_plate_thk_mm ?? 4.0)));
+  if (fl <= 2.0 * plateThk + 20.0) {
+    plateThk = Math.max(2.0, (fl - 20.0) * 0.1);
+  }
 
+  const chH = Math.max(16.0, Math.min(40.0, Number(spec.channel_height_mm ?? 25.0)));
+  const chThk = Math.max(2.0, Math.min(5.0, Number(spec.channel_thk_mm ?? 3.0)));
+  const chGapY = 0.2;
+
+  const tubeWall = Math.max(1.0, Math.min(3.0, Number(spec.tube_wall_mm ?? Math.max(1.2, Math.min(2.5, od * 0.08)))));
+  const rTubeOut = 0.5 * od;
+  const rTubeIn = Math.max(1.0, rTubeOut - tubeWall);
+  const rPlateHole = rTubeOut + 0.3;
+
+  const rowPitchZ = pt * 0.86602540378;
+  const zSpan = Math.max(0.0, (rows - 1) * rowPitchZ);
+  const zStart = 0.5 * (depth - zSpan);
+  const edgeY = Math.max(rPlateHole + 6.0, Math.min(0.5 * fod + 8.0, 0.2 * fh));
+  const nPerRow = Math.max(2, Math.floor((fh - 2.0 * edgeY) / pt) + 1);
+  const ySpan = (nPerRow - 1) * pt;
+
+  const allTubes = [];
+  for (let r = 0; r < rows; r++) {
+    const zc = zStart + r * rowPitchZ;
+    if (zc - rPlateHole < 3.0 || zc + rPlateHole > depth - 3.0) continue;
+    const stagger = (r % 2 === 1 && rows > 1) ? 0.5 * pt : 0.0;
+    const yBase = 0.5 * (fh - ySpan) - 0.25 * pt * (rows > 1 ? 1.0 : 0.0) + stagger;
+    for (let j = 0; j < nPerRow; j++) {
+      const yc = yBase + j * pt;
+      if (rPlateHole + 4.0 <= yc && yc <= fh - rPlateHole - 4.0) {
+        allTubes.push([yc, zc]);
+      }
+    }
+  }
+  if (!allTubes.length) allTubes.push([0.5 * fh, 0.5 * depth]);
+
+  const max3dTubes = Math.max(4, Math.trunc(Number(spec.max_3d_tubes ?? 32)));
+  let selectedTubes;
+  if (allTubes.length <= max3dTubes) {
+    selectedTubes = [...allTubes];
+  } else {
+    const ysVals = allTubes.map((t) => t[0]);
+    const zsVals = allTubes.map((t) => t[1]);
+    const yMinT = Math.min(...ysVals), yMaxT = Math.max(...ysVals);
+    const zMinT = Math.min(...zsVals), zMaxT = Math.max(...zsVals);
+    const boundary = [];
+    const interior = [];
+    for (const t of allTubes) {
+      if (
+        Math.abs(t[0] - yMinT) < 1e-6 || Math.abs(t[0] - yMaxT) < 1e-6 ||
+        Math.abs(t[1] - zMinT) < 1e-6 || Math.abs(t[1] - zMaxT) < 1e-6
+      ) {
+        boundary.push(t);
+      } else {
+        interior.push(t);
+      }
+    }
+    selectedTubes = [];
+    if (boundary.length >= max3dTubes) {
+      const stepB = boundary.length / max3dTubes;
+      for (let k = 0; k < max3dTubes; k++) selectedTubes.push(boundary[Math.floor(k * stepB)]);
+    } else {
+      selectedTubes.push(...boundary);
+      const rem = max3dTubes - selectedTubes.length;
+      if (interior.length && rem > 0) {
+        const stepI = Math.max(1.0, interior.length / rem);
+        let idxF = 0.0;
+        while (selectedTubes.length < max3dTubes && Math.floor(idxF) < interior.length) {
+          selectedTubes.push(interior[Math.floor(idxF)]);
+          idxF += stepI;
+        }
+      }
+    }
+  }
+
+  const tubeX0 = -2.0;
+  const tubeX1 = fl + 2.0;
+  const tubeLen = tubeX1 - tubeX0;
+
+  const slotHalfD = 6.0;
+  const slotR = 5.0;
+  const zSlot = 0.5 * depth;
+  const slotXs = fl < 260.0 ? [0.25 * fl, 0.75 * fl] : [0.15 * fl, 0.38 * fl, 0.62 * fl, 0.85 * fl];
+  const webSlots = slotXs.map((sx) => [sx, zSlot, slotHalfD, slotR]);
+
+  let hdrR = Math.max(0.5 * hdrW, 35.0);
+  let rNozIn = Math.min(0.48 * hdrR, 20.0);
   if (flangeRecord !== null && flangeRecord !== undefined) {
-    const rIn = 0.5 * posFloat(flangeRecord.dn_mm, "dn_mm");
-    const rOut = 0.5 * posFloat(flangeRecord.od_mm, "od_mm");
+    const dnMm = posFloat(flangeRecord.dn_mm, "dn_mm");
+    rNozIn = 0.5 * dnMm;
+    hdrR = Math.max(hdrR, rNozIn + 6.0);
+  }
+  const hdrWall = Math.max(3.0, Math.min(6.0, hdrR * 0.14));
+  let hdrRIn = Math.max(4.0, hdrR - hdrWall);
+  let rNozOut = Math.min(hdrR - 1.0, rNozIn + Math.max(4.0, 0.1 * rNozIn));
+  if (rNozOut <= rNozIn + 1.0) {
+    hdrR = rNozIn + 6.0;
+    hdrRIn = Math.max(4.0, hdrR - hdrWall);
+    rNozOut = rNozIn + 4.5;
+  }
+
+  const hdrY0 = 8.0;
+  const hdrY1 = fh - 8.0;
+  const hdrLen = hdrY1 - hdrY0;
+  const cxHdrL = -hdrR - 4.0;
+  const cxHdrR = fl + hdrR + 4.0;
+  const czHdr = 0.5 * depth;
+
+  const handing = String(spec.handing ?? "LH").toUpperCase();
+  const cxNoz = handing === "RH" ? cxHdrR : cxHdrL;
+
+  let cyIn = 0.75 * fh;
+  let cyOut = 0.25 * fh;
+
+  let flangeSpec = null;
+  if (flangeRecord !== null && flangeRecord !== undefined) {
+    const rInF = 0.5 * posFloat(flangeRecord.dn_mm, "dn_mm");
+    const rOutF = 0.5 * posFloat(flangeRecord.od_mm, "od_mm");
     const rPcd = 0.5 * posFloat(flangeRecord.pcd_mm, "pcd_mm");
     const bCnt = posInt(flangeRecord.bolt_count, "bolt_count", 3);
     const rH = 0.5 * posFloat(flangeRecord.bolt_hole_mm, "bolt_hole_mm");
     const fThk = posFloat(flangeRecord.thickness_mm ?? 20.0, "thickness_mm");
-    const fHoles = [[0.0, 0.0, rIn]];
+    const fHoles = [[0.0, 0.0, rInF]];
     const minCh = rPcd * Math.sin(Math.PI / bCnt);
-    if (rIn + 0.5 < rPcd - rH && rPcd + rH < rOut - 0.5 && rH < minCh - 0.5) {
+    if (rInF + 0.5 < rPcd - rH && rPcd + rH < rOutF - 0.5 && rH < minCh - 0.5) {
       for (let i = 0; i < bCnt; i++) {
         const ang = 2.0 * Math.PI * (i + 0.5) / bCnt;
         fHoles.push([rPcd * Math.cos(ang), rPcd * Math.sin(ang), rH]);
       }
     }
-    const zF0 = -fThk - 5.0;
-    const zF1 = -5.0;
-    const cxNoz = -0.5 * hdrW - 1.0;
-    const cyIn = 0.75 * fh;
-    const cyOut = 0.25 * fh;
-    const fHolesIn = fHoles.map(([hx, hy, hr]) => [cxNoz + hx, cyIn + hy, hr]);
-    const fHolesOut = fHoles.map(([hx, hy, hr]) => [cxNoz + hx, cyOut + hy, hr]);
-    builder.addPerforatedCylinderSolid("Nozzle_Flange_In", cxNoz, cyIn, zF0, zF1, rOut, fHolesIn);
-    builder.addPerforatedCylinderSolid("Nozzle_Flange_Out", cxNoz, cyOut, zF0, zF1, rOut, fHolesOut);
+    if (cyIn - cyOut <= 2.0 * rOutF + 4.0) {
+      cyIn = Math.min(fh - rOutF - 10.0, Math.max(0.5 * fh + rOutF + 3.0, cyIn));
+      cyOut = Math.max(rOutF + 10.0, Math.min(0.5 * fh - rOutF - 3.0, cyOut));
+    }
+    flangeSpec = { rIn: rInF, rOut: rOutF, fThk, holes: fHoles };
+  }
+
+  const zNeckStart = czHdr - hdrR - 0.1;
+  const zNeckEnd = Math.min(-10.0, zNeckStart - Math.max(32.0, 0.5 * hdrR));
+  const neckLen = zNeckStart - zNeckEnd;
+
+  const plateArea = fh * depth - selectedTubes.length * Math.PI * (rPlateHole ** 2);
+  const volPlates = 2.0 * plateArea * plateThk;
+  const chArea = chH * depth - (chH - chThk) * (depth - 2.0 * chThk);
+  const slotArea = 4.0 * slotHalfD * slotR + Math.PI * (slotR ** 2);
+  const volChannels = 2.0 * (chArea * fl - webSlots.length * slotArea * chThk);
+  const volTubes = selectedTubes.length * Math.PI * (rTubeOut ** 2 - rTubeIn ** 2) * tubeLen;
+  const volHeaders = 2.0 * Math.PI * (hdrR ** 2 - hdrRIn ** 2) * hdrLen;
+  const volNecks = 2.0 * Math.PI * (rNozOut ** 2 - rNozIn ** 2) * neckLen;
+  let volFlanges = 0.0;
+  let solidCount = 2 + 2 + selectedTubes.length + 2 + 2;
+  if (flangeSpec !== null) {
+    let holeSum = 0.0;
+    for (const [, , hr] of flangeSpec.holes) holeSum += Math.PI * (hr ** 2);
+    volFlanges = 2.0 * (Math.PI * (flangeSpec.rOut ** 2) - holeSum) * flangeSpec.fThk;
+    solidCount += 2;
+  }
+
+  const zMinBbox = flangeSpec !== null ? (zNeckEnd - flangeSpec.fThk) : Math.min(0.0, zNeckEnd);
+  const zMaxBbox = Math.max(depth, czHdr + hdrR);
+  const xMinBbox = Math.min(cxHdrL - hdrR, flangeSpec !== null ? (cxNoz - flangeSpec.rOut) : (cxHdrL - hdrR));
+  const xMaxBbox = Math.max(cxHdrR + hdrR, flangeSpec !== null ? (cxNoz + flangeSpec.rOut) : (cxHdrR + hdrR));
+  const yMinBbox = -chH - chGapY;
+  const yMaxBbox = fh + chH + chGapY;
+
+  return {
+    fl, fh, depth, plateThk, chH, chThk, chGapY,
+    rTubeOut, rTubeIn, rPlateHole, tubeX0, tubeX1, tubeLen,
+    selectedTubes, totalDesignTubes: allTubes.length, webSlots,
+    hdrR, hdrRIn, hdrY0, hdrY1, hdrLen, cxHdrL, cxHdrR, czHdr,
+    cxNoz, cyIn, cyOut, rNozIn, rNozOut, neckLen, zNeckStart, zNeckEnd,
+    flangeSpec,
+    expectedSolidCount: solidCount,
+    expectedVolumeMm3: volPlates + volChannels + volTubes + volHeaders + volNecks + volFlanges,
+    expectedBboxMm: [xMinBbox, yMinBbox, zMinBbox, xMaxBbox, yMaxBbox, zMaxBbox],
+  };
+}
+
+/**
+ * 生成生产级翅片盘管多实体装配 B-Rep .step（打孔管板、C型腰孔槽钢、多排管束、双圆筒集管、接管颈与可选法兰）。
+ */
+export function generateCoilStep(spec, flangeRecord = null) {
+  const lay = computeCoilStepLayout(spec, flangeRecord);
+  const { fl, fh, depth, plateThk } = lay;
+
+  const builder = new StepBuilder("open_hx_coil", "Parametric Finned-Tube Coil Multi-Solid Assembly");
+
+  const plateHoles = lay.selectedTubes.map(([yc, zc]) => [yc, zc, lay.rPlateHole]);
+  builder.addPerforatedPlateSolid(
+    "SidePlate_Left",
+    [0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0],
+    fh, depth, plateThk,
+    plateHoles,
+  );
+  builder.addPerforatedPlateSolid(
+    "SidePlate_Right",
+    [fl - plateThk, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0],
+    fh, depth, plateThk,
+    plateHoles,
+  );
+
+  builder.addCChannelSolid(
+    "SideChannel_Top",
+    0.0, fl,
+    fh + lay.chGapY, fh + lay.chH + lay.chGapY,
+    0.0, depth,
+    lay.chThk, true, lay.webSlots,
+  );
+  builder.addCChannelSolid(
+    "SideChannel_Bot",
+    0.0, fl,
+    -lay.chH - lay.chGapY, -lay.chGapY,
+    0.0, depth,
+    lay.chThk, false, lay.webSlots,
+  );
+
+  lay.selectedTubes.forEach(([yc, zc], i) => {
+    const tag = String(i + 1).padStart(3, "0");
+    builder.addOrientedCylinderSolid(
+      `Tube_${tag}`,
+      [lay.tubeX0, yc, zc],
+      [1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+      lay.tubeLen, lay.rTubeOut,
+      [[0.0, 0.0, lay.rTubeIn]],
+    );
+  });
+
+  builder.addOrientedCylinderSolid(
+    "Header_Inlet",
+    [lay.cxHdrL, lay.hdrY0, lay.czHdr],
+    [0.0, 1.0, 0.0], [0.0, 0.0, 1.0],
+    lay.hdrLen, lay.hdrR,
+    [[0.0, 0.0, lay.hdrRIn]],
+  );
+  builder.addOrientedCylinderSolid(
+    "Header_Outlet",
+    [lay.cxHdrR, lay.hdrY0, lay.czHdr],
+    [0.0, 1.0, 0.0], [0.0, 0.0, 1.0],
+    lay.hdrLen, lay.hdrR,
+    [[0.0, 0.0, lay.hdrRIn]],
+  );
+
+  for (const [tag, cy] of [["In", lay.cyIn], ["Out", lay.cyOut]]) {
+    builder.addOrientedCylinderSolid(
+      `Nozzle_Neck_${tag}`,
+      [lay.cxNoz, cy, lay.zNeckStart],
+      [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0],
+      lay.neckLen, lay.rNozOut,
+      [[0.0, 0.0, lay.rNozIn]],
+    );
+  }
+
+  if (lay.flangeSpec !== null) {
+    for (const [tag, cy] of [["In", lay.cyIn], ["Out", lay.cyOut]]) {
+      builder.addOrientedCylinderSolid(
+        `Nozzle_Flange_${tag}`,
+        [lay.cxNoz, cy, lay.zNeckEnd],
+        [0.0, 0.0, -1.0], [-1.0, 0.0, 0.0],
+        lay.flangeSpec.fThk, lay.flangeSpec.rOut,
+        lay.flangeSpec.holes,
+      );
+    }
   }
 
   return builder.build();

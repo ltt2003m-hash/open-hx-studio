@@ -53,6 +53,43 @@ def _coil_geom(spec: Dict[str, Any]) -> Dict[str, float]:
     }
 
 
+def calc_sheet_metal_bend_allowance(
+    thickness_mm: float,
+    material: str = "304",
+    bend_angle_deg: float = 90.0,
+    inside_radius_mm: Optional[float] = None,
+) -> Dict[str, Any]:
+    """计算钣金折弯 K 因子、折弯补偿(BA)、折弯扣除(BD)与激光割缝补偿。"""
+    thk = _pos_float(thickness_mm, "thickness_mm")
+    ang = _pos_float(bend_angle_deg, "bend_angle_deg")
+    mat_u = str(material or "304").upper()
+    if any(k in mat_u for k in ("CU", "T2", "COPPER", "紫铜")):
+        k_factor = 0.45
+    elif any(k in mat_u for k in ("20#", "CS", "ND", "09CRCUSB", "Q235", "碳钢", "ND钢")):
+        k_factor = 0.38
+    elif any(k in mat_u for k in ("304", "316", "SS", "SUS")):
+        k_factor = 0.42
+    else:
+        k_factor = 0.40
+    r_in = _pos_float(inside_radius_mm, "inside_radius_mm") if inside_radius_mm is not None else max(1.0, thk)
+    theta = math.radians(ang)
+    ba = theta * (r_in + k_factor * thk)
+    ossb = math.tan(0.5 * theta) * (r_in + thk)
+    bd = 2.0 * ossb - ba
+    kerf_mm = 0.15 if thk <= 4.0 else 0.25
+    return {
+        "material": str(material),
+        "thickness_mm": round(thk, 3),
+        "k_factor": k_factor,
+        "bend_angle_deg": round(ang, 2),
+        "inside_radius_mm": round(r_in, 3),
+        "bend_allowance_mm": round(ba, 3),
+        "bend_deduction_mm": round(bd, 3),
+        "laser_kerf_mm": kerf_mm,
+        "kerf_offset_mm": round(0.5 * kerf_mm, 4),
+    }
+
+
 def _dxf_header(ext_min_x: float, ext_min_y: float, ext_max_x: float, ext_max_y: float) -> List[str]:
     return [
         "0", "SECTION",
@@ -171,6 +208,7 @@ def generate_flange_dxf(record: Dict[str, Any], bore_mm: Optional[float] = None)
         ("BOLT_HOLES", 3, "CONTINUOUS"),
         ("BORE", 4, "CONTINUOUS"),
         ("CENTERLINES", 8, "DASHDOT"),
+        ("ENGRAVE", 6, "CONTINUOUS"),
         ("TEXT", 2, "CONTINUOUS"),
     ]))
     lines.extend(_dxf_blocks())
@@ -188,6 +226,10 @@ def generate_flange_dxf(record: Dict[str, Any], bore_mm: Optional[float] = None)
         by = 0.5 * pcd * math.sin(ang)
         lines.extend(_circle("BOLT_HOLES", bx, by, bolt_hole / 2.0))
 
+    thk_val = float(record.get("thickness_mm", 20.0))
+    kerf_val = 0.15 if thk_val <= 4.0 else 0.25
+    lines.extend(_line("ENGRAVE", 0.0, od * 0.5 - 5.0, 0.0, od * 0.5 - 1.5))
+    lines.extend(_text("ENGRAVE", -od * 0.22, pcd * 0.28, max(3.0, txt_h - 1.0), f"{record['dn']} KERF+{0.5*kerf_val:.3f}"))
     lines.extend(_text("TEXT", -od * 0.52, -od * 0.57, txt_h, f"{record['dn']} {std} {p_cls}"))
     lines.extend(_text(
         "TEXT", -od * 0.52, -od * 0.57 - txt_h * 1.5, txt_h * 0.85,
@@ -212,6 +254,8 @@ def generate_coil_dxf(spec: Dict[str, Any]) -> str:
         ("TUBES", 3, "CONTINUOUS"),
         ("HEADERS", 4, "CONTINUOUS"),
         ("CENTERLINES", 8, "DASHDOT"),
+        ("BEND_LINE", 5, "DASHDOT"),
+        ("ENGRAVE", 6, "CONTINUOUS"),
         ("TEXT", 2, "CONTINUOUS"),
     ]))
     lines.extend(_dxf_blocks())
@@ -239,6 +283,31 @@ def generate_coil_dxf(spec: Dict[str, Any]) -> str:
     lines.extend(_line("CASING", sx + casing_depth, 0.0, sx + casing_depth, fh))
     lines.extend(_line("CASING", sx + casing_depth, fh, sx, fh))
     lines.extend(_line("CASING", sx, fh, sx, 0.0))
+
+    # 折弯线与激光刻字标记严格保留在外轮廓包络框内，确保 CAM 几何校验精度
+    bend_mat = str(spec.get("casing_material", "304"))
+    bend_thk = float(spec.get("channel_thk_mm", 3.0))
+    bend_info = calc_sheet_metal_bend_allowance(bend_thk, material=bend_mat)
+    bend_inset_y = min(22.0, fh * 0.12)
+    bend_inset_x = min(22.0, casing_depth * 0.18)
+    lines.extend(_line("BEND_LINE", 0.0, bend_inset_y, fl, bend_inset_y))
+    lines.extend(_line("BEND_LINE", 0.0, fh - bend_inset_y, fl, fh - bend_inset_y))
+    lines.extend(_line("BEND_LINE", sx + bend_inset_x, 0.0, sx + bend_inset_x, fh))
+    lines.extend(_line("BEND_LINE", sx + casing_depth - bend_inset_x, 0.0, sx + casing_depth - bend_inset_x, fh))
+
+    ax0 = sx + 0.2 * casing_depth
+    ax1 = sx + 0.8 * casing_depth
+    ay = 0.5 * fh
+    lines.extend(_line("ENGRAVE", ax0, ay, ax1, ay))
+    lines.extend(_line("ENGRAVE", ax1 - 10.0, ay + 6.0, ax1, ay))
+    lines.extend(_line("ENGRAVE", ax1 - 10.0, ay - 6.0, ax1, ay))
+    lines.extend(_text(
+        "ENGRAVE",
+        max(15.0, fl * 0.04),
+        max(8.0, bend_inset_y + 6.0),
+        12.0,
+        f"BEND K={bend_info['k_factor']:.2f} BA={bend_info['bend_allowance_mm']:.2f} BD={bend_info['bend_deduction_mm']:.2f} KERF={bend_info['laser_kerf_mm']:.2f}mm",
+    ))
 
     row_pitch = pt * 0.8660254
     start_x = sx + (casing_depth - (rows - 1) * row_pitch) / 2.0

@@ -232,6 +232,61 @@ def optimize_cutting_stock_1d(
             "YES" if b["reusable_offcut"] else "NO",
         ])
 
+    svg_lines: List[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 {max(180, 96 + len(bars_out) * 52)}" width="1120" height="{max(180, 96 + len(bars_out) * 52)}">',
+        '  <rect width="100%" height="100%" fill="#ffffff"/>',
+        f'  <text x="24" y="34" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">1D CUTTING STOCK NESTING | STOCK={stock_len:.0f}mm KERF={kerf:.1f}mm | BARS={bars_req} UTIL={util_pct:.2f}%</text>',
+        f'  <text x="24" y="56" font-family="monospace" font-size="12" fill="#475569">Reusable Offcuts (&gt;={min_reusable:.0f}mm): {reusable_cnt} pcs ({reusable_mm:.1f}mm) | Scrap: {scrap_mm:.1f}mm ({scrap_pct:.2f}%)</text>',
+    ]
+    palette = ("#2563eb", "#0891b2", "#7c3aed", "#0d9488", "#d97706")
+    bar_x0 = 130.0
+    bar_w = 850.0
+    for b_idx, b in enumerate(bars_out):
+        y_top = 78 + b_idx * 52
+        svg_lines.append(
+            f'  <text x="24" y="{y_top + 18}" font-family="monospace" font-size="12" fill="#0f172a">BAR #{b["bar_no"]:02d}</text>'
+        )
+        svg_lines.append(
+            f'  <rect x="{bar_x0:.1f}" y="{y_top}" width="{bar_w:.1f}" height="28" fill="#f1f5f9" stroke="#334155" stroke-width="1"/>'
+        )
+        cur_mm = 0.0
+        for c_idx, c in enumerate(b["cuts"]):
+            cx = bar_x0 + (cur_mm / stock_len) * bar_w
+            cw = max(1.0, (c["length_mm"] / stock_len) * bar_w)
+            col = palette[c_idx % len(palette)]
+            svg_lines.append(
+                f'  <rect x="{cx:.2f}" y="{y_top + 1}" width="{cw:.2f}" height="26" fill="{col}" stroke="#ffffff" stroke-width="0.8"/>'
+            )
+            if cw >= 42.0:
+                svg_lines.append(
+                    f'  <text x="{cx + 0.5 * cw:.2f}" y="{y_top + 18}" text-anchor="middle" font-family="monospace" font-size="10" fill="#ffffff">{c["length_mm"]:.0f}</text>'
+                )
+            cur_mm += c["length_mm"]
+            if c_idx < len(b["cuts"]) - 1 and kerf > 0.0:
+                kx = bar_x0 + (cur_mm / stock_len) * bar_w
+                kw = max(0.8, (kerf / stock_len) * bar_w)
+                svg_lines.append(
+                    f'  <rect x="{kx:.2f}" y="{y_top + 1}" width="{kw:.2f}" height="26" fill="#0f172a"/>'
+                )
+                cur_mm += kerf
+        rem_mm = b["remnant_mm"]
+        if rem_mm > 0.5:
+            rx = bar_x0 + (cur_mm / stock_len) * bar_w
+            rw = max(1.0, (rem_mm / stock_len) * bar_w)
+            rcol = "#16a34a" if b["reusable_offcut"] else "#94a3b8"
+            svg_lines.append(
+                f'  <rect x="{rx:.2f}" y="{y_top + 1}" width="{rw:.2f}" height="26" fill="{rcol}" opacity="0.85"/>'
+            )
+            if rw >= 36.0:
+                svg_lines.append(
+                    f'  <text x="{rx + 0.5 * rw:.2f}" y="{y_top + 18}" text-anchor="middle" font-family="monospace" font-size="10" fill="#ffffff">{rem_mm:.0f}</text>'
+                )
+        svg_lines.append(
+            f'  <text x="992" y="{y_top + 18}" font-family="monospace" font-size="11" fill="#334155">Rem {rem_mm:.0f}mm ({"KEEP" if b["reusable_offcut"] else "SCRAP"})</text>'
+        )
+    svg_lines.append("</svg>")
+    svg_text = "\n".join(svg_lines) + "\n"
+
     return {
         "stock_length_mm": round(stock_len, 2),
         "kerf_mm": round(kerf, 2),
@@ -250,6 +305,7 @@ def optimize_cutting_stock_1d(
         "warnings": warnings,
         "bars": bars_out,
         "csv_text": buf.getvalue(),
+        "svg_text": svg_text,
     }
 
 
@@ -448,8 +504,9 @@ def generate_cnc_drilling_gcode(
     program_no: int = 1001,
     optimize_path: bool = True,
     strict_5alloy_mode: bool = False,
+    enable_multi_op: bool = True,
 ) -> Dict[str, Any]:
-    """生成带边界/孔距碰撞校验、材质切削参数、NN+2-opt 路径优化与 Fanuc G83/G81 的 CNC 钻孔 .nc 程序。"""
+    """生成带边界/孔距碰撞校验、自适应 Vc/fr 参数、NN+2-opt 路径优化与三工步(T01 G81->T02 G83->T03 G82) CNC 钻孔 .nc 程序。"""
     if not isinstance(holes, list) or len(holes) == 0:
         raise ValueError("holes must be a non-empty list of {x, y, d}.")
     thk = _finite_float(plate_thickness_mm, "plate_thickness_mm", 0.0, allow_zero=False)
@@ -509,17 +566,22 @@ def generate_cnc_drilling_gcode(
             if dist < min_req - 1e-9:
                 raise ValueError(f"Hole overlap/bridge violation between holes #{i} and #{j}: dist={dist:.2f} mm < required {min_req:.2f} mm.")
 
-    # 3. 材质转速/进给基准 (d_ref = 20 mm)
-    mat_params = {
-        "Copper": (1400.0, 160.0),
-        "20#": (900.0, 110.0),
-        "09CrCuSb": (900.0, 110.0),
-        "304": (520.0, 65.0),
-        "316L": (520.0, 65.0),
+    # 3. 材质自适应线速度 Vc (m/min) 与每转进给 fr (mm/rev)
+    vc_fr_table = {
+        "Copper": (38.0, 0.16),
+        "20#": (26.0, 0.14),
+        "09CrCuSb": (20.0, 0.11),
+        "304": (14.0, 0.09),
+        "316L": (14.0, 0.09),
     }
-    base_s, base_f = mat_params[mat]
+    vc_m_min, fr_mm_rev = vc_fr_table[mat]
 
-    # 按孔径分组（升序），保证同类标准孔群一次装夹高效钻孔
+    def _calc_sf(dia_mm: float, scale_v: float = 1.0, scale_f: float = 1.0) -> Tuple[int, int]:
+        s_raw = (1000.0 * vc_m_min * scale_v) / (math.pi * dia_mm)
+        s_rpm = int(round(max(350.0, min(3000.0, s_raw))))
+        f_mm = int(round(max(35.0, min(480.0, s_rpm * fr_mm_rev * scale_f))))
+        return s_rpm, f_mm
+
     groups: Dict[float, List[Tuple[float, float]]] = {}
     for hx, hy, hd in norm_holes:
         dk = round(hd, 3)
@@ -529,82 +591,197 @@ def generate_cnc_drilling_gcode(
     r_plane = 3.0
     z_depth = -(thk + 4.0)
 
-    lines: List[str] = [
-        "%",
-        f"O{prog:04d} (OPENHX-STUDIO CNC DRILLING - MAT={mat} THK={thk:.1f}MM)",
-        "G90 G21 G17 G40 G49 G80",
-    ]
-
     total_unopt = 0.0
     total_opt = 0.0
-    total_stroke_mm = 0.0
     total_feed_time_min = 0.0
     ordered_all: List[Dict[str, float]] = []
     tool_summaries: List[Dict[str, Any]] = []
+    body_lines: List[str] = []
 
-    for t_idx, d_grp in enumerate(sorted(groups.keys()), start=1):
-        pts = groups[d_grp]
-        order, unopt_d, opt_d = _nn_2opt_path(pts)
-        if not optimize_path:
-            order = list(range(len(pts)))
-            opt_d = unopt_d
+    if enable_multi_op:
+        # 预先按组计算优化路径（使定心/深钻/倒角三工步按一致的最小空行程巡游）
+        group_orders: List[Tuple[float, List[Tuple[float, float]], List[int], float, float]] = []
+        all_pts_flat: List[Tuple[float, float]] = []
+        for d_grp in sorted(groups.keys()):
+            pts = groups[d_grp]
+            order, unopt_d, opt_d = _nn_2opt_path(pts)
+            if not optimize_path:
+                order = list(range(len(pts)))
+                opt_d = unopt_d
+            total_unopt += unopt_d
+            total_opt += opt_d
+            group_orders.append((d_grp, pts, order, unopt_d, opt_d))
+            for o_i in order:
+                all_pts_flat.append(pts[o_i])
 
-        s_rpm = int(round(max(180.0, min(2800.0, base_s * (20.0 / d_grp)))))
-        f_mm_min = int(round(max(35.0, min(320.0, base_f * math.sqrt(20.0 / d_grp)))))
-        cycle_code = "G81" if thk <= 1.5 * d_grp else "G83"
-        q_peck = round(min(6.0, max(2.0, 0.5 * d_grp)), 2)
+        # 工步 1: T01 中心点孔钻 (G81 定心 Z=-2.5mm)
+        s_spot, f_spot = _calc_sf(10.0, scale_v=1.0, scale_f=0.8)
+        z_spot = -2.5
+        body_lines.append("T01 M06 (SPOT CENTER DRILL D=10.00MM)")
+        body_lines.append("G54 G00 X0.000 Y0.000")
+        body_lines.append(f"G43 Z{_fmt_nc(z_safe, 3)} H01 M03 S{s_spot} M08")
+        body_lines.append(
+            f"G98 G81 X{_fmt_nc(all_pts_flat[0][0], 3)} Y{_fmt_nc(all_pts_flat[0][1], 3)} "
+            f"Z{_fmt_nc(z_spot, 3)} R{_fmt_nc(r_plane, 3)} F{f_spot}"
+        )
+        for px, py in all_pts_flat[1:]:
+            body_lines.append(f"X{_fmt_nc(px, 3)} Y{_fmt_nc(py, 3)}")
+        body_lines.append("G80")
+        body_lines.append(f"G00 Z{_fmt_nc(z_safe, 3)} M09")
+        total_feed_time_min += (len(all_pts_flat) * (r_plane - z_spot)) / f_spot
+        tool_summaries.append({
+            "tool": "T01",
+            "operation": "SPOT_DRILL",
+            "hole_dia_mm": 10.0,
+            "hole_count": len(all_pts_flat),
+            "cycle": "G81",
+            "spindle_rpm": s_spot,
+            "feed_mm_min": f_spot,
+            "peck_q_mm": 0.0,
+        })
 
-        total_unopt += unopt_d
-        total_opt += opt_d
-        stroke_per_hole = (r_plane - z_depth)
-        total_stroke_mm += len(pts) * stroke_per_hole
-        total_feed_time_min += (len(pts) * stroke_per_hole) / f_mm_min
-
-        lines.append(f"T{t_idx:02d} M06 (DRILL D={d_grp:.2f}MM)")
-        lines.append("G54 G00 X0.000 Y0.000")
-        lines.append(f"G43 Z{_fmt_nc(z_safe, 3)} H{t_idx:02d} M03 S{s_rpm} M08")
-
-        first_pt = pts[order[0]]
-        if cycle_code == "G83":
-            lines.append(
+        # 工步 2: T02.. 麻花钻深孔啄钻 (G83 自适应 Vc/fr)
+        for g_idx, (d_grp, pts, order, _u, _o) in enumerate(group_orders, start=2):
+            s_rpm, f_mm_min = _calc_sf(d_grp)
+            q_peck = round(min(6.0, max(2.0, 0.5 * d_grp)), 2)
+            t_tag = f"T{g_idx:02d}"
+            h_tag = f"H{g_idx:02d}"
+            body_lines.append(f"{t_tag} M06 (TWIST DRILL D={d_grp:.2f}MM)")
+            body_lines.append("G54 G00 X0.000 Y0.000")
+            body_lines.append(f"G43 Z{_fmt_nc(z_safe, 3)} {h_tag} M03 S{s_rpm} M08")
+            first_pt = pts[order[0]]
+            body_lines.append(
                 f"G98 G83 X{_fmt_nc(first_pt[0], 3)} Y{_fmt_nc(first_pt[1], 3)} "
                 f"Z{_fmt_nc(z_depth, 3)} R{_fmt_nc(r_plane, 3)} Q{_fmt_nc(q_peck, 2)} F{f_mm_min}"
             )
-        else:
-            lines.append(
-                f"G98 G81 X{_fmt_nc(first_pt[0], 3)} Y{_fmt_nc(first_pt[1], 3)} "
-                f"Z{_fmt_nc(z_depth, 3)} R{_fmt_nc(r_plane, 3)} F{f_mm_min}"
-            )
-        ordered_all.append({"x": _norm_zero(first_pt[0]), "y": _norm_zero(first_pt[1]), "d": d_grp})
+            ordered_all.append({"x": _norm_zero(first_pt[0]), "y": _norm_zero(first_pt[1]), "d": d_grp})
+            for o_i in order[1:]:
+                pt = pts[o_i]
+                body_lines.append(f"X{_fmt_nc(pt[0], 3)} Y{_fmt_nc(pt[1], 3)}")
+                ordered_all.append({"x": _norm_zero(pt[0]), "y": _norm_zero(pt[1]), "d": d_grp})
+            body_lines.append("G80")
+            body_lines.append(f"G00 Z{_fmt_nc(z_safe, 3)} M09")
+            total_feed_time_min += (len(pts) * (r_plane - z_depth)) / f_mm_min
+            tool_summaries.append({
+                "tool": t_tag,
+                "operation": "PECK_DRILL",
+                "hole_dia_mm": d_grp,
+                "hole_count": len(pts),
+                "cycle": "G83",
+                "spindle_rpm": s_rpm,
+                "feed_mm_min": f_mm_min,
+                "peck_q_mm": q_peck,
+            })
 
-        for o_i in order[1:]:
-            pt = pts[o_i]
-            lines.append(f"X{_fmt_nc(pt[0], 3)} Y{_fmt_nc(pt[1], 3)}")
-            ordered_all.append({"x": _norm_zero(pt[0]), "y": _norm_zero(pt[1]), "d": d_grp})
-
-        lines.append("G80")
-        lines.append(f"G00 Z{_fmt_nc(z_safe, 3)} M09")
+        # 工步 3: 末道倒角/铰孔 (G82 P200)
+        t_ch_idx = len(group_orders) + 2
+        d_ch = max(12.0, round(max(groups.keys()) + 2.0, 2))
+        s_ch, f_ch = _calc_sf(d_ch, scale_v=0.6, scale_f=0.75)
+        z_ch = -1.5
+        t_ch_tag = f"T{t_ch_idx:02d}"
+        h_ch_tag = f"H{t_ch_idx:02d}"
+        body_lines.append(f"{t_ch_tag} M06 (CHAMFER/REAM D={d_ch:.2f}MM)")
+        body_lines.append("G54 G00 X0.000 Y0.000")
+        body_lines.append(f"G43 Z{_fmt_nc(z_safe, 3)} {h_ch_tag} M03 S{s_ch} M08")
+        body_lines.append(
+            f"G98 G82 X{_fmt_nc(all_pts_flat[0][0], 3)} Y{_fmt_nc(all_pts_flat[0][1], 3)} "
+            f"Z{_fmt_nc(z_ch, 3)} R{_fmt_nc(r_plane, 3)} P200 F{f_ch}"
+        )
+        for px, py in all_pts_flat[1:]:
+            body_lines.append(f"X{_fmt_nc(px, 3)} Y{_fmt_nc(py, 3)}")
+        body_lines.append("G80")
+        body_lines.append(f"G00 Z{_fmt_nc(z_safe, 3)} M09")
+        total_feed_time_min += (len(all_pts_flat) * (r_plane - z_ch)) / f_ch + len(all_pts_flat) * (0.2 / 60.0)
         tool_summaries.append({
-            "tool": f"T{t_idx:02d}",
-            "hole_dia_mm": d_grp,
-            "hole_count": len(pts),
-            "cycle": cycle_code,
-            "spindle_rpm": s_rpm,
-            "feed_mm_min": f_mm_min,
-            "peck_q_mm": q_peck if cycle_code == "G83" else 0.0,
+            "tool": t_ch_tag,
+            "operation": "CHAMFER_REAM",
+            "hole_dia_mm": d_ch,
+            "hole_count": len(all_pts_flat),
+            "cycle": "G82",
+            "spindle_rpm": s_ch,
+            "feed_mm_min": f_ch,
+            "peck_q_mm": 0.0,
         })
+    else:
+        for t_idx, d_grp in enumerate(sorted(groups.keys()), start=1):
+            pts = groups[d_grp]
+            order, unopt_d, opt_d = _nn_2opt_path(pts)
+            if not optimize_path:
+                order = list(range(len(pts)))
+                opt_d = unopt_d
 
-    lines.extend(["M05", "M30", "%"])
+            s_rpm, f_mm_min = _calc_sf(d_grp)
+            cycle_code = "G81" if thk <= 1.5 * d_grp else "G83"
+            q_peck = round(min(6.0, max(2.0, 0.5 * d_grp)), 2)
+
+            total_unopt += unopt_d
+            total_opt += opt_d
+            stroke_per_hole = (r_plane - z_depth)
+            total_feed_time_min += (len(pts) * stroke_per_hole) / f_mm_min
+
+            body_lines.append(f"T{t_idx:02d} M06 (DRILL D={d_grp:.2f}MM)")
+            body_lines.append("G54 G00 X0.000 Y0.000")
+            body_lines.append(f"G43 Z{_fmt_nc(z_safe, 3)} H{t_idx:02d} M03 S{s_rpm} M08")
+
+            first_pt = pts[order[0]]
+            if cycle_code == "G83":
+                body_lines.append(
+                    f"G98 G83 X{_fmt_nc(first_pt[0], 3)} Y{_fmt_nc(first_pt[1], 3)} "
+                    f"Z{_fmt_nc(z_depth, 3)} R{_fmt_nc(r_plane, 3)} Q{_fmt_nc(q_peck, 2)} F{f_mm_min}"
+                )
+            else:
+                body_lines.append(
+                    f"G98 G81 X{_fmt_nc(first_pt[0], 3)} Y{_fmt_nc(first_pt[1], 3)} "
+                    f"Z{_fmt_nc(z_depth, 3)} R{_fmt_nc(r_plane, 3)} F{f_mm_min}"
+                )
+            ordered_all.append({"x": _norm_zero(first_pt[0]), "y": _norm_zero(first_pt[1]), "d": d_grp})
+
+            for o_i in order[1:]:
+                pt = pts[o_i]
+                body_lines.append(f"X{_fmt_nc(pt[0], 3)} Y{_fmt_nc(pt[1], 3)}")
+                ordered_all.append({"x": _norm_zero(pt[0]), "y": _norm_zero(pt[1]), "d": d_grp})
+
+            body_lines.append("G80")
+            body_lines.append(f"G00 Z{_fmt_nc(z_safe, 3)} M09")
+            tool_summaries.append({
+                "tool": f"T{t_idx:02d}",
+                "operation": "DRILL",
+                "hole_dia_mm": d_grp,
+                "hole_count": len(pts),
+                "cycle": cycle_code,
+                "spindle_rpm": s_rpm,
+                "feed_mm_min": f_mm_min,
+                "peck_q_mm": q_peck if cycle_code == "G83" else 0.0,
+            })
+
     saved_pct = round(((total_unopt - total_opt) / total_unopt) * 100.0, 2) if total_unopt > 1e-9 else 0.0
-    rapid_time_min = total_opt / 10000.0
-    dwell_retract_min = n_h * 0.025
+    rapid_time_min = (total_opt * (3.0 if enable_multi_op else 1.0)) / 10000.0
+    dwell_retract_min = n_h * (0.045 if enable_multi_op else 0.025)
     cycle_min = round(rapid_time_min + total_feed_time_min + dwell_retract_min, 2)
+
+    tool_list_str = ", ".join(
+        f"{t['tool']}={t['operation']}_D{t['hole_dia_mm']:.1f}_{t['cycle']}" for t in tool_summaries
+    )
+    lines: List[str] = [
+        "%",
+        f"O{prog:04d} (OPENHX-STUDIO CNC DRILLING - MAT={mat} THK={thk:.1f}MM)",
+        f"(TOOL LIST: {tool_list_str})",
+        f"(EST_CYCLE_TIME_MIN={cycle_min:.2f})",
+        "G90 G21 G17 G40 G49 G80",
+        *body_lines,
+        "M05",
+        "G28 G91 Z0",
+        "G90",
+        "M30",
+        "%",
+    ]
 
     return {
         "program_no": prog,
         "material": mat,
         "plate_thickness_mm": round(thk, 2),
         "hole_count": n_h,
+        "multi_op": enable_multi_op,
         "z_safe_mm": z_safe,
         "r_plane_mm": r_plane,
         "z_depth_mm": round(z_depth, 3),
@@ -622,10 +799,10 @@ def parse_and_validate_gcode(
     gcode_text: str,
     expected_holes: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """解析并校验 Fanuc CNC 钻孔 .nc 程序语法、安全平面、固定循环闭环及孔坐标一致性。"""
+    """解析并校验 Fanuc CNC 钻孔 .nc 程序语法、安全平面、多工步固定循环闭环及孔坐标一致性。"""
     errors: List[str] = []
     if not gcode_text or not gcode_text.isascii():
-        return {"valid": False, "errors": ["G-Code must be non-empty ASCII."], "holes_parsed": 0, "coords": []}
+        return {"valid": False, "errors": ["G-Code must be non-empty ASCII."], "holes_parsed": 0, "total_cycle_hits": 0, "tools": [], "est_cycle_time_min": 0.0, "coords": []}
 
     if "-0.000" in gcode_text or "NaN" in gcode_text or "Infinity" in gcode_text:
         errors.append("Forbidden -0.000 or NaN/Infinity token found in G-Code.")
@@ -640,16 +817,30 @@ def parse_and_validate_gcode(
     if not any("M30" in ln for ln in lines):
         errors.append("Missing M30 program end.")
 
+    est_cycle_time_min = 0.0
+    m_est = re.search(r"EST_CYCLE_TIME_MIN=([\d.]+)", gcode_text)
+    if m_est:
+        est_cycle_time_min = float(m_est.group(1))
+
     in_cycle = False
     cycle_count = 0
     g80_count = 0
-    coords: List[Tuple[float, float]] = []
+    current_tool = "T01"
+    tools_seen: List[str] = []
+    all_hits: List[Tuple[float, float]] = []
+    unique_coords: List[Tuple[float, float]] = []
+    seen_keys: set[Tuple[float, float]] = set()
 
     for ln in lines:
         code_part = re.sub(r"\(.*?\)", "", ln).strip()
         if not code_part:
             continue
-        if "G83" in code_part or "G81" in code_part:
+        m_tool = re.search(r"\b(T\d{2})\b", code_part)
+        if m_tool:
+            current_tool = m_tool.group(1)
+            if current_tool not in tools_seen:
+                tools_seen.append(current_tool)
+        if "G83" in code_part or "G82" in code_part or "G81" in code_part:
             in_cycle = True
             cycle_count += 1
         elif "G80" in code_part:
@@ -661,21 +852,26 @@ def parse_and_validate_gcode(
             mx = re.search(r"X([-+]?\d+(?:\.\d+)?)", code_part)
             my = re.search(r"Y([-+]?\d+(?:\.\d+)?)", code_part)
             if mx and my:
-                coords.append((float(mx.group(1)), float(my.group(1))))
+                pt = (float(mx.group(1)), float(my.group(1)))
+                all_hits.append(pt)
+                key = (round(pt[0], 3), round(pt[1], 3))
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    unique_coords.append(pt)
 
     if cycle_count == 0:
-        errors.append("No G83/G81 drilling cycle found.")
+        errors.append("No G81/G82/G83 drilling cycle found.")
     if g80_count < cycle_count:
         errors.append("Unclosed drilling cycle (missing G80 cancel).")
 
     if expected_holes is not None:
-        if len(coords) != len(expected_holes):
-            errors.append(f"Parsed hole count {len(coords)} != expected {len(expected_holes)}.")
+        if len(unique_coords) != len(expected_holes):
+            errors.append(f"Parsed unique hole count {len(unique_coords)} != expected {len(expected_holes)}.")
         else:
             exp_pts = [(float(h.get("x", h.get("x_mm"))), float(h.get("y", h.get("y_mm")))) for h in expected_holes]
             unmatched = 0
             used = [False] * len(exp_pts)
-            for cx, cy in coords:
+            for cx, cy in unique_coords:
                 hit = -1
                 for idx, (ex, ey) in enumerate(exp_pts):
                     if not used[idx] and math.hypot(cx - ex, cy - ey) < 0.01:
@@ -691,9 +887,12 @@ def parse_and_validate_gcode(
     return {
         "valid": len(errors) == 0,
         "errors": errors,
-        "holes_parsed": len(coords),
+        "holes_parsed": len(unique_coords),
+        "total_cycle_hits": len(all_hits),
         "cycle_count": cycle_count,
-        "coords": [{"x": c[0], "y": c[1]} for c in coords],
+        "tools": tools_seen,
+        "est_cycle_time_min": est_cycle_time_min,
+        "coords": [{"x": c[0], "y": c[1]} for c in unique_coords],
     }
 
 
@@ -856,4 +1055,156 @@ def generate_caliper_gauge_card(
         "trap_warnings": trap_warnings,
         "inspection_claim": "按合同约定",
         "card_text": "\n".join(lines) + "\n",
+    }
+
+
+def generate_skip_welding_plan(
+    holes: List[Dict[str, Any]],
+    pass_count: int = 1,
+    interpass_max_c: float = 150.0,
+    ring_count: int = 2,
+) -> Dict[str, Any]:
+    """生成管板-换热管对称分象限跳焊工艺路径 (Q1->Q3->Q2->Q4，外环向内环交错跳焊，输出矢量 SVG 图与顺序)。"""
+    if not isinstance(holes, list) or len(holes) == 0:
+        raise ValueError("holes must be a non-empty list of {x, y, d}.")
+    n_pass = _pos_int(pass_count, "pass_count", min_val=1)
+    n_ring = _pos_int(ring_count, "ring_count", min_val=1)
+    t_inter = _finite_float(interpass_max_c, "interpass_max_c", 0.0, allow_zero=False)
+
+    pts: List[Tuple[float, float, float]] = []
+    for idx, h in enumerate(holes):
+        hx = _finite_float(h.get("x", h.get("x_mm")), f"holes[{idx}].x")
+        hy = _finite_float(h.get("y", h.get("y_mm")), f"holes[{idx}].y")
+        hd = _finite_float(h.get("d", h.get("d_mm", 19.0)), f"holes[{idx}].d", 0.0, allow_zero=False)
+        pts.append((hx, hy, hd))
+
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    radii = [math.hypot(p[0] - cx, p[1] - cy) for p in pts]
+    r_max = max(max(radii), 1e-6)
+
+    # 分区与分层：外环优先 (ring=0 为最外环)，同环按 Q1 -> Q3 -> Q2 -> Q4 对角线对称交错跳焊
+    quad_order = ("Q1", "Q3", "Q2", "Q4")
+    buckets: Dict[Tuple[int, str], List[Tuple[float, float, float, float, float]]] = {}
+    quad_counts = {q: 0 for q in quad_order}
+
+    for (hx, hy, hd), rad in zip(pts, radii):
+        dx = hx - cx
+        dy = hy - cy
+        if dx >= -1e-9 and dy >= -1e-9:
+            q = "Q1"
+        elif dx < -1e-9 and dy < -1e-9:
+            q = "Q3"
+        elif dx < -1e-9 and dy >= -1e-9:
+            q = "Q2"
+        else:
+            q = "Q4"
+        quad_counts[q] += 1
+        # ring_idx: 0=最外环, n_ring-1=内环
+        ring_idx = min(n_ring - 1, max(0, int((1.0 - min(1.0, rad / r_max)) * n_ring)))
+        ang = math.atan2(dy, dx)
+        buckets.setdefault((ring_idx, q), []).append((hx, hy, hd, rad, ang))
+
+    for k in buckets:
+        buckets[k].sort(key=lambda item: (-item[3], item[4]))
+
+    ordered_pts: List[Tuple[int, str, float, float, float]] = []
+    for ring_idx in range(n_ring):
+        ring_buckets = {q: list(buckets.get((ring_idx, q), [])) for q in quad_order}
+        while any(ring_buckets[q] for q in quad_order):
+            for q in quad_order:
+                if ring_buckets[q]:
+                    hx, hy, hd, _rad, _ang = ring_buckets[q].pop(0)
+                    ordered_pts.append((ring_idx + 1, q, hx, hy, hd))
+
+    sequence: List[Dict[str, Any]] = []
+    step_no = 0
+    prev_xy: Optional[Tuple[float, float]] = None
+    jumps: List[float] = []
+    for p_no in range(1, n_pass + 1):
+        for ring_no, q, hx, hy, hd in ordered_pts:
+            step_no += 1
+            j_dist = round(math.hypot(hx - prev_xy[0], hy - prev_xy[1]), 2) if prev_xy is not None else 0.0
+            if prev_xy is not None:
+                jumps.append(j_dist)
+            sequence.append({
+                "step": step_no,
+                "pass_no": p_no,
+                "ring": ring_no,
+                "quadrant": q,
+                "x_mm": round(hx, 3),
+                "y_mm": round(hy, 3),
+                "d_mm": round(hd, 2),
+                "jump_from_prev_mm": j_dist,
+            })
+            prev_xy = (hx, hy)
+
+    avg_jump = round(sum(jumps) / len(jumps), 2) if jumps else 0.0
+    min_jump = round(min(jumps), 2) if jumps else 0.0
+
+    # 生成纯 ASCII 矢量跳焊路径 SVG 图
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    span = max(max(xs) - min(xs), max(ys) - min(ys), 100.0)
+    margin = 0.16 * span
+    vb_w = 760.0
+    scale = (vb_w - 160.0) / (span + 2.0 * margin)
+    tx = lambda x: 380.0 + (x - cx) * scale
+    ty = lambda y: 380.0 - (y - cy) * scale
+
+    q_colors = {"Q1": "#2563eb", "Q3": "#dc2626", "Q2": "#059669", "Q4": "#d97706"}
+    svg_lines: List[str] = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 790" width="760" height="790">',
+        '  <rect width="100%" height="100%" fill="#ffffff"/>',
+        f'  <text x="24" y="34" font-family="monospace" font-size="16" font-weight="bold" fill="#0f172a">SYMMETRIC SKIP-WELD PLAN (Q1-&gt;Q3-&gt;Q2-&gt;Q4) | JOINTS={len(pts)} PASSES={n_pass}</text>',
+        f'  <text x="24" y="56" font-family="monospace" font-size="12" fill="#475569">Interpass Max: {t_inter:.0f}C | Avg Jump: {avg_jump:.1f}mm | Q1:{quad_counts["Q1"]} Q3:{quad_counts["Q3"]} Q2:{quad_counts["Q2"]} Q4:{quad_counts["Q4"]}</text>',
+        f'  <circle cx="380.0" cy="380.0" r="{(r_max + 20.0) * scale:.1f}" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>',
+        '  <line x1="70" y1="380" x2="690" y2="380" stroke="#cbd5e1" stroke-dasharray="6,4" stroke-width="1"/>',
+        '  <line x1="380" y1="80" x2="380" y2="680" stroke="#cbd5e1" stroke-dasharray="6,4" stroke-width="1"/>',
+    ]
+
+    first_pass = [s for s in sequence if s["pass_no"] == 1]
+    for i in range(len(first_pass) - 1):
+        a, b = first_pass[i], first_pass[i + 1]
+        svg_lines.append(
+            f'  <line x1="{tx(a["x_mm"]):.1f}" y1="{ty(a["y_mm"]):.1f}" x2="{tx(b["x_mm"]):.1f}" y2="{ty(b["y_mm"]):.1f}" stroke="#94a3b8" stroke-width="0.9" stroke-dasharray="3,3"/>'
+        )
+    for item in first_pass:
+        px, py = tx(item["x_mm"]), ty(item["y_mm"])
+        pr = max(4.5, min(14.0, 0.5 * item["d_mm"] * scale))
+        col = q_colors[item["quadrant"]]
+        svg_lines.append(
+            f'  <circle cx="{px:.1f}" cy="{py:.1f}" r="{pr:.1f}" fill="{col}" fill-opacity="0.22" stroke="{col}" stroke-width="1.4"/>'
+        )
+        if len(first_pass) <= 80 or item["step"] <= 16:
+            svg_lines.append(
+                f'  <text x="{px:.1f}" y="{py + 3:.1f}" text-anchor="middle" font-family="monospace" font-size="8" fill="#0f172a">{item["step"]}</text>'
+            )
+
+    svg_lines.extend([
+        '  <text x="640" y="105" font-family="monospace" font-size="12" fill="#2563eb">Q1 (+,+)</text>',
+        '  <text x="90" y="105" font-family="monospace" font-size="12" fill="#059669">Q2 (-,+)</text>',
+        '  <text x="90" y="665" font-family="monospace" font-size="12" fill="#dc2626">Q3 (-,-)</text>',
+        '  <text x="640" y="665" font-family="monospace" font-size="12" fill="#d97706">Q4 (+,-)</text>',
+        '  <text x="24" y="766" font-family="monospace" font-size="11" fill="#334155">SEQ: Diagonal Q1 -> Q3 -> Q2 -> Q4 outer-to-inner to minimize thermal distortion.</text>',
+        '</svg>',
+    ])
+
+    dxf_entities = [
+        {"layer": "WELD_SEQ", "step": it["step"], "quadrant": it["quadrant"], "x_mm": it["x_mm"], "y_mm": it["y_mm"], "d_mm": it["d_mm"]}
+        for it in first_pass
+    ]
+
+    return {
+        "quadrant_order": list(quad_order),
+        "total_joints": len(pts),
+        "pass_count": n_pass,
+        "ring_count": n_ring,
+        "interpass_max_c": round(t_inter, 1),
+        "quadrant_counts": quad_counts,
+        "min_jump_mm": min_jump,
+        "avg_jump_mm": avg_jump,
+        "sequence": sequence,
+        "dxf_entities": dxf_entities,
+        "svg_text": "\n".join(svg_lines) + "\n",
     }

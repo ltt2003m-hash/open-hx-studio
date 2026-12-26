@@ -59,6 +59,42 @@ def _norm_vec(v: Tuple[float, float, float]) -> Tuple[float, float, float]:
     return (v[0] / m, v[1] / m, v[2] / m)
 
 
+def _build_frame(
+    axis_dir: Tuple[float, float, float],
+    x_dir: Optional[Tuple[float, float, float]] = None,
+) -> Tuple[Tuple[float, float, float], Tuple[float, float, float], Tuple[float, float, float]]:
+    """构造满足右手定则的正交局部标架 (u, v, w)，其中 w 与 axis_dir 同向。"""
+    w = _norm_vec(axis_dir)
+    u: Optional[Tuple[float, float, float]] = None
+    if x_dir is not None:
+        xu = _norm_vec(x_dir)
+        dw = _dot(xu, w)
+        u_cand = _sub(xu, (w[0] * dw, w[1] * dw, w[2] * dw))
+        if math.sqrt(_dot(u_cand, u_cand)) >= 1e-9:
+            u = _norm_vec(u_cand)
+    if u is None:
+        ref = (1.0, 0.0, 0.0) if abs(w[0]) < 0.9 else (0.0, 1.0, 0.0)
+        u = _norm_vec(_cross(ref, w))
+    v = _norm_vec(_cross(w, u))
+    return u, v, w
+
+
+def _local_pt(
+    origin: Tuple[float, float, float],
+    u: Tuple[float, float, float],
+    v: Tuple[float, float, float],
+    w: Tuple[float, float, float],
+    lx: float,
+    ly: float,
+    lz: float,
+) -> Tuple[float, float, float]:
+    return (
+        origin[0] + lx * u[0] + ly * v[0] + lz * w[0],
+        origin[1] + lx * u[1] + ly * v[1] + lz * w[1],
+        origin[2] + lx * u[2] + ly * v[2] + lz * w[2],
+    )
+
+
 class _StepBuilder:
     """ISO 10303-21 AP214 纯内存实体构建器（支持多独立闭合实体装配）。"""
 
@@ -273,6 +309,319 @@ class _StepBuilder:
 
         return self.add_solid(name, faces)
 
+    def add_oriented_cylinder_solid(
+        self,
+        name: str,
+        origin: Tuple[float, float, float],
+        axis_dir: Tuple[float, float, float],
+        x_dir: Optional[Tuple[float, float, float]],
+        length: float,
+        r_outer: float,
+        holes: Optional[List[Tuple[float, float, float]]] = None,
+    ) -> int:
+        """构建任意轴向局部标架 (origin, axis_dir, x_dir) 下的多孔圆柱体/空心管 B-Rep 实体。"""
+        u, v, w = _build_frame(axis_dir, x_dir)
+        hole_list = list(holes or [])
+        faces: List[int] = []
+
+        p_b0 = _local_pt(origin, u, v, w, r_outer, 0.0, 0.0)
+        p_b1 = _local_pt(origin, u, v, w, -r_outer, 0.0, 0.0)
+        p_t0 = _local_pt(origin, u, v, w, r_outer, 0.0, length)
+        p_t1 = _local_pt(origin, u, v, w, -r_outer, 0.0, length)
+
+        vb0 = self.vertex(p_b0)
+        vb1 = self.vertex(p_b1)
+        vt0 = self.vertex(p_t0)
+        vt1 = self.vertex(p_t1)
+
+        c_bot = origin
+        c_top = _local_pt(origin, u, v, w, 0.0, 0.0, length)
+        cb1 = self.circle_edge(vb0, vb1, c_bot, r_outer, z_dir=w, x_dir=u)
+        cb2 = self.circle_edge(vb1, vb0, c_bot, r_outer, z_dir=w, x_dir=u)
+        ct1 = self.circle_edge(vt0, vt1, c_top, r_outer, z_dir=w, x_dir=u)
+        ct2 = self.circle_edge(vt1, vt0, c_top, r_outer, z_dir=w, x_dir=u)
+        ev0 = self.line_edge(vb0, vt0, p_b0, p_t0)
+        ev1 = self.line_edge(vb1, vt1, p_b1, p_t1)
+
+        cyl_out = self.add(f"CYLINDRICAL_SURFACE('',#{self.axis2(c_bot, w, u)},{_fmt_real(r_outer, 6)})")
+        faces.append(self.adv_face(self.oriented_loop([(cb1, True), (ev1, True), (ct1, False), (ev0, False)]), cyl_out, True))
+        faces.append(self.adv_face(self.oriented_loop([(cb2, True), (ev0, True), (ct2, False), (ev1, False)]), cyl_out, True))
+
+        top_inner_loops: List[int] = []
+        bot_inner_loops: List[int] = []
+        for hx, hy, hr in hole_list:
+            hp_b0 = _local_pt(origin, u, v, w, hx + hr, hy, 0.0)
+            hp_b1 = _local_pt(origin, u, v, w, hx - hr, hy, 0.0)
+            hp_t0 = _local_pt(origin, u, v, w, hx + hr, hy, length)
+            hp_t1 = _local_pt(origin, u, v, w, hx - hr, hy, length)
+            hvb0 = self.vertex(hp_b0)
+            hvb1 = self.vertex(hp_b1)
+            hvt0 = self.vertex(hp_t0)
+            hvt1 = self.vertex(hp_t1)
+
+            hc_b = _local_pt(origin, u, v, w, hx, hy, 0.0)
+            hc_t = _local_pt(origin, u, v, w, hx, hy, length)
+            hcb1 = self.circle_edge(hvb0, hvb1, hc_b, hr, z_dir=w, x_dir=u)
+            hcb2 = self.circle_edge(hvb1, hvb0, hc_b, hr, z_dir=w, x_dir=u)
+            hct1 = self.circle_edge(hvt0, hvt1, hc_t, hr, z_dir=w, x_dir=u)
+            hct2 = self.circle_edge(hvt1, hvt0, hc_t, hr, z_dir=w, x_dir=u)
+            hev0 = self.line_edge(hvb0, hvt0, hp_b0, hp_t0)
+            hev1 = self.line_edge(hvb1, hvt1, hp_b1, hp_t1)
+
+            cyl_h = self.add(f"CYLINDRICAL_SURFACE('',#{self.axis2(hc_b, w, u)},{_fmt_real(hr, 6)})")
+            faces.append(self.adv_face(self.oriented_loop([(hcb1, False), (hev0, True), (hct1, True), (hev1, False)]), cyl_h, False))
+            faces.append(self.adv_face(self.oriented_loop([(hcb2, False), (hev1, True), (hct2, True), (hev0, False)]), cyl_h, False))
+            top_inner_loops.append(self.oriented_loop([(hct2, False), (hct1, False)]))
+            bot_inner_loops.append(self.oriented_loop([(hcb1, True), (hcb2, True)]))
+
+        pl_top = self.add(f"PLANE('',#{self.axis2(c_top, w, u)})")
+        faces.append(self.adv_face(self.oriented_loop([(ct1, True), (ct2, True)]), pl_top, True, top_inner_loops))
+        pl_bot = self.add(f"PLANE('',#{self.axis2(c_bot, (-w[0], -w[1], -w[2]), u)})")
+        faces.append(self.adv_face(self.oriented_loop([(cb2, False), (cb1, False)]), pl_bot, True, bot_inner_loops))
+        return self.add_solid(name, faces)
+
+    def _add_slot_through_faces(
+        self,
+        origin: Tuple[float, float, float],
+        u: Tuple[float, float, float],
+        v: Tuple[float, float, float],
+        w: Tuple[float, float, float],
+        lz: float,
+        sx: float,
+        sy: float,
+        half_straight: float,
+        r_slot: float,
+        faces: List[int],
+        top_inner_loops: List[int],
+        bot_inner_loops: List[int],
+    ) -> None:
+        """在局部坐标系 (u, v, w) 下向贯穿板厚 [0, lz] 的两平面添加长圆腰形孔（2 平面 + 2 半圆柱）。"""
+        d = half_straight
+        r = r_slot
+        p_b = [
+            _local_pt(origin, u, v, w, sx + d, sy - r, 0.0),
+            _local_pt(origin, u, v, w, sx + d, sy + r, 0.0),
+            _local_pt(origin, u, v, w, sx - d, sy + r, 0.0),
+            _local_pt(origin, u, v, w, sx - d, sy - r, 0.0),
+        ]
+        p_t = [
+            _local_pt(origin, u, v, w, sx + d, sy - r, lz),
+            _local_pt(origin, u, v, w, sx + d, sy + r, lz),
+            _local_pt(origin, u, v, w, sx - d, sy + r, lz),
+            _local_pt(origin, u, v, w, sx - d, sy - r, lz),
+        ]
+        vb = [self.vertex(p) for p in p_b]
+        vt = [self.vertex(p) for p in p_t]
+        ev = [self.line_edge(vb[k], vt[k], p_b[k], p_t[k]) for k in range(4)]
+
+        cr_b = _local_pt(origin, u, v, w, sx + d, sy, 0.0)
+        cr_t = _local_pt(origin, u, v, w, sx + d, sy, lz)
+        cl_b = _local_pt(origin, u, v, w, sx - d, sy, 0.0)
+        cl_t = _local_pt(origin, u, v, w, sx - d, sy, lz)
+
+        cbr = self.circle_edge(vb[0], vb[1], cr_b, r, z_dir=w, x_dir=u)
+        ctr = self.circle_edge(vt[0], vt[1], cr_t, r, z_dir=w, x_dir=u)
+        lbt = self.line_edge(vb[1], vb[2], p_b[1], p_b[2])
+        ltt = self.line_edge(vt[1], vt[2], p_t[1], p_t[2])
+        cbl = self.circle_edge(vb[2], vb[3], cl_b, r, z_dir=w, x_dir=u)
+        ctl = self.circle_edge(vt[2], vt[3], cl_t, r, z_dir=w, x_dir=u)
+        lbb = self.line_edge(vb[3], vb[0], p_b[3], p_b[0])
+        ltb = self.line_edge(vt[3], vt[0], p_t[3], p_t[0])
+
+        cyl_r = self.add(f"CYLINDRICAL_SURFACE('',#{self.axis2(cr_b, w, u)},{_fmt_real(r, 6)})")
+        faces.append(self.adv_face(self.oriented_loop([(cbr, False), (ev[0], True), (ctr, True), (ev[1], False)]), cyl_r, False))
+
+        neg_v = (-v[0], -v[1], -v[2])
+        neg_u = (-u[0], -u[1], -u[2])
+        pl_up = self.add(f"PLANE('',#{self.axis2(p_b[1], neg_v, neg_u)})")
+        faces.append(self.adv_face(self.oriented_loop([(lbt, False), (ev[1], True), (ltt, True), (ev[2], False)]), pl_up, True))
+
+        cyl_l = self.add(f"CYLINDRICAL_SURFACE('',#{self.axis2(cl_b, w, u)},{_fmt_real(r, 6)})")
+        faces.append(self.adv_face(self.oriented_loop([(cbl, False), (ev[2], True), (ctl, True), (ev[3], False)]), cyl_l, False))
+
+        pl_dn = self.add(f"PLANE('',#{self.axis2(p_b[3], v, u)})")
+        faces.append(self.adv_face(self.oriented_loop([(lbb, False), (ev[3], True), (ltb, True), (ev[0], False)]), pl_dn, True))
+
+        top_inner_loops.append(self.oriented_loop([(ctr, False), (ltb, False), (ctl, False), (ltt, False)]))
+        bot_inner_loops.append(self.oriented_loop([(cbr, True), (lbt, True), (cbl, True), (lbb, True)]))
+
+    def add_perforated_plate_solid(
+        self,
+        name: str,
+        origin: Tuple[float, float, float],
+        x_dir: Tuple[float, float, float],
+        z_dir: Tuple[float, float, float],
+        lx: float,
+        ly: float,
+        lz: float,
+        holes: Optional[List[Tuple[float, float, float]]] = None,
+        slots: Optional[List[Tuple[float, float, float, float]]] = None,
+    ) -> int:
+        """在任意局部标架 (origin, x_dir, z_dir) 构建多孔矩形平板实体（支持圆孔与腰形槽孔）。"""
+        u, v, w = _build_frame(z_dir, x_dir)
+        pts = [
+            _local_pt(origin, u, v, w, 0.0, 0.0, 0.0),
+            _local_pt(origin, u, v, w, lx, 0.0, 0.0),
+            _local_pt(origin, u, v, w, lx, ly, 0.0),
+            _local_pt(origin, u, v, w, 0.0, ly, 0.0),
+            _local_pt(origin, u, v, w, 0.0, 0.0, lz),
+            _local_pt(origin, u, v, w, lx, 0.0, lz),
+            _local_pt(origin, u, v, w, lx, ly, lz),
+            _local_pt(origin, u, v, w, 0.0, ly, lz),
+        ]
+        vs = [self.vertex(p) for p in pts]
+        edge_pairs = [
+            (0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7),
+        ]
+        es = [self.line_edge(vs[a], vs[b], pts[a], pts[b]) for a, b in edge_pairs]
+
+        neg_u = (-u[0], -u[1], -u[2])
+        neg_v = (-v[0], -v[1], -v[2])
+        neg_w = (-w[0], -w[1], -w[2])
+        side_defs = [
+            (pts[0], neg_v, u, [(es[0], True), (es[9], True), (es[4], False), (es[8], False)]),
+            (pts[2], v, neg_u, [(es[2], True), (es[11], True), (es[6], False), (es[10], False)]),
+            (pts[1], u, v, [(es[1], True), (es[10], True), (es[5], False), (es[9], False)]),
+            (pts[3], neg_u, neg_v, [(es[3], True), (es[8], True), (es[7], False), (es[11], False)]),
+        ]
+        faces: List[int] = []
+        for orig, n_dir, xd, eloop in side_defs:
+            pl = self.add(f"PLANE('',#{self.axis2(orig, n_dir, xd)})")
+            faces.append(self.adv_face(self.oriented_loop(eloop), pl, True))
+
+        top_inner: List[int] = []
+        bot_inner: List[int] = []
+        for hx, hy, hr in (holes or []):
+            hb0 = _local_pt(origin, u, v, w, hx + hr, hy, 0.0)
+            hb1 = _local_pt(origin, u, v, w, hx - hr, hy, 0.0)
+            ht0 = _local_pt(origin, u, v, w, hx + hr, hy, lz)
+            ht1 = _local_pt(origin, u, v, w, hx - hr, hy, lz)
+            hvb0, hvb1, hvt0, hvt1 = self.vertex(hb0), self.vertex(hb1), self.vertex(ht0), self.vertex(ht1)
+            hcb = _local_pt(origin, u, v, w, hx, hy, 0.0)
+            hct = _local_pt(origin, u, v, w, hx, hy, lz)
+            hcb1 = self.circle_edge(hvb0, hvb1, hcb, hr, z_dir=w, x_dir=u)
+            hcb2 = self.circle_edge(hvb1, hvb0, hcb, hr, z_dir=w, x_dir=u)
+            hct1 = self.circle_edge(hvt0, hvt1, hct, hr, z_dir=w, x_dir=u)
+            hct2 = self.circle_edge(hvt1, hvt0, hct, hr, z_dir=w, x_dir=u)
+            hev0 = self.line_edge(hvb0, hvt0, hb0, ht0)
+            hev1 = self.line_edge(hvb1, hvt1, hb1, ht1)
+            cyl_h = self.add(f"CYLINDRICAL_SURFACE('',#{self.axis2(hcb, w, u)},{_fmt_real(hr, 6)})")
+            faces.append(self.adv_face(self.oriented_loop([(hcb1, False), (hev0, True), (hct1, True), (hev1, False)]), cyl_h, False))
+            faces.append(self.adv_face(self.oriented_loop([(hcb2, False), (hev1, True), (hct2, True), (hev0, False)]), cyl_h, False))
+            top_inner.append(self.oriented_loop([(hct2, False), (hct1, False)]))
+            bot_inner.append(self.oriented_loop([(hcb1, True), (hcb2, True)]))
+
+        for sx, sy, d_half, r_slot in (slots or []):
+            self._add_slot_through_faces(origin, u, v, w, lz, sx, sy, d_half, r_slot, faces, top_inner, bot_inner)
+
+        pl_bot = self.add(f"PLANE('',#{self.axis2(pts[0], neg_w, u)})")
+        faces.append(self.adv_face(self.oriented_loop([(es[3], False), (es[2], False), (es[1], False), (es[0], False)]), pl_bot, True, bot_inner))
+
+        pl_top = self.add(f"PLANE('',#{self.axis2(pts[4], w, u)})")
+        faces.append(self.adv_face(self.oriented_loop([(es[4], True), (es[5], True), (es[6], True), (es[7], True)]), pl_top, True, top_inner))
+        return self.add_solid(name, faces)
+
+    def add_c_channel_solid(
+        self,
+        name: str,
+        x0: float,
+        x1: float,
+        y0: float,
+        y1: float,
+        z0: float,
+        z1: float,
+        thk: float = 3.0,
+        open_up: bool = True,
+        web_slots: Optional[List[Tuple[float, float, float, float]]] = None,
+    ) -> int:
+        """构建沿 X 轴挤出的折弯 C 型槽钢实体，可选在腹板开长圆腰形安装孔。"""
+        # 截面在 YZ 平面，均按右手系 (+Y x +Z = +X) 逆时针顺序排列 8 个顶点
+        if open_up:
+            # 腹板在底 y0..y0+thk，两翼缘朝 +Y 伸至 y1
+            prof = [
+                (y0, z1),
+                (y0, z0),
+                (y1, z0),
+                (y1, z0 + thk),
+                (y0 + thk, z0 + thk),
+                (y0 + thk, z1 - thk),
+                (y1, z1 - thk),
+                (y1, z1),
+            ]
+            # 底腹板外底面是 side_idx=0 (p0->p1, 法线 -Y)，内底面是 side_idx=4 (p4->p5, 法线 +Y)
+            web_outer_idx = 0
+            web_inner_idx = 4
+            web_slot_origin = (x0, y0, z1)
+            web_u = (1.0, 0.0, 0.0)
+            web_v = (0.0, 0.0, -1.0)
+            web_w = (0.0, 1.0, 0.0)
+        else:
+            # 腹板在顶 y1-thk..y1，两翼缘朝 -Y 伸至 y0
+            prof = [
+                (y1, z0),
+                (y1, z1),
+                (y0, z1),
+                (y0, z1 - thk),
+                (y1 - thk, z1 - thk),
+                (y1 - thk, z0 + thk),
+                (y0, z0 + thk),
+                (y0, z0),
+            ]
+            # 顶腹板外顶面是 side_idx=0 (p0->p1, 法线 +Y)，内底面是 side_idx=4 (p4->p5, 法线 -Y)
+            web_outer_idx = 0
+            web_inner_idx = 4
+            web_slot_origin = (x0, y1, z0)
+            web_u = (1.0, 0.0, 0.0)
+            web_v = (0.0, 0.0, 1.0)
+            web_w = (0.0, -1.0, 0.0)
+
+        n_p = len(prof)
+        pts_l = [(x0, py, pz) for py, pz in prof]
+        pts_r = [(x1, py, pz) for py, pz in prof]
+        vs_l = [self.vertex(p) for p in pts_l]
+        vs_r = [self.vertex(p) for p in pts_r]
+
+        eb = [self.line_edge(vs_l[i], vs_l[(i + 1) % n_p], pts_l[i], pts_l[(i + 1) % n_p]) for i in range(n_p)]
+        et = [self.line_edge(vs_r[i], vs_r[(i + 1) % n_p], pts_r[i], pts_r[(i + 1) % n_p]) for i in range(n_p)]
+        ex = [self.line_edge(vs_l[i], vs_r[i], pts_l[i], pts_r[i]) for i in range(n_p)]
+
+        faces: List[int] = []
+        web_top_inners: List[int] = []
+        web_bot_inners: List[int] = []
+        for sx_abs, sz_abs, d_half, r_slot in (web_slots or []):
+            sv_local = (z1 - sz_abs) if open_up else (sz_abs - z0)
+            self._add_slot_through_faces(
+                web_slot_origin, web_u, web_v, web_w, thk,
+                sx_abs - x0, sv_local, d_half, r_slot,
+                faces, web_top_inners, web_bot_inners,
+            )
+
+        # -X 端面与 +X 端面
+        pl_l = self.add(f"PLANE('',#{self.axis2(pts_l[0], (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0))})")
+        faces.append(self.adv_face(self.oriented_loop([(eb[i], False) for i in range(n_p - 1, -1, -1)]), pl_l, True))
+
+        pl_r = self.add(f"PLANE('',#{self.axis2(pts_r[0], (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))})")
+        faces.append(self.adv_face(self.oriented_loop([(et[i], True) for i in range(n_p)]), pl_r, True))
+
+        # 8 个挤出侧面（由右手系 d_seg x (+X) 得到外法线，环顺时针依次为 eb[i]+, ex[inext]+, et[i]-, ex[i]-）
+        for i in range(n_p):
+            inext = (i + 1) % n_p
+            p_a, p_b = pts_l[i], pts_l[inext]
+            d_seg = _norm_vec(_sub(p_b, p_a))
+            n_side = _cross(d_seg, (1.0, 0.0, 0.0))
+            pl_s = self.add(f"PLANE('',#{self.axis2(p_a, n_side, d_seg)})")
+            eloop = [(eb[i], True), (ex[inext], True), (et[i], False), (ex[i], False)]
+            inners = None
+            if i == web_outer_idx and web_bot_inners:
+                inners = web_bot_inners
+            elif i == web_inner_idx and web_top_inners:
+                inners = web_top_inners
+            faces.append(self.adv_face(self.oriented_loop(eloop), pl_s, True, inners))
+
+        return self.add_solid(name, faces)
+
     def add_spiral_wall_solid(
         self,
         name: str,
@@ -466,43 +815,309 @@ def generate_flange_step(
     return builder.build()
 
 
-def generate_coil_step(
+def compute_coil_step_layout(
     spec: Dict[str, Any],
     flange_record: Optional[Dict[str, Any]] = None,
-) -> str:
-    """生成翅片盘管多实体装配 B-Rep .step（芯体、左右集管、上下安装槽独立 CLOSED_SHELL）。"""
+) -> Dict[str, Any]:
+    """计算生产级多实体翅片盘管 B-Rep 装配布局与精确解析体积基准（零实体干涉）。"""
     g = _coil_geom(spec)
     fl, fh, depth, hdr_w = g["fl"], g["fh"], g["depth"], g["header_w"]
+    rows = int(round(g["rows"]))
+    pt = g["pt"]
+    od = g["od"]
+    fod = g["fod"]
 
-    builder = _StepBuilder("open_hx_coil", "Parametric Finned-Tube Coil Assembly")
-    builder.add_box_solid("Core_Envelope", 0.0, 0.0, 0.0, fl, fh, depth)
-    builder.add_box_solid("Header_Left", -hdr_w - 1.0, 10.0, 10.0, -1.0, fh - 10.0, depth - 10.0)
-    builder.add_box_solid("Header_Right", fl + 1.0, 10.0, 10.0, fl + hdr_w + 1.0, fh - 10.0, depth - 10.0)
-    builder.add_box_solid("Channel_Top", 0.0, fh + 1.0, 0.0, fl, fh + 25.0, depth)
-    builder.add_box_solid("Channel_Bottom", 0.0, -25.0, 0.0, fl, -1.0, depth)
+    plate_thk = max(2.0, min(10.0, float(spec.get("side_plate_thk_mm", 4.0))))
+    if fl <= 2.0 * plate_thk + 20.0:
+        plate_thk = max(2.0, (fl - 20.0) * 0.1)
 
+    ch_h = max(16.0, min(40.0, float(spec.get("channel_height_mm", 25.0))))
+    ch_thk = max(2.0, min(5.0, float(spec.get("channel_thk_mm", 3.0))))
+    ch_gap_y = 0.2
+
+    tube_wall = max(1.0, min(3.0, float(spec.get("tube_wall_mm", max(1.2, min(2.5, od * 0.08))))))
+    r_tube_out = 0.5 * od
+    r_tube_in = max(1.0, r_tube_out - tube_wall)
+    r_plate_hole = r_tube_out + 0.3
+
+    # 在 YZ 平面生成标准叉排管孔矩阵，并确保留够边距与孔间筋宽
+    row_pitch_z = pt * 0.86602540378
+    z_span = max(0.0, (rows - 1) * row_pitch_z)
+    z_start = 0.5 * (depth - z_span)
+    edge_y = max(r_plate_hole + 6.0, min(0.5 * fod + 8.0, 0.2 * fh))
+    n_per_row = max(2, int((fh - 2.0 * edge_y) // pt) + 1)
+    y_span = (n_per_row - 1) * pt
+
+    all_tubes: List[Tuple[float, float]] = []
+    for r in range(rows):
+        zc = z_start + r * row_pitch_z
+        if zc - r_plate_hole < 3.0 or zc + r_plate_hole > depth - 3.0:
+            continue
+        stagger = (0.5 * pt) if (r % 2 == 1 and rows > 1) else 0.0
+        y_base = 0.5 * (fh - y_span) - 0.25 * pt * (1.0 if rows > 1 else 0.0) + stagger
+        for j in range(n_per_row):
+            yc = y_base + j * pt
+            if r_plate_hole + 4.0 <= yc <= fh - r_plate_hole - 4.0:
+                all_tubes.append((yc, zc))
+
+    if not all_tubes:
+        all_tubes = [(0.5 * fh, 0.5 * depth)]
+
+    # 为兼顾 OCCT 实体校验性能与完整包络表达，超大规模盘管导出全部边界管 + 均匀采样内管（<= 32 根）
+    max_3d_tubes = max(4, int(spec.get("max_3d_tubes", 32)))
+    if len(all_tubes) <= max_3d_tubes:
+        selected_tubes = list(all_tubes)
+    else:
+        ys_vals = [t[0] for t in all_tubes]
+        zs_vals = [t[1] for t in all_tubes]
+        y_min_t, y_max_t = min(ys_vals), max(ys_vals)
+        z_min_t, z_max_t = min(zs_vals), max(zs_vals)
+        boundary = [
+            t for t in all_tubes
+            if abs(t[0] - y_min_t) < 1e-6 or abs(t[0] - y_max_t) < 1e-6
+            or abs(t[1] - z_min_t) < 1e-6 or abs(t[1] - z_max_t) < 1e-6
+        ]
+        interior = [t for t in all_tubes if t not in boundary]
+        selected_tubes = []
+        if len(boundary) >= max_3d_tubes:
+            step_b = len(boundary) / float(max_3d_tubes)
+            for k in range(max_3d_tubes):
+                selected_tubes.append(boundary[int(k * step_b)])
+        else:
+            selected_tubes.extend(boundary)
+            rem = max_3d_tubes - len(selected_tubes)
+            if interior and rem > 0:
+                step_i = max(1.0, len(interior) / float(rem))
+                idx_f = 0.0
+                while len(selected_tubes) < max_3d_tubes and int(idx_f) < len(interior):
+                    selected_tubes.append(interior[int(idx_f)])
+                    idx_f += step_i
+
+    tube_x0 = -2.0
+    tube_x1 = fl + 2.0
+    tube_len = tube_x1 - tube_x0
+
+    # 上下 C 型槽钢（腹板长圆腰孔）
+    slot_half_d = 6.0
+    slot_r = 5.0
+    z_slot = 0.5 * depth
+    slot_xs = [0.15 * fl, 0.38 * fl, 0.62 * fl, 0.85 * fl]
+    if fl < 260.0:
+        slot_xs = [0.25 * fl, 0.75 * fl]
+    web_slots = [(sx, z_slot, slot_half_d, slot_r) for sx in slot_xs]
+
+    # 集管与接管颈尺寸
+    hdr_r = max(0.5 * hdr_w, 35.0)
+    r_noz_in = min(0.48 * hdr_r, 20.0)
     if flange_record is not None:
-        r_in = 0.5 * _pos_float(flange_record["dn_mm"], "dn_mm")
-        r_out = 0.5 * _pos_float(flange_record["od_mm"], "od_mm")
+        dn_mm = _pos_float(flange_record["dn_mm"], "dn_mm")
+        r_noz_in = 0.5 * dn_mm
+        hdr_r = max(hdr_r, r_noz_in + 6.0)
+    hdr_wall = max(3.0, min(6.0, hdr_r * 0.14))
+    hdr_r_in = max(4.0, hdr_r - hdr_wall)
+    r_noz_out = min(hdr_r - 1.0, r_noz_in + max(4.0, 0.1 * r_noz_in))
+    if r_noz_out <= r_noz_in + 1.0:
+        hdr_r = r_noz_in + 6.0
+        hdr_r_in = max(4.0, hdr_r - hdr_wall)
+        r_noz_out = r_noz_in + 4.5
+
+    hdr_y0 = 8.0
+    hdr_y1 = fh - 8.0
+    hdr_len = hdr_y1 - hdr_y0
+    cx_hdr_l = -hdr_r - 4.0
+    cx_hdr_r = fl + hdr_r + 4.0
+    cz_hdr = 0.5 * depth
+
+    handing = str(spec.get("handing", "LH")).upper()
+    cx_noz = cx_hdr_r if handing == "RH" else cx_hdr_l
+
+    cy_in = 0.75 * fh
+    cy_out = 0.25 * fh
+
+    flange_spec: Optional[Dict[str, Any]] = None
+    if flange_record is not None:
+        r_in_f = 0.5 * _pos_float(flange_record["dn_mm"], "dn_mm")
+        r_out_f = 0.5 * _pos_float(flange_record["od_mm"], "od_mm")
         r_pcd = 0.5 * _pos_float(flange_record["pcd_mm"], "pcd_mm")
         b_cnt = _pos_int(flange_record["bolt_count"], "bolt_count", min_val=3)
         r_h = 0.5 * _pos_float(flange_record["bolt_hole_mm"], "bolt_hole_mm")
         f_thk = _pos_float(flange_record.get("thickness_mm", 20.0), "thickness_mm")
-        f_holes: List[Tuple[float, float, float]] = [(0.0, 0.0, r_in)]
+        f_holes: List[Tuple[float, float, float]] = [(0.0, 0.0, r_in_f)]
         min_ch = r_pcd * math.sin(math.pi / b_cnt)
-        if r_in + 0.5 < r_pcd - r_h and r_pcd + r_h < r_out - 0.5 and r_h < min_ch - 0.5:
+        if r_in_f + 0.5 < r_pcd - r_h and r_pcd + r_h < r_out_f - 0.5 and r_h < min_ch - 0.5:
             for i in range(b_cnt):
                 ang = 2.0 * math.pi * (i + 0.5) / b_cnt
                 f_holes.append((r_pcd * math.cos(ang), r_pcd * math.sin(ang), r_h))
-        z_f0 = -f_thk - 5.0
-        z_f1 = -5.0
-        cx_noz = -0.5 * hdr_w - 1.0
-        cy_in = 0.75 * fh
-        cy_out = 0.25 * fh
-        f_holes_in = [(cx_noz + hx, cy_in + hy, hr) for hx, hy, hr in f_holes]
-        f_holes_out = [(cx_noz + hx, cy_out + hy, hr) for hx, hy, hr in f_holes]
-        builder.add_perforated_cylinder_solid("Nozzle_Flange_In", cx_noz, cy_in, z_f0, z_f1, r_out, f_holes_in)
-        builder.add_perforated_cylinder_solid("Nozzle_Flange_Out", cx_noz, cy_out, z_f0, z_f1, r_out, f_holes_out)
+        if cy_in - cy_out <= 2.0 * r_out_f + 4.0:
+            cy_in = min(fh - r_out_f - 10.0, max(0.5 * fh + r_out_f + 3.0, cy_in))
+            cy_out = max(r_out_f + 10.0, min(0.5 * fh - r_out_f - 3.0, cy_out))
+        flange_spec = {
+            "r_in": r_in_f,
+            "r_out": r_out_f,
+            "f_thk": f_thk,
+            "holes": f_holes,
+        }
+
+    z_neck_start = cz_hdr - hdr_r - 0.1
+    z_neck_end = min(-10.0, z_neck_start - max(32.0, 0.5 * hdr_r))
+    neck_len = z_neck_start - z_neck_end
+
+    # 解析体积精确求和
+    plate_area = fh * depth - len(selected_tubes) * math.pi * (r_plate_hole ** 2)
+    vol_plates = 2.0 * plate_area * plate_thk
+    ch_area = ch_h * depth - (ch_h - ch_thk) * (depth - 2.0 * ch_thk)
+    slot_area = 4.0 * slot_half_d * slot_r + math.pi * (slot_r ** 2)
+    vol_channels = 2.0 * (ch_area * fl - len(web_slots) * slot_area * ch_thk)
+    vol_tubes = len(selected_tubes) * math.pi * (r_tube_out ** 2 - r_tube_in ** 2) * tube_len
+    vol_headers = 2.0 * math.pi * (hdr_r ** 2 - hdr_r_in ** 2) * hdr_len
+    vol_necks = 2.0 * math.pi * (r_noz_out ** 2 - r_noz_in ** 2) * neck_len
+    vol_flanges = 0.0
+    solid_count = 2 + 2 + len(selected_tubes) + 2 + 2
+    if flange_spec is not None:
+        f_area = math.pi * (flange_spec["r_out"] ** 2) - sum(
+            math.pi * (hr ** 2) for _, _, hr in flange_spec["holes"]
+        )
+        vol_flanges = 2.0 * f_area * flange_spec["f_thk"]
+        solid_count += 2
+
+    z_min_bbox = (z_neck_end - flange_spec["f_thk"]) if flange_spec is not None else min(0.0, z_neck_end)
+    z_max_bbox = max(depth, cz_hdr + hdr_r)
+    x_min_bbox = min(cx_hdr_l - hdr_r, (cx_noz - flange_spec["r_out"]) if flange_spec is not None else (cx_hdr_l - hdr_r))
+    x_max_bbox = max(cx_hdr_r + hdr_r, (cx_noz + flange_spec["r_out"]) if flange_spec is not None else (cx_hdr_r + hdr_r))
+    y_min_bbox = -ch_h - ch_gap_y
+    y_max_bbox = fh + ch_h + ch_gap_y
+
+    return {
+        "fl": fl,
+        "fh": fh,
+        "depth": depth,
+        "plate_thk": plate_thk,
+        "ch_h": ch_h,
+        "ch_thk": ch_thk,
+        "ch_gap_y": ch_gap_y,
+        "r_tube_out": r_tube_out,
+        "r_tube_in": r_tube_in,
+        "r_plate_hole": r_plate_hole,
+        "tube_x0": tube_x0,
+        "tube_x1": tube_x1,
+        "tube_len": tube_len,
+        "selected_tubes": selected_tubes,
+        "total_design_tubes": len(all_tubes),
+        "web_slots": web_slots,
+        "hdr_r": hdr_r,
+        "hdr_r_in": hdr_r_in,
+        "hdr_y0": hdr_y0,
+        "hdr_y1": hdr_y1,
+        "hdr_len": hdr_len,
+        "cx_hdr_l": cx_hdr_l,
+        "cx_hdr_r": cx_hdr_r,
+        "cz_hdr": cz_hdr,
+        "cx_noz": cx_noz,
+        "cy_in": cy_in,
+        "cy_out": cy_out,
+        "r_noz_in": r_noz_in,
+        "r_noz_out": r_noz_out,
+        "neck_len": neck_len,
+        "z_neck_start": z_neck_start,
+        "z_neck_end": z_neck_end,
+        "flange_spec": flange_spec,
+        "expected_solid_count": solid_count,
+        "expected_volume_mm3": vol_plates + vol_channels + vol_tubes + vol_headers + vol_necks + vol_flanges,
+        "expected_bbox_mm": (x_min_bbox, y_min_bbox, z_min_bbox, x_max_bbox, y_max_bbox, z_max_bbox),
+    }
+
+
+def generate_coil_step(
+    spec: Dict[str, Any],
+    flange_record: Optional[Dict[str, Any]] = None,
+) -> str:
+    """生成生产级翅片盘管多实体装配 B-Rep .step（打孔管板、C型腰孔槽钢、多排管束、双圆筒集管、接管颈与可选法兰）。"""
+    lay = compute_coil_step_layout(spec, flange_record=flange_record)
+    fl = lay["fl"]
+    fh = lay["fh"]
+    depth = lay["depth"]
+    plate_thk = lay["plate_thk"]
+
+    builder = _StepBuilder("open_hx_coil", "Parametric Finned-Tube Coil Multi-Solid Assembly")
+
+    # 1. 左右打孔边板（端板孔径较管外径大 0.3 mm，确保零干涉）
+    plate_holes = [(yc, zc, lay["r_plate_hole"]) for yc, zc in lay["selected_tubes"]]
+    builder.add_perforated_plate_solid(
+        "SidePlate_Left",
+        (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0),
+        fh, depth, plate_thk,
+        holes=plate_holes,
+    )
+    builder.add_perforated_plate_solid(
+        "SidePlate_Right",
+        (fl - plate_thk, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0),
+        fh, depth, plate_thk,
+        holes=plate_holes,
+    )
+
+    # 2. 上下折弯 C 型槽钢（腹板带长圆安装腰孔，预留 0.2 mm 装配间隙）
+    builder.add_c_channel_solid(
+        "SideChannel_Top",
+        0.0, fl,
+        fh + lay["ch_gap_y"], fh + lay["ch_h"] + lay["ch_gap_y"],
+        0.0, depth,
+        thk=lay["ch_thk"], open_up=True, web_slots=lay["web_slots"],
+    )
+    builder.add_c_channel_solid(
+        "SideChannel_Bot",
+        0.0, fl,
+        -lay["ch_h"] - lay["ch_gap_y"], -lay["ch_gap_y"],
+        0.0, depth,
+        thk=lay["ch_thk"], open_up=False, web_slots=lay["web_slots"],
+    )
+
+    # 3. 换热管束（独立空心圆柱实体）
+    for idx, (yc, zc) in enumerate(lay["selected_tubes"], start=1):
+        builder.add_oriented_cylinder_solid(
+            f"Tube_{idx:03d}",
+            (lay["tube_x0"], yc, zc),
+            (1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
+            lay["tube_len"], lay["r_tube_out"],
+            holes=[(0.0, 0.0, lay["r_tube_in"])],
+        )
+
+    # 4. 左右圆筒形集管（留出管头 2 mm 净间隙）
+    builder.add_oriented_cylinder_solid(
+        "Header_Inlet",
+        (lay["cx_hdr_l"], lay["hdr_y0"], lay["cz_hdr"]),
+        (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+        lay["hdr_len"], lay["hdr_r"],
+        holes=[(0.0, 0.0, lay["hdr_r_in"])],
+    )
+    builder.add_oriented_cylinder_solid(
+        "Header_Outlet",
+        (lay["cx_hdr_r"], lay["hdr_y0"], lay["cz_hdr"]),
+        (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+        lay["hdr_len"], lay["hdr_r"],
+        holes=[(0.0, 0.0, lay["hdr_r_in"])],
+    )
+
+    # 5. 进出口接管短节（起自集管外壁净空 0.1 mm 处，沿 -Z 伸出）
+    for tag, cy in (("In", lay["cy_in"]), ("Out", lay["cy_out"])):
+        builder.add_oriented_cylinder_solid(
+            f"Nozzle_Neck_{tag}",
+            (lay["cx_noz"], cy, lay["z_neck_start"]),
+            (0.0, 0.0, -1.0), (-1.0, 0.0, 0.0),
+            lay["neck_len"], lay["r_noz_out"],
+            holes=[(0.0, 0.0, lay["r_noz_in"])],
+        )
+
+    # 6. 可选标准螺栓法兰（与接管端面平齐贴合）
+    fspec = lay["flange_spec"]
+    if fspec is not None:
+        for tag, cy in (("In", lay["cy_in"]), ("Out", lay["cy_out"])):
+            builder.add_oriented_cylinder_solid(
+                f"Nozzle_Flange_{tag}",
+                (lay["cx_noz"], cy, lay["z_neck_end"]),
+                (0.0, 0.0, -1.0), (-1.0, 0.0, 0.0),
+                fspec["f_thk"], fspec["r_out"],
+                holes=fspec["holes"],
+            )
 
     return builder.build()
 

@@ -50,6 +50,33 @@ function coilGeom(spec) {
   return { fl, fh, rows, pt, od, fod, fp, depth, headerW };
 }
 
+export function calcSheetMetalBendAllowance(thicknessMm, material = "304", bendAngleDeg = 90.0, insideRadiusMm = null) {
+  const thk = posFloat(thicknessMm, "thickness_mm");
+  const ang = posFloat(bendAngleDeg, "bend_angle_deg");
+  const matU = String(material ?? "304").toUpperCase();
+  let kFactor = 0.40;
+  if (["CU", "T2", "COPPER", "紫铜"].some((k) => matU.includes(k))) kFactor = 0.45;
+  else if (["20#", "CS", "ND", "09CRCUSB", "Q235", "碳钢", "ND钢"].some((k) => matU.includes(k))) kFactor = 0.38;
+  else if (["304", "316", "SS", "SUS"].some((k) => matU.includes(k))) kFactor = 0.42;
+  const rIn = (insideRadiusMm !== null && insideRadiusMm !== undefined) ? posFloat(insideRadiusMm, "inside_radius_mm") : Math.max(1.0, thk);
+  const theta = ang * Math.PI / 180.0;
+  const ba = theta * (rIn + kFactor * thk);
+  const ossb = Math.tan(0.5 * theta) * (rIn + thk);
+  const bd = 2.0 * ossb - ba;
+  const kerfMm = thk <= 4.0 ? 0.15 : 0.25;
+  return {
+    material: String(material),
+    thickness_mm: roundPy(thk, 3),
+    k_factor: kFactor,
+    bend_angle_deg: roundPy(ang, 2),
+    inside_radius_mm: roundPy(rIn, 3),
+    bend_allowance_mm: roundPy(ba, 3),
+    bend_deduction_mm: roundPy(bd, 3),
+    laser_kerf_mm: kerfMm,
+    kerf_offset_mm: roundPy(0.5 * kerfMm, 4),
+  };
+}
+
 function dxfHeader(extMinX, extMinY, extMaxX, extMaxY) {
   return [
     "0", "SECTION",
@@ -162,6 +189,7 @@ export function generateFlangeDxf(record, boreMm = null) {
       ["BOLT_HOLES", 3, "CONTINUOUS"],
       ["BORE", 4, "CONTINUOUS"],
       ["CENTERLINES", 8, "DASHDOT"],
+      ["ENGRAVE", 6, "CONTINUOUS"],
       ["TEXT", 2, "CONTINUOUS"],
     ]),
     ...dxfBlocks(),
@@ -180,6 +208,9 @@ export function generateFlangeDxf(record, boreMm = null) {
     lines.push(...dxfCircle("BOLT_HOLES", bx, by, boltHole / 2.0));
   }
 
+  const kerfVal = thk <= 4.0 ? 0.15 : 0.25;
+  lines.push(...dxfLine("ENGRAVE", 0.0, od * 0.5 - 5.0, 0.0, od * 0.5 - 1.5));
+  lines.push(...dxfText("ENGRAVE", -od * 0.22, pcd * 0.28, Math.max(3.0, txtH - 1.0), `${record.dn} KERF+${(0.5 * kerfVal).toFixed(3)}`));
   lines.push(...dxfText("TEXT", -od * 0.52, -od * 0.57, txtH, `${record.dn} ${std} ${pCls}`));
   lines.push(...dxfText(
     "TEXT",
@@ -208,6 +239,8 @@ export function generateCoilDxf(spec) {
       ["TUBES", 3, "CONTINUOUS"],
       ["HEADERS", 4, "CONTINUOUS"],
       ["CENTERLINES", 8, "DASHDOT"],
+      ["BEND_LINE", 5, "DASHDOT"],
+      ["ENGRAVE", 6, "CONTINUOUS"],
       ["TEXT", 2, "CONTINUOUS"],
     ]),
     ...dxfBlocks(),
@@ -235,6 +268,30 @@ export function generateCoilDxf(spec) {
   lines.push(...dxfLine("CASING", sx + casingDepth, 0.0, sx + casingDepth, fh));
   lines.push(...dxfLine("CASING", sx + casingDepth, fh, sx, fh));
   lines.push(...dxfLine("CASING", sx, fh, sx, 0.0));
+
+  const bendMat = String(spec.casing_material ?? "304");
+  const bendThk = Number(spec.channel_thk_mm ?? 3.0);
+  const bendInfo = calcSheetMetalBendAllowance(bendThk, bendMat);
+  const bendInsetY = Math.min(22.0, fh * 0.12);
+  const bendInsetX = Math.min(22.0, casingDepth * 0.18);
+  lines.push(...dxfLine("BEND_LINE", 0.0, bendInsetY, fl, bendInsetY));
+  lines.push(...dxfLine("BEND_LINE", 0.0, fh - bendInsetY, fl, fh - bendInsetY));
+  lines.push(...dxfLine("BEND_LINE", sx + bendInsetX, 0.0, sx + bendInsetX, fh));
+  lines.push(...dxfLine("BEND_LINE", sx + casingDepth - bendInsetX, 0.0, sx + casingDepth - bendInsetX, fh));
+
+  const ax0 = sx + 0.2 * casingDepth;
+  const ax1 = sx + 0.8 * casingDepth;
+  const ay = 0.5 * fh;
+  lines.push(...dxfLine("ENGRAVE", ax0, ay, ax1, ay));
+  lines.push(...dxfLine("ENGRAVE", ax1 - 10.0, ay + 6.0, ax1, ay));
+  lines.push(...dxfLine("ENGRAVE", ax1 - 10.0, ay - 6.0, ax1, ay));
+  lines.push(...dxfText(
+    "ENGRAVE",
+    Math.max(15.0, fl * 0.04),
+    Math.max(8.0, bendInsetY + 6.0),
+    12.0,
+    `BEND K=${bendInfo.k_factor.toFixed(2)} BA=${bendInfo.bend_allowance_mm.toFixed(2)} BD=${bendInfo.bend_deduction_mm.toFixed(2)} KERF=${bendInfo.laser_kerf_mm.toFixed(2)}mm`,
+  ));
 
   const rowPitch = pt * 0.8660254;
   const startX = sx + (casingDepth - (rows - 1) * rowPitch) / 2.0;

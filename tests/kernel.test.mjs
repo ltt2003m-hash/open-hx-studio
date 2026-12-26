@@ -168,4 +168,38 @@ test("OpenHX-Studio Browser ESM Kernel", async (t) => {
     assert.throws(() => rateFinnedCoil({ fin_material: "20G" }));
     assert.throws(() => rateFinnedCoil({ fin_bond_method: "epoxy_bond" }));
   });
+
+  await t.test("runs all 17 non-self-inverted benchmarks and enforces R1 calibrator + R5 guardrails", async () => {
+    const k = await import("../web/js/hx_kernel.mjs");
+    const bmExport = await import("open-hx-studio/benchmarks");
+    assert.ok(bmExport.EXPERIMENTAL_BENCHMARKS && bmExport.EXPERIMENTAL_BENCHMARKS.benchmarks["BM-17"]);
+
+    const rep = k.runLiteratureBenchmarks();
+    assert.equal(rep.total_cases, 17);
+    assert.equal(rep.passed_cases, 17);
+    assert.equal(rep.all_passed, true);
+    assert.ok(rep.mape_pct <= 0.5);
+
+    const csvText = [
+      "case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg",
+      "JS-AEL,ael,45.0,45.0,85.0,,25.0,60.0,,18.2,2900.0",
+    ].join("\n");
+    const recs = k.parseCalibrationCsv(csvText);
+    const comp = k.compareExperimentalData(
+      { equipment_type: "ael", u_clean_w_m2k: 1400.0, area_m2: 108.37, theoretical_mass_kg: 3047.5 },
+      recs,
+      true
+    );
+    assert.equal(comp.weighbridge_alert, "UNDERWEIGHT_ALERT");
+    assert.equal(comp.physical_guardrails_passed, true);
+
+    assert.throws(() => k.compareExperimentalData(
+      { equipment_type: "preheater", design_pressure_kpa: 100.0 },
+      [{ case_id: "PH-BLK", equipment_type: "preheater", primary_flow_m3_h: 5000.0, secondary_flow_m3_h: 4000.0, t_hot_in_c: 180.0, t_cold_in_c: 25.0, t_cold_out_c: 90.0 }]
+    ));
+    assert.throws(() => k.compareExperimentalData(
+      { equipment_type: "ael" },
+      [{ case_id: "CROSS", primary_flow_m3_h: 20.0, secondary_flow_m3_h: 20.0, t_hot_in_c: 70.0, t_cold_in_c: 20.0, t_cold_out_c: 75.0 }]
+    ));
+  });
 });

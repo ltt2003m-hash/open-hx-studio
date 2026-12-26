@@ -31,16 +31,23 @@ from .thermo import (
     calc_shellside_bell_delaware,
     calc_thin_wall_precheck,
     calc_tube_vibration_tema,
+    compare_experimental_data,
+    export_experimental_comparison_csv,
     export_sweep_csv,
     rate_finned_coil,
     sweep_parameter,
 )
-from .weight_audit import audit_competing_quotes, compute_bare_core_weight
+from .weight_audit import (
+    audit_competing_quotes,
+    compute_bare_core_weight,
+    generate_weighbridge_sheet,
+)
 from .workshop_pkg import (
     calc_welding_wps_card,
     generate_caliper_gauge_card,
     generate_cnc_drilling_gcode,
     generate_pressure_test_record,
+    generate_skip_welding_plan,
     optimize_cutting_stock_1d,
 )
 
@@ -270,7 +277,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_nest.add_argument("--stock-length", type=float, default=6000.0)
     p_nest.add_argument("--kerf", type=float, default=4.0)
     p_nest.add_argument("--min-offcut", type=float, default=300.0)
-    p_nest.add_argument("--format", choices=["json", "csv"], default="json")
+    p_nest.add_argument("--format", choices=["json", "csv", "svg"], default="json")
     p_nest.add_argument("--out", type=Path, default=None)
 
     p_wps = sub.add_parser("wps", help="Generate welding consumables & TIG/SAW WPS card")
@@ -337,6 +344,31 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_mat.add_argument("--temp", type=float, default=None, help="Evaluate k(T), E(T), alpha(T), S(T) at temp_c")
     p_mat.add_argument("--format", choices=["json", "md"], default="json")
     p_mat.add_argument("--out", type=Path, default=None)
+
+    p_swp = sub.add_parser("skip-weld", help="Generate symmetric 4-quadrant skip-welding sequence & SVG")
+    p_swp.add_argument("--holes", default=None, help="JSON list of {x,y,d} or @path/to/holes.json")
+    p_swp.add_argument("--dn", type=int, default=100, help="Flange DN to auto-generate pattern if --holes omitted")
+    p_swp.add_argument("--standard", default="EN 1092-1")
+    p_swp.add_argument("--pressure-class", default=None)
+    p_swp.add_argument("--passes", type=int, default=1)
+    p_swp.add_argument("--interpass-max", type=float, default=150.0)
+    p_swp.add_argument("--rings", type=int, default=2)
+    p_swp.add_argument("--format", choices=["json", "svg"], default="json")
+    p_swp.add_argument("--out", type=Path, default=None)
+
+    p_wb = sub.add_parser("weighbridge", help="Generate +/-3 pct dry weighbridge acceptance sheet")
+    p_wb.add_argument("--theoretical", type=float, required=True, help="Theoretical dry mass (kg)")
+    p_wb.add_argument("--measured", type=float, default=None, help="Actual weighbridge reading (kg)")
+    p_wb.add_argument("--tol", type=float, default=3.0)
+    p_wb.add_argument("--tag", default="HX-COIL-01")
+    p_wb.add_argument("--accessories", type=float, default=0.0)
+    p_wb.add_argument("--format", choices=["json", "txt"], default="json")
+    p_wb.add_argument("--out", type=Path, default=None)
+
+    p_cal = sub.add_parser("calibrate", help="Compare solver predictions against experimental runs")
+    p_cal.add_argument("--runs", required=True, help="JSON array of experimental runs or @path/to/runs.json")
+    p_cal.add_argument("--format", choices=["json", "csv"], default="json")
+    p_cal.add_argument("--out", type=Path, default=None)
 
     sub.add_parser("mcp", help="Run zero-dependency stdio JSON-RPC 2.0 MCP server")
 
@@ -580,7 +612,12 @@ def main(argv: Optional[list[str]] = None) -> int:
                 kerf_mm=args.kerf,
                 min_reusable_offcut_mm=args.min_offcut,
             )
-            txt = res["csv_text"] if args.format == "csv" else json.dumps(res, ensure_ascii=False, indent=2)
+            if args.format == "csv":
+                txt = res["csv_text"]
+            elif args.format == "svg":
+                txt = res["svg_text"]
+            else:
+                txt = json.dumps(res, ensure_ascii=False, indent=2)
             _emit_output(txt, args.out)
         elif args.cmd == "wps":
             res = calc_welding_wps_card(
@@ -709,6 +746,45 @@ def main(argv: Optional[list[str]] = None) -> int:
                     ensure_ascii=False,
                     indent=2,
                 )
+            _emit_output(txt, args.out)
+        elif args.cmd == "skip-weld":
+            if args.holes:
+                holes = _load_json_arg(args.holes)
+            else:
+                matches = match_flange_caliper(dn_mm=args.dn, standard=args.standard, pressure_class=args.pressure_class, top_k=1)
+                if not matches:
+                    raise ValueError(f"No flange record matched DN{args.dn} / {args.standard}.")
+                rec = matches[0]
+                n_b = int(rec["bolt_count"])
+                r_pcd = 0.5 * float(rec["pcd_mm"])
+                d_h = float(rec["bolt_hole_mm"])
+                holes = [
+                    {"x": round(r_pcd * math.cos(2.0 * math.pi * (i + 0.5) / n_b), 3), "y": round(r_pcd * math.sin(2.0 * math.pi * (i + 0.5) / n_b), 3), "d": d_h}
+                    for i in range(n_b)
+                ]
+            res = generate_skip_welding_plan(holes, pass_count=args.passes, interpass_max_c=args.interpass_max, ring_count=args.rings)
+            txt = res["svg_text"] if args.format == "svg" else json.dumps(res, ensure_ascii=False, indent=2)
+            _emit_output(txt, args.out)
+        elif args.cmd == "weighbridge":
+            res = generate_weighbridge_sheet(
+                theoretical_mass_kg=args.theoretical,
+                measured_mass_kg=args.measured,
+                tolerance_pct=args.tol,
+                equipment_tag=args.tag,
+                spare_accessories_kg=args.accessories,
+            )
+            txt = res["sheet_text"] if args.format == "txt" else json.dumps(res, ensure_ascii=False, indent=2)
+            _emit_output(txt, args.out)
+        elif args.cmd == "calibrate":
+            runs = _load_json_arg(args.runs)
+            if isinstance(runs, dict):
+                res = compare_experimental_data(
+                    runs.get("base_spec", {}),
+                    runs.get("records", runs.get("experimental_runs", [])),
+                )
+            else:
+                res = compare_experimental_data({}, runs)
+            txt = export_experimental_comparison_csv(res) if args.format == "csv" else json.dumps(res, ensure_ascii=False, indent=2)
             _emit_output(txt, args.out)
         elif args.cmd == "mcp":
             return run_mcp_server()

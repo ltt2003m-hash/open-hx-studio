@@ -225,6 +225,79 @@ def _analyze_cylinders_on_shape(shape: Any) -> Dict[str, Any]:
     }
 
 
+def check_solids_interference(
+    shape: Any,
+    tolerance_mm3: float = 1e-3,
+) -> Dict[str, Any]:
+    """使用 Bnd_Box Broad-Phase 包围盒粗筛 + BRepAlgoAPI_Common Narrow-Phase 布尔交集检测多实体零干涉。"""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+
+    solids = _extract_unique_solids(shape)
+    n_solids = len(solids)
+    total_pairs = n_solids * (n_solids - 1) // 2
+
+    if n_solids <= 1:
+        return {
+            "total_pairs": total_pairs,
+            "aabb_candidate_pairs": 0,
+            "checked_pairs": 0,
+            "interfering_pairs": [],
+            "max_intersection_vol_mm3": 0.0,
+            "tolerance_mm3": tolerance_mm3,
+            "passed": True,
+        }
+
+    boxes: List[Any] = []
+    for s in solids:
+        b = Bnd_Box()
+        BRepBndLib.AddOptimal_s(s, b, False, False)
+        boxes.append(b)
+
+    candidate_pairs: List[Tuple[int, int]] = []
+    for i in range(n_solids):
+        bi = boxes[i]
+        for j in range(i + 1, n_solids):
+            if bi.IsOut(boxes[j]):
+                continue
+            candidate_pairs.append((i, j))
+
+    interfering_pairs: List[Dict[str, Any]] = []
+    max_vol = 0.0
+    for i, j in candidate_pairs:
+        common = BRepAlgoAPI_Common(solids[i], solids[j])
+        common.Build()
+        if not common.IsDone():
+            continue
+        c_shape = common.Shape()
+        if c_shape.IsNull():
+            continue
+        vp = GProp_GProps()
+        BRepGProp.VolumeProperties_s(c_shape, vp)
+        vol = max(0.0, float(vp.Mass()))
+        if vol > max_vol:
+            max_vol = vol
+        if vol > tolerance_mm3:
+            interfering_pairs.append({
+                "solid_i": i,
+                "solid_j": j,
+                "intersection_vol_mm3": round(vol, 6),
+            })
+
+    return {
+        "total_pairs": total_pairs,
+        "aabb_candidate_pairs": len(candidate_pairs),
+        "checked_pairs": len(candidate_pairs),
+        "interfering_pairs": interfering_pairs,
+        "max_intersection_vol_mm3": round(max_vol, 6),
+        "tolerance_mm3": tolerance_mm3,
+        "passed": len(interfering_pairs) == 0,
+    }
+
+
 def verify_step_with_occt(
     step_path_or_text: str | Path,
     *,
@@ -234,6 +307,8 @@ def verify_step_with_occt(
     expected_cylinder_holes: Optional[List[Dict[str, Any]]] = None,
     volume_rel_tol: float = 1e-4,
     bbox_abs_tol_mm: float = 1e-2,
+    check_interference: bool = True,
+    interference_tol_mm3: float = 1e-3,
 ) -> Dict[str, Any]:
     """使用真实 OpenCASCADE (`OCP`) 验证 AP214 `.step` 文件或文本的拓扑、几何与特征精度。"""
     from OCP.Bnd import Bnd_Box
@@ -373,6 +448,24 @@ def verify_step_with_occt(
                         f"Expected {req_cnt} cylinder hole(s) with R={req_r:.3f} mm, detected {matched_cnt}."
                     )
 
+        if check_interference:
+            interference_check = check_solids_interference(shape, tolerance_mm3=interference_tol_mm3)
+            if not interference_check["passed"]:
+                errors.append(
+                    f"Solid interference detected: {len(interference_check['interfering_pairs'])} pair(s), "
+                    f"max_intersection_vol_mm3={interference_check['max_intersection_vol_mm3']}."
+                )
+        else:
+            interference_check = {
+                "total_pairs": solid_count * (solid_count - 1) // 2,
+                "aabb_candidate_pairs": 0,
+                "checked_pairs": 0,
+                "interfering_pairs": [],
+                "max_intersection_vol_mm3": 0.0,
+                "tolerance_mm3": interference_tol_mm3,
+                "passed": True,
+            }
+
         return {
             "valid": len(errors) == 0,
             "errors": errors,
@@ -387,6 +480,7 @@ def verify_step_with_occt(
             "volume_rel_error": volume_rel_error,
             "bbox_mm": bbox_mm,
             "bbox_max_abs_error_mm": bbox_max_abs_error_mm,
+            "interference_check": interference_check,
             **cyl_info,
         }
     finally:

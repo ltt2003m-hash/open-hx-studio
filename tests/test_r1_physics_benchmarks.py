@@ -470,3 +470,94 @@ console.log("OK");
 """
     out = subprocess.check_output(["node", "--input-type=module", "-e", script], text=True, encoding="utf-8")
     assert out.strip() == "OK"
+
+
+def test_r1_11col_calibrator_rf_weighbridge_and_r5_guardrails():
+    """R1 全品类 11 列车间标定引擎（Rf 反算、±3% 过磅校验）与 R5 物理守恒硬拦截测试。"""
+    from open_hx.corrosion import select_corrosion_material
+    from open_hx.thermo import parse_calibration_csv
+
+    csv_text = "\n".join([
+        "case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg",
+        "COIL-CLEAN,coil,8.0,12000.0,70.0,,20.0,40.0,,0.14,128.0",
+        "AEL-MOD,ael,45.0,42.0,85.0,,25.0,45.0,,18.5,3050.0",
+        "SP-FOUL,spiral,25.0,25.0,90.0,,20.0,52.0,,22.0,890.0",
+        "PH-OK,preheater,14000.0,11000.0,180.0,,25.0,120.0,,0.8,2450.0",
+    ])
+    parsed = parse_calibration_csv(csv_text)
+    assert len(parsed) == 4
+
+    # 1. Coil 11-col + 自动补全 t_hot_out_c + 称重预警 (±3%)
+    res_coil = compare_experimental_data(
+        {
+            "finned_length_mm": 1200.0, "finned_height_mm": 800.0, "rows": 4,
+            "tube_pitch_mm": 38.0, "tube_od_mm": 16.0, "tube_wall_mm": 1.0,
+            "tube_material": "304", "fin_od_mm": 34.0, "fin_pitch_mm": 2.5,
+            "fin_thickness_mm": 0.25, "fin_material": "Copper",
+            "u_clean_w_m2k": 45.0, "area_m2": 95.0, "theoretical_mass_kg": 135.0,
+        },
+        [parsed[0]],
+        strict_5alloy=True,
+    )
+    assert res_coil["physical_guardrails_passed"] is True
+    assert res_coil["weighbridge_alert"] == "UNDERWEIGHT_ALERT"  # 128 vs 135 -> -5.19%
+    assert res_coil["delta_mass_pct"] < -3.0
+    assert res_coil["rf_backcalc_m2k_w"] is not None
+
+    # 2. AEL / Spiral / Preheater 多品类污垢评级分级测试
+    ael_res = compare_experimental_data(
+        {"equipment_type": "ael", "u_clean_w_m2k": 1400.0, "area_m2": 108.37, "theoretical_mass_kg": 3047.5},
+        [
+            {"case_id": "A-CLEAN", "equipment_type": "ael", "primary_flow_m3_h": 45.0, "secondary_flow_m3_h": 45.0, "t_hot_in_c": 85.0, "t_cold_in_c": 25.0, "t_cold_out_c": 64.0, "measured_dp_kpa": 18.0, "measured_mass_kg": 3050.0},
+        ],
+    )
+    assert ael_res["weighbridge_alert"] == "PASS"  # +0.08%
+
+    mod_res = compare_experimental_data(
+        {"equipment_type": "spiral", "u_clean_w_m2k": 2000.0, "area_m2": 40.0, "theoretical_mass_kg": 800.0},
+        [
+            {"case_id": "S-MOD", "equipment_type": "spiral", "primary_flow_m3_h": 30.0, "secondary_flow_m3_h": 30.0, "t_hot_in_c": 80.0, "t_cold_in_c": 20.0, "t_cold_out_c": 52.0, "measured_duty_kw": 1116.0, "measured_mass_kg": 860.0},
+        ],
+    )
+    assert mod_res["weighbridge_alert"] == "OVERWEIGHT_AUDIT"  # +7.5%
+    assert mod_res["fouling_status"] in ("CLEAN", "MODERATE_FOULING", "FOULED_CLEANING_RECOMMENDED")
+
+    # 3. 明确验证 Rf 三级分类与异常传感器检测
+    anom = compare_experimental_data(
+        {"equipment_type": "ael", "u_clean_w_m2k": 800.0, "area_m2": 50.0},
+        [{"case_id": "ANOM", "equipment_type": "ael", "primary_flow_m3_h": 40.0, "secondary_flow_m3_h": 40.0, "t_hot_in_c": 90.0, "t_cold_in_c": 20.0, "t_cold_out_c": 70.0, "measured_duty_kw": 2320.0}],
+    )
+    assert anom["fouling_status"] == "SENSOR_OR_BOUNDARY_ANOMALY"
+
+    # 4. 法定承压声明 (>= 0.1 MPa) 与 Preheater >= 100 kPa 硬拦截
+    stat_res = compare_experimental_data(
+        {"equipment_type": "ael", "u_clean_w_m2k": 1200.0, "area_m2": 60.0, "design_pressure_mpa": 0.15},
+        [{"case_id": "STAT", "equipment_type": "ael", "primary_flow_m3_h": 30.0, "secondary_flow_m3_h": 30.0, "t_hot_in_c": 80.0, "t_cold_in_c": 20.0, "t_cold_out_c": 45.0}],
+    )
+    assert stat_res["statutory_notice"] is not None and "0.1 MPa" in stat_res["statutory_notice"]
+
+    with pytest.raises(ValueError, match="100 kPa|0.1 MPa"):
+        compare_experimental_data(
+            {"equipment_type": "preheater", "design_pressure_kpa": 100.0},
+            [{"case_id": "PH-OVER", "equipment_type": "preheater", "primary_flow_m3_h": 5000.0, "secondary_flow_m3_h": 4000.0, "t_hot_in_c": 180.0, "t_cold_in_c": 25.0, "t_cold_out_c": 90.0}],
+        )
+
+    # 5. R5 负流量 / 第二定律交叉 / >2% 热平衡失配 / 绝对零度拦截
+    with pytest.raises(ValueError):
+        compare_experimental_data(
+            {"equipment_type": "ael"},
+            [{"case_id": "NEG-FLOW", "primary_flow_m3_h": -5.0, "secondary_flow_m3_h": 10.0, "t_hot_in_c": 80.0, "t_cold_in_c": 20.0, "t_cold_out_c": 40.0}],
+        )
+    with pytest.raises(ValueError, match="Second-Law"):
+        compare_experimental_data(
+            {"equipment_type": "ael"},
+            [{"case_id": "CROSS", "primary_flow_m3_h": 20.0, "secondary_flow_m3_h": 20.0, "t_hot_in_c": 70.0, "t_cold_in_c": 20.0, "t_cold_out_c": 75.0}],
+        )
+    with pytest.raises(ValueError, match="2.0%"):
+        compare_experimental_data(
+            {"equipment_type": "ael"},
+            [{"case_id": "EB-BAD", "primary_flow_m3_h": 20.0, "secondary_flow_m3_h": 20.0, "t_hot_in_c": 80.0, "t_hot_out_c": 60.0, "t_cold_in_c": 20.0, "t_cold_out_c": 50.0}],
+        )
+    with pytest.raises(ValueError, match="absolute zero"):
+        select_corrosion_material(h2o_vol_pct=8.0, so3_ppm_vol=10.0, coldest_wall_temp_c=-280.0)
+

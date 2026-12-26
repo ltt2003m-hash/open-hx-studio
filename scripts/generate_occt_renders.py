@@ -36,7 +36,11 @@ from open_hx.occt_verify import (  # noqa: E402
     verify_step_with_occt,
     verify_stl_with_occt,
 )
-from open_hx.step_export import generate_coil_step, generate_flange_step  # noqa: E402
+from open_hx.step_export import (  # noqa: E402
+    compute_coil_step_layout,
+    generate_coil_step,
+    generate_flange_step,
+)
 
 
 def _load_occt_shape(step_text: str):
@@ -302,46 +306,57 @@ def _render_coil_flanged_png(out_path: Path, coil_verify: Dict[str, Any], gost10
     from PIL import Image, ImageDraw
 
     spec = {"finned_length_mm": 1200.0, "finned_height_mm": 800.0, "rows": 4, "tube_pitch_mm": 50.0, "tube_od_mm": 21.3}
+    lay = compute_coil_step_layout(spec, gost100)
     step_txt = generate_coil_step(spec, gost100)
     shape = _load_occt_shape(step_txt)
     meshes = _extract_solid_meshes(shape, deflection=0.2, angle=0.3)
 
-    # 7 个独立实体工业金属配色
-    palette = [
-        (0.78, 0.48, 0.28),  # 0: Core_Envelope (Brushed Copper Finned Core)
-        (0.72, 0.77, 0.83),  # 1: Header_Left (316L Stainless)
-        (0.72, 0.77, 0.83),  # 2: Header_Right (316L Stainless)
-        (0.32, 0.39, 0.48),  # 3: Channel_Top (Carbon Steel Channel)
-        (0.32, 0.39, 0.48),  # 4: Channel_Bottom (Carbon Steel Channel)
-        (0.22, 0.74, 0.90),  # 5: Nozzle_Flange_In (Machined Cyan-Steel Highlight)
-        (0.22, 0.74, 0.90),  # 6: Nozzle_Flange_Out (Machined Cyan-Steel Highlight)
-    ]
+    n_tubes = len(lay["selected_tubes"])
     items = []
     for idx, m in enumerate(meshes):
+        if idx < 2:
+            col = (0.62, 0.68, 0.76)  # SidePlates
+            ew = 1.2
+        elif idx < 4:
+            col = (0.30, 0.37, 0.46)  # C-Channels with slotted holes
+            ew = 1.2
+        elif idx < 4 + n_tubes:
+            col = (0.82, 0.50, 0.27)  # Copper Tubes
+            ew = 0.8
+        elif idx < 6 + n_tubes:
+            col = (0.74, 0.79, 0.85)  # Cylindrical Headers
+            ew = 1.2
+        elif idx < 8 + n_tubes:
+            col = (0.64, 0.72, 0.82)  # Nozzle Necks
+            ew = 1.4
+        else:
+            col = (0.22, 0.74, 0.90)  # Bolted Nozzle Flanges
+            ew = 1.6
         items.append({
             **m,
-            "color": palette[idx % len(palette)],
-            "edge_width": 1.6 if idx >= 5 else 1.2,
+            "color": col,
+            "edge_width": ew,
             "edge_color": (0.04, 0.06, 0.09),
         })
 
-    # 主图（完整装配体等轴测，合理留白避让角标框）
+    # 主图（完整多实体装配等轴测）
     img_main = _render_meshes_vtk(
         items,
         width=1600,
         height=960,
-        camera_pos=(-1450.0, -950.0, -1450.0),
-        focal_point=(520.0, 340.0, 120.0),
+        camera_pos=(-1500.0, -900.0, -1480.0),
+        focal_point=(520.0, 350.0, 120.0),
         view_up=(0.0, 1.0, 0.0),
     )
 
-    # 右上角放大特写（精确居中对准 Nozzle_Flange_In 展示 1 个中心孔 + 8 个螺栓孔）
+    # 右上角放大特写（展示集管、接管颈、GOST DN100 法兰及左穿孔管板零干涉装配）
+    zoom_items = [items[0], items[4 + n_tubes], items[6 + n_tubes], items[8 + n_tubes]]
     img_zoom = _render_meshes_vtk(
-        [items[1], items[5]],
+        zoom_items,
         width=520,
         height=400,
-        camera_pos=(-280.0, 490.0, -340.0),
-        focal_point=(-46.0, 600.0, -15.0),
+        camera_pos=(lay["cx_noz"] - 240.0, lay["cy_in"] - 140.0, lay["z_neck_end"] - 280.0),
+        focal_point=(lay["cx_noz"] + 15.0, lay["cy_in"], lay["z_neck_start"] - 20.0),
         view_up=(0.0, 1.0, 0.0),
         bg_rgb=(0.08, 0.12, 0.18),
         bg_top_rgb=(0.13, 0.18, 0.26),
@@ -355,45 +370,48 @@ def _render_coil_flanged_png(out_path: Path, coil_verify: Dict[str, Any], gost10
     f_small = _get_font(15, bold=False)
 
     # 顶部标题条
-    draw.rectangle([24, 20, 990, 108], fill=(12, 19, 31), outline=(56, 189, 248), width=2)
-    draw.text((42, 32), "OpenHX-Studio | Real OCCT B-Rep 7-Solid Flanged Coil Assembly", fill=(241, 245, 249), font=f_title)
-    draw.text((42, 70), "OCP 8.0.1 STEPControl_Reader -> BRepCheck_Analyzer(True) -> BRepMesh_IncrementalMesh", fill=(125, 211, 252), font=f_sub)
+    draw.rectangle([24, 20, 1020, 108], fill=(12, 19, 31), outline=(56, 189, 248), width=2)
+    draw.text((42, 32), f"OpenHX-Studio | Real OCCT B-Rep {coil_verify['solid_count']}-Solid Production Coil", fill=(241, 245, 249), font=f_title)
+    draw.text((42, 70), "OCP 8.0.1 BRepCheck_Analyzer(True) + Bnd_Box/BRepAlgoAPI_Common Zero-Interference", fill=(125, 211, 252), font=f_sub)
 
     # 粘贴右上角特写插图
     zx, zy = 1045, 24
     canvas.paste(img_zoom, (zx, zy))
     draw.rectangle([zx, zy, zx + 520, zy + 400], outline=(56, 189, 248), width=2)
     draw.rectangle([zx, zy, zx + 520, zy + 32], fill=(12, 19, 31))
-    draw.text((zx + 12, zy + 6), "ZOOM: Coaxial Flange Bores & 2x8 Bolt Holes (Zero Offset)", fill=(56, 189, 248), font=f_small)
+    draw.text((zx + 12, zy + 6), "ZOOM: Header + Neck + Flanged Bore (0.000mm3 Overlap)", fill=(56, 189, 248), font=f_small)
 
     # 左下角真实 OCCT 实测指标角标
-    bx, by = 24, 710
-    draw.rectangle([bx, by, bx + 680, by + 226], fill=(10, 16, 28), outline=(34, 197, 94), width=2)
+    bx, by = 24, 682
+    draw.rectangle([bx, by, bx + 720, by + 254], fill=(10, 16, 28), outline=(34, 197, 94), width=2)
     draw.text((bx + 18, by + 14), "OCCT B-REP VERIFICATION RECEIPT (MEASURED)", fill=(74, 222, 128), font=f_mono)
 
     bbox = coil_verify["bbox_mm"]
+    interf = coil_verify.get("interference_check", {})
     rows_txt = [
         f"BRepCheck_Analyzer(shape, True) : {'VALID' if coil_verify['brep_check_valid'] else 'INVALID'}  |  Solids: {coil_verify['solid_count']}  |  Free Shells: {coil_verify['free_shell_count']}",
         f"Analytical Volume (BRepGProp)   : {coil_verify['occt_volume_mm3']:,.2f} mm3  (rel_err: {coil_verify['volume_rel_error']:.2e})",
         f"Surface Area (BRepGProp)        : {coil_verify['occt_surface_area_mm2']:,.2f} mm2",
         f"Tight BBox (BRepBndLib.Optimal) : [{bbox[0]:.1f}, {bbox[1]:.1f}, {bbox[2]:.1f}] .. [{bbox[3]:.1f}, {bbox[4]:.1f}, {bbox[5]:.1f}] mm",
-        f"Cylindrical Holes (BRepAdaptor) : {coil_verify['cylinder_hole_count']} total (2x R50.0mm bore + 16x R9.0mm bolt holes)",
-        f"Flange Standard                 : GOST 33259-2015 DN100 PN16 (OD 215mm, PCD 180mm, 8x18mm)",
+        f"Cylindrical Holes (BRepAdaptor) : {coil_verify['cylinder_hole_count']} total (side plates + tubes + headers + flanges)",
+        f"Zero-Interference Gate (Common) : max={interf.get('max_intersection_vol_mm3', 0.0):.4f} mm3 <= 1e-3 (PASS, {interf.get('checked_pairs', 0)} pairs)",
+        "Flange Standard                 : GOST 33259-2015 DN100 PN16 (OD 215mm, PCD 180mm, 8x18mm)",
     ]
     for idx, line in enumerate(rows_txt):
         draw.text((bx + 18, by + 48 + idx * 27), line, fill=(226, 232, 240), font=f_small)
 
     # 右下角图例
-    lx, ly = 1185, 795
+    lx, ly = 1145, 765
     draw.rectangle([lx, ly, 1570, 936], fill=(10, 16, 28), outline=(100, 116, 139), width=1)
     legend = [
-        ((199, 122, 71), "Core_Envelope (1200x800x253mm)"),
-        ((184, 196, 212), "Header_Left / Header_Right"),
-        ((82, 99, 122), "Channel_Top / Channel_Bottom"),
-        ((56, 189, 230), "Nozzle_Flange_In / Out (Coaxial)"),
+        ((158, 173, 194), "SidePlate_L/R (304 Perforated)"),
+        ((76, 94, 117), "SideChannel_Top/Bot (Slotted C)"),
+        ((209, 128, 69), f"Tube_001..{n_tubes:03d} (Hollow Bundle)"),
+        ((189, 201, 217), "Headers & Nozzle_Neck_In/Out"),
+        ((56, 189, 230), "Nozzle_Flange_In/Out (GOST)"),
     ]
     for i, (rgb, lbl) in enumerate(legend):
-        yy = ly + 16 + i * 29
+        yy = ly + 14 + i * 30
         draw.rectangle([lx + 16, yy + 3, lx + 36, yy + 21], fill=rgb, outline=(255, 255, 255), width=1)
         draw.text((lx + 48, yy + 2), lbl, fill=(226, 232, 240), font=f_small)
 
@@ -697,55 +715,45 @@ def run_all() -> Dict[str, Any]:
             "_step_text": step_txt,
         })
 
-    # 2. 盘管（纯框体 5 solids & 带 GOST DN100 法兰 7 solids）
+    # 2. 盘管多实体装配与零干涉审计
     coil_spec = {"finned_length_mm": 1200.0, "finned_height_mm": 800.0, "rows": 4, "tube_pitch_mm": 50.0, "tube_od_mm": 21.3}
     g = _coil_geom(coil_spec)
     fl, fh, depth, hdr_w = g["fl"], g["fh"], g["depth"], g["header_w"]
-    coil_base_vol = (
+    coil_stl_vol = (
         fl * fh * depth
         + 2.0 * hdr_w * (fh - 20.0) * (depth - 20.0)
         + 2.0 * fl * 24.0 * depth
     )
 
+    lay_bare = compute_coil_step_layout(coil_spec)
     coil_bare_step = generate_coil_step(coil_spec)
     res_coil_bare = verify_step_with_occt(
         coil_bare_step,
-        expected_solid_count=5,
-        expected_volume_mm3=coil_base_vol,
-        expected_bbox_mm=(-hdr_w - 1.0, -25.0, 0.0, fl + hdr_w + 1.0, fh + 25.0, depth),
+        expected_solid_count=lay_bare["expected_solid_count"],
+        expected_volume_mm3=lay_bare["expected_volume_mm3"],
+        expected_bbox_mm=lay_bare["expected_bbox_mm"],
+        check_interference=True,
     )
     assert res_coil_bare["valid"] is True, res_coil_bare["errors"]
 
     gost100 = specs[4][1]
-    fl_thk = float(gost100.get("thickness_mm", 20.0))
-    fl_vol = (math.pi / 4.0) * (gost100["od_mm"] ** 2 - gost100["dn_mm"] ** 2 - gost100["bolt_count"] * gost100["bolt_hole_mm"] ** 2) * fl_thk
-    coil_flanged_vol = coil_base_vol + 2.0 * fl_vol
+    lay_fl = compute_coil_step_layout(coil_spec, gost100)
     coil_flanged_step = generate_coil_step(coil_spec, gost100)
     res_coil_flanged = verify_step_with_occt(
         coil_flanged_step,
-        expected_solid_count=7,
-        expected_volume_mm3=coil_flanged_vol,
-        expected_bbox_mm=(
-            min(-hdr_w - 1.0, -0.5 * hdr_w - 1.0 - 0.5 * gost100["od_mm"]),
-            -25.0,
-            -fl_thk - 5.0,
-            fl + hdr_w + 1.0,
-            fh + 25.0,
-            depth,
-        ),
-        expected_cylinder_holes=[
-            {"r_mm": 0.5 * gost100["dn_mm"], "count": 2},
-            {"r_mm": 0.5 * gost100["bolt_hole_mm"], "count": 2 * gost100["bolt_count"]},
-        ],
+        expected_solid_count=lay_fl["expected_solid_count"],
+        expected_volume_mm3=lay_fl["expected_volume_mm3"],
+        expected_bbox_mm=lay_fl["expected_bbox_mm"],
+        check_interference=True,
     )
     assert res_coil_flanged["valid"] is True, res_coil_flanged["errors"]
 
     audit_rows.append({
-        "label": "Coil Bare Frame (5 Solids)",
+        "label": f"Coil Production ({lay_bare['expected_solid_count']} Solids)",
         "solid_count": res_coil_bare["solid_count"],
         "brep_check_valid": res_coil_bare["brep_check_valid"],
         "occt_volume_mm3": res_coil_bare["occt_volume_mm3"],
-        "expected_volume_mm3": round(coil_base_vol, 4),
+        "expected_volume_mm3": round(lay_bare["expected_volume_mm3"], 4),
         "volume_rel_error": res_coil_bare["volume_rel_error"],
         "occt_surface_area_mm2": res_coil_bare["occt_surface_area_mm2"],
         "bbox_mm": list(res_coil_bare["bbox_mm"]),
@@ -753,14 +761,15 @@ def run_all() -> Dict[str, Any]:
         "cylinder_hole_count": res_coil_bare["cylinder_hole_count"],
         "cylinder_hole_groups": res_coil_bare["cylinder_hole_groups"],
         "cylinder_face_count": res_coil_bare["cylinder_face_count"],
-        "holes_summary": "0 (box frame)",
+        "interference_check": res_coil_bare["interference_check"],
+        "holes_summary": "Plates + Tubes + Headers + Necks",
     })
     audit_rows.append({
-        "label": "Coil + 2x GOST DN100 (7 Solids)",
+        "label": f"Coil + 2x GOST DN100 ({lay_fl['expected_solid_count']} Solids)",
         "solid_count": res_coil_flanged["solid_count"],
         "brep_check_valid": res_coil_flanged["brep_check_valid"],
         "occt_volume_mm3": res_coil_flanged["occt_volume_mm3"],
-        "expected_volume_mm3": round(coil_flanged_vol, 4),
+        "expected_volume_mm3": round(lay_fl["expected_volume_mm3"], 4),
         "volume_rel_error": res_coil_flanged["volume_rel_error"],
         "occt_surface_area_mm2": res_coil_flanged["occt_surface_area_mm2"],
         "bbox_mm": list(res_coil_flanged["bbox_mm"]),
@@ -768,7 +777,8 @@ def run_all() -> Dict[str, Any]:
         "cylinder_hole_count": res_coil_flanged["cylinder_hole_count"],
         "cylinder_hole_groups": res_coil_flanged["cylinder_hole_groups"],
         "cylinder_face_count": res_coil_flanged["cylinder_face_count"],
-        "holes_summary": "2 bores + 16 bolts",
+        "interference_check": res_coil_flanged["interference_check"],
+        "holes_summary": "Zero Overlap + 2x8 Bolts",
     })
 
     # 3. 全量 160 条法兰记录 BRepCheck_Analyzer 扫描
@@ -791,7 +801,7 @@ def run_all() -> Dict[str, Any]:
         max_flange_vol_err = max(max_flange_vol_err, float(r_fl["volume_rel_error"] or 0.0))
 
     # 4. STL & DXF 协同检验
-    stl_coil = verify_stl_with_occt(generate_coil_stl(coil_spec), expected_volume_mm3=coil_base_vol, volume_rel_tol=1e-4)
+    stl_coil = verify_stl_with_occt(generate_coil_stl(coil_spec), expected_volume_mm3=coil_stl_vol, volume_rel_tol=1e-4)
     assert stl_coil["valid"] is True, stl_coil["errors"]
 
     stl_gost = verify_stl_with_occt(generate_flange_stl(gost100))

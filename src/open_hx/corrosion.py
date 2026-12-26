@@ -222,6 +222,8 @@ def select_corrosion_material(
             raise ValueError(f"{flag_name} must be a boolean.")
     if float(chloride_ppm) < 0.0 or float(hcl_ppmv) < 0.0:
         raise ValueError("chloride_ppm and hcl_ppmv must be >= 0.")
+    if float(coldest_wall_temp_c) <= -273.15:
+        raise ValueError("coldest_wall_temp_c must be above absolute zero (> -273.15 C).")
 
     twall = float(coldest_wall_temp_c)
     cl_ppm = float(chloride_ppm)

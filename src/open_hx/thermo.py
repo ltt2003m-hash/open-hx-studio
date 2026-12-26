@@ -2566,38 +2566,584 @@ def analyze_operating_envelope(
     }
 
 
+def parse_calibration_csv(csv_text: str) -> List[Dict[str, Any]]:
+    """解析 5 列经典 CSV 或 11 列全品类车间台架标定 CSV 文本为记录字典列表。"""
+    if not isinstance(csv_text, str) or not csv_text.strip():
+        raise ValueError("csv_text must be a non-empty CSV string.")
+    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+    if not reader.fieldnames:
+        raise ValueError("CSV header row is missing.")
+    rows: List[Dict[str, Any]] = []
+    str_cols = {
+        "case_id",
+        "equipment_type",
+        "air_correlation",
+        "tube_fluid",
+        "hot_fluid",
+        "cold_fluid",
+        "tube_material",
+        "fin_material",
+        "shell_material",
+        "plate_material",
+        "casing_material",
+        "flow_arrangement",
+    }
+    for raw in reader:
+        rec: Dict[str, Any] = {}
+        for k, v in raw.items():
+            if k is None:
+                continue
+            key = k.strip()
+            if not key:
+                continue
+            val_s = "" if v is None else str(v).strip()
+            if val_s == "":
+                continue
+            if key in str_cols:
+                rec[key] = val_s
+            else:
+                try:
+                    num = float(val_s)
+                    if not math.isfinite(num):
+                        raise ValueError(f"Non-finite numeric value in CSV column {key!r}: {val_s!r}")
+                    rec[key] = num
+                except ValueError as exc:
+                    raise ValueError(f"Invalid numeric value in CSV column {key!r}: {val_s!r}") from exc
+        if rec:
+            rows.append(rec)
+    if not rows:
+        raise ValueError("No data rows found in CSV.")
+    return rows
+
+
+def _grade_fouling_status(rf_val: Optional[float], u_meas: Optional[float], u_clean: Optional[float]) -> str:
+    """根据反算污垢热阻与传热系数比对判定污垢状态或传感器异常。"""
+    if u_meas is not None and u_clean is not None and u_clean > 0.0 and u_meas > 1.15 * u_clean:
+        return "SENSOR_OR_BOUNDARY_ANOMALY"
+    if rf_val is None:
+        return "CLEAN"
+    if rf_val < 0.0002:
+        return "CLEAN"
+    if rf_val <= 0.0006:
+        return "MODERATE_FOULING"
+    return "FOULED_CLEANING_RECOMMENDED"
+
+
+def _grade_weighbridge_alert(delta_mass_pct: Optional[float]) -> str:
+    """依据 ±3% 车间过磅偏差阈值返回称重预警级别。"""
+    if delta_mass_pct is None:
+        return "NOT_PROVIDED"
+    if delta_mass_pct < -3.0:
+        return "UNDERWEIGHT_ALERT"
+    if delta_mass_pct > 3.0:
+        return "OVERWEIGHT_AUDIT"
+    return "PASS"
+
+
+def _calib_stream_cp_rho(fluid_kind: str, temp_c: float, pressure_mpa: float = 0.1) -> tuple[float, float]:
+    """获取标定流股平均温度下的密度 (kg/m³) 与定压比热 (kJ/(kg·K))。"""
+    from .fluid_props import if97_region1_water, moist_air_properties
+
+    fk = (fluid_kind or "water").strip().lower()
+    if fk in ("air", "moist_air", "flue_gas", "gas"):
+        ma = moist_air_properties(temp_c=max(-40.0, min(115.0, temp_c)), rh_pct=30.0, pressure_kpa=101.325)
+        if fk in ("flue_gas", "gas") or temp_c > 115.0:
+            t_k = max(200.0, temp_c + 273.15)
+            rho = (101325.0 * 0.029) / (8.31446 * t_k)
+            cp = 1.005 + max(0.0, temp_c - 20.0) * 0.00022
+            return rho, cp
+        return float(ma["rho_dry_kg_m3"]), float(ma["cp_moist_j_kg_k"]) / 1000.0
+    t_clamped = max(0.5, min(300.0, temp_c))
+    w = if97_region1_water(t_clamped, max(0.1, pressure_mpa))
+    return float(w["rho_kg_m3"]), float(w["cp_kj_kg_k"])
+
+
+def _estimate_extended_clean_u_dp(
+    eq_type: str,
+    merged: Dict[str, Any],
+    thi: float,
+    tho: float,
+    tci: float,
+    tco: float,
+    m_hot: float,
+    cp_hot: float,
+    m_cold: float,
+    cp_cold: float,
+    eff_mtd: float,
+) -> Dict[str, float]:
+    """针对 11 列扩展车间标定计算清洁态总传热系数 U_clean、面积、预测换热量与压降。"""
+    from .fluid_props import if97_region1_water, moist_air_properties
+
+    # 若调用方显式指定基准洁净设计值 U_clean 与面积，则作为洁净比对基准并执行能量守恒核算
+    if merged.get("u_clean_w_m2k") is not None and merged.get("area_m2") is not None:
+        u_clean = _require_pos_float(merged["u_clean_w_m2k"], "u_clean_w_m2k")
+        area_m2 = _require_pos_float(merged["area_m2"], "area_m2")
+        pred_duty_kw = u_clean * area_m2 * eff_mtd / 1000.0
+        pred_dp_kpa = float(merged.get("pred_dp_kpa", 15.0))
+        return {
+            "u_clean_w_m2k": u_clean,
+            "area_m2": area_m2,
+            "pred_duty_kw": pred_duty_kw,
+            "pred_dp_kpa": pred_dp_kpa,
+        }
+
+    if eq_type == "coil":
+        t_air_m = 0.5 * (tci + tco)
+        ma = moist_air_properties(temp_c=max(-40.0, min(115.0, t_air_m)), rh_pct=float(merged.get("rh_air_in_pct", 50.0)))
+        rho_air = float(ma["rho_dry_kg_m3"])
+        airflow_m3_h = float(merged.get("airflow_m3_h") or (m_cold / max(1e-6, rho_air) * 3600.0))
+        rho_liq, _ = _calib_stream_cp_rho("water", 0.5 * (thi + tho))
+        liq_m3_h = float(merged.get("liquid_flow_m3_h") or (m_hot / max(1e-6, rho_liq) * 3600.0))
+        coil_res = rate_finned_coil(
+            finned_length_mm=float(merged.get("finned_length_mm", 1200.0)),
+            finned_height_mm=float(merged.get("finned_height_mm", 800.0)),
+            rows=int(merged.get("rows", 4)),
+            tube_pitch_mm=float(merged.get("tube_pitch_mm", 38.0)),
+            tube_od_mm=float(merged.get("tube_od_mm", 16.0)),
+            tube_wall_mm=float(merged.get("tube_wall_mm", 1.0)),
+            tube_material=str(merged.get("tube_material", "304")),
+            fin_od_mm=float(merged.get("fin_od_mm", 34.0)),
+            fin_pitch_mm=float(merged.get("fin_pitch_mm", 2.5)),
+            fin_thickness_mm=float(merged.get("fin_thickness_mm", 0.25)),
+            fin_material=str(merged.get("fin_material", "Copper")),
+            airflow_m3_h=airflow_m3_h,
+            t_air_in_c=tci,
+            rh_air_in_pct=float(merged.get("rh_air_in_pct", 50.0)),
+            tube_fluid=str(merged.get("tube_fluid", "hot_water")),
+            t_tube_in_c=thi,
+            liquid_flow_m3_h=liq_m3_h,
+            air_correlation=str(merged.get("air_correlation", "wang_2000")),
+        )
+        return {
+            "u_clean_w_m2k": float(coil_res["overall_u_ext_w_m2k"]),
+            "area_m2": float(coil_res["external_area_m2"]),
+            "pred_duty_kw": float(coil_res["total_duty_kw"]),
+            "pred_dp_kpa": float(coil_res["air_pressure_drop_pa"]) / 1000.0,
+        }
+
+    if eq_type == "ael":
+        di_mm = float(merged.get("di_mm", merged.get("shell_id_mm", 800.0)))
+        tube_od = float(merged.get("tube_od_mm", 25.0))
+        tube_wall = float(merged.get("tube_wall_mm", 2.0))
+        tube_pitch = float(merged.get("tube_pitch_mm", 32.0))
+        baffle_sp = float(merged.get("baffle_spacing_mm", 280.0))
+        n_baffles = int(merged.get("n_baffles", 11))
+        area_m2 = float(merged.get("area_m2", merged.get("area_effective_m2", 108.37)))
+        w_hot = if97_region1_water(max(0.5, min(300.0, 0.5 * (thi + tho))), 0.2)
+        w_cold = if97_region1_water(max(0.5, min(300.0, 0.5 * (tci + tco))), 0.2)
+        kern = calc_shellside_kern(
+            di_mm=di_mm,
+            tube_od_mm=tube_od,
+            tube_pitch_mm=tube_pitch,
+            layout_angle_deg=int(merged.get("layout_angle_deg", 30)),
+            baffle_spacing_mm=baffle_sp,
+            n_baffles=n_baffles,
+            mass_flow_kg_s=m_hot,
+            rho_kg_m3=float(w_hot["rho_kg_m3"]),
+            cp_kj_kg_k=float(w_hot["cp_kj_kg_k"]),
+            mu_pa_s=float(w_hot["mu_pa_s"]),
+            k_w_mk=float(w_hot["k_w_mk"]),
+        )
+        # 管程 Dittus-Boelter / Gnielinski 湍流换热系数估算
+        d_i_m = max(1e-4, (tube_od - 2.0 * tube_wall) / 1000.0)
+        n_tubes = max(4, int(merged.get("tube_count", round(area_m2 / (math.pi * (tube_od / 1000.0) * 3.9)))))
+        passes = max(1, int(merged.get("tube_passes", 2)))
+        tubes_per_pass = max(1.0, n_tubes / passes)
+        vel_t = m_cold / (float(w_cold["rho_kg_m3"]) * tubes_per_pass * math.pi * 0.25 * d_i_m**2)
+        re_t = max(2500.0, float(w_cold["rho_kg_m3"]) * vel_t * d_i_m / float(w_cold["mu_pa_s"]))
+        nu_t = 0.023 * (re_t ** 0.8) * (float(w_cold["prandtl"]) ** 0.4)
+        h_i = nu_t * float(w_cold["k_w_mk"]) / d_i_m
+        h_o = float(kern["shell_htc_w_m2k"])
+        r_wall = ((tube_od / 1000.0) * math.log(tube_od / max(0.5, tube_od - 2.0 * tube_wall))) / (2.0 * 16.0)
+        u_clean = 1.0 / ((1.0 / h_o) + r_wall + (tube_od / max(0.5, tube_od - 2.0 * tube_wall)) / h_i)
+        pred_duty_kw = u_clean * area_m2 * eff_mtd / 1000.0
+        return {
+            "u_clean_w_m2k": u_clean,
+            "area_m2": area_m2,
+            "pred_duty_kw": pred_duty_kw,
+            "pred_dp_kpa": float(kern["shell_pressure_drop_kpa"]),
+        }
+
+    if eq_type == "spiral":
+        area_m2 = float(merged.get("area_m2", 30.0))
+        b_w = float(merged.get("width_mm", 800.0)) / 1000.0
+        g_h = float(merged.get("gap_hot_mm", 12.0)) / 1000.0
+        g_c = float(merged.get("gap_cold_mm", 12.0)) / 1000.0
+        p_thk = float(merged.get("plate_thk_mm", 3.0)) / 1000.0
+        d_avg = float(merged.get("diameter_mm", 900.0)) / 1000.0
+        w_hot = if97_region1_water(max(0.5, min(300.0, 0.5 * (thi + tho))), 0.2)
+        w_cold = if97_region1_water(max(0.5, min(300.0, 0.5 * (tci + tco))), 0.2)
+        dh_h = 2.0 * b_w * g_h / max(1e-5, b_w + g_h)
+        dh_c = 2.0 * b_w * g_c / max(1e-5, b_w + g_c)
+        vel_h = m_hot / (float(w_hot["rho_kg_m3"]) * b_w * g_h)
+        vel_c = m_cold / (float(w_cold["rho_kg_m3"]) * b_w * g_c)
+        re_h = max(1500.0, float(w_hot["rho_kg_m3"]) * vel_h * dh_h / float(w_hot["mu_pa_s"]))
+        re_c = max(1500.0, float(w_cold["rho_kg_m3"]) * vel_c * dh_c / float(w_cold["mu_pa_s"]))
+        curv_h = 1.0 + 3.5 * dh_h / max(0.1, d_avg)
+        curv_c = 1.0 + 3.5 * dh_c / max(0.1, d_avg)
+        h_h = (0.023 * (re_h ** 0.8) * (float(w_hot["prandtl"]) ** 0.3) * curv_h) * float(w_hot["k_w_mk"]) / dh_h
+        h_c = (0.023 * (re_c ** 0.8) * (float(w_cold["prandtl"]) ** 0.4) * curv_c) * float(w_cold["k_w_mk"]) / dh_c
+        u_clean = 1.0 / ((1.0 / h_h) + (p_thk / 16.0) + (1.0 / h_c))
+        pred_duty_kw = u_clean * area_m2 * eff_mtd / 1000.0
+        l_ch = area_m2 / max(0.1, 2.0 * b_w)
+        f_h = 0.316 * (re_h ** -0.25) * curv_h
+        dp_kpa = f_h * (l_ch / dh_h) * 0.5 * float(w_hot["rho_kg_m3"]) * vel_h**2 / 1000.0
+        return {
+            "u_clean_w_m2k": u_clean,
+            "area_m2": area_m2,
+            "pred_duty_kw": pred_duty_kw,
+            "pred_dp_kpa": dp_kpa,
+        }
+
+    # eq_type == "preheater"：烟气-空气管式预热器（烟气纵向冲刷 + 空气横掠管束）
+    area_m2 = float(merged.get("area_m2", 80.0))
+    od_m = float(merged.get("tube_od_mm", 38.0)) / 1000.0
+    thk_m = float(merged.get("tube_wall_mm", 2.5)) / 1000.0
+    id_m = max(0.005, od_m - 2.0 * thk_m)
+    n_tubes = max(12, int(merged.get("tube_count", 180)))
+    rho_h, _ = _calib_stream_cp_rho("flue_gas", 0.5 * (thi + tho))
+    rho_c, _ = _calib_stream_cp_rho("air", 0.5 * (tci + tco))
+    mu_g = 2.4e-5
+    k_g = 0.036
+    vel_h = m_hot / (rho_h * n_tubes * math.pi * 0.25 * id_m**2)
+    re_h = max(2500.0, rho_h * vel_h * id_m / mu_g)
+    h_gas = 0.023 * (re_h ** 0.8) * (0.70 ** 0.3) * k_g / id_m
+    face_area = float(merged.get("air_face_area_m2", max(0.3, area_m2 * 0.012)))
+    vel_c = m_cold / (rho_c * face_area * 0.45)
+    re_c = max(1000.0, rho_c * vel_c * od_m / 2.0e-5)
+    h_air = (0.27 * (re_c ** 0.63) * (0.70 ** 0.36)) * 0.030 / od_m
+    u_clean = 1.0 / ((1.0 / h_air) + (thk_m / 45.0) + (od_m / id_m) / h_gas)
+    pred_duty_kw = u_clean * area_m2 * eff_mtd / 1000.0
+    dp_kpa = max(0.15, (0.04 * 12 * 0.5 * rho_c * vel_c**2) / 1000.0)
+    return {
+        "u_clean_w_m2k": u_clean,
+        "area_m2": area_m2,
+        "pred_duty_kw": pred_duty_kw,
+        "pred_dp_kpa": dp_kpa,
+    }
+
+
 def compare_experimental_data(
     base_spec: Dict[str, Any],
     records: List[Dict[str, Any]],
+    strict_5alloy: bool = False,
 ) -> Dict[str, Any]:
-    """将模型预测换热量/压降与台架试验实测数据进行误差对标分析（MAE/RMSE/MAPE）。"""
+    """将模型预测换热量/压降与台架实测对标，支持 5 列经典 CSV 与 11 列全品类 CSV、Rf 反算及 ±3% 过磅校验。"""
     if not isinstance(base_spec, dict):
         raise ValueError("base_spec must be a dict.")
     if not isinstance(records, (list, tuple)) or len(records) == 0:
         raise ValueError("records must be a non-empty list.")
+    if not isinstance(strict_5alloy, bool):
+        raise ValueError("strict_5alloy must be a boolean.")
+
+    from .materials import SHOP_5ALLOY_KEYS, resolve_material_key
+    from .weight_audit import compute_bare_core_weight
+
+    pos_dim_keys = (
+        "finned_length_mm",
+        "finned_height_mm",
+        "rows",
+        "tube_pitch_mm",
+        "tube_od_mm",
+        "tube_wall_mm",
+        "fin_od_mm",
+        "fin_pitch_mm",
+        "fin_thickness_mm",
+        "di_mm",
+        "shell_id_mm",
+        "baffle_spacing_mm",
+        "area_m2",
+        "area_effective_m2",
+        "width_mm",
+        "gap_hot_mm",
+        "gap_cold_mm",
+        "diameter_mm",
+        "length_mm",
+        "height_mm",
+        "theoretical_mass_kg",
+        "dry_mass_kg",
+    )
+    pos_flow_keys = (
+        "airflow_m3_h",
+        "liquid_flow_m3_h",
+        "primary_flow_m3_h",
+        "secondary_flow_m3_h",
+        "mass_flow_kg_s",
+    )
+    mat_keys = ("tube_material", "fin_material", "shell_material", "plate_material", "casing_material")
 
     rows: List[Dict[str, Any]] = []
     abs_errs: List[float] = []
     sq_errs: List[float] = []
     pct_errs: List[float] = []
     dp_pct_errs: List[float] = []
+    rf_vals: List[float] = []
+    mass_deltas: List[float] = []
+    statutory_notices: List[str] = []
+    anomaly_detected = False
+
+    def _normalize_eq(raw: Any) -> str:
+        s = str(raw or "finned_coil").strip().lower()
+        if s in ("coil", "finned_coil", "air_heater", "air_cooler"):
+            return "coil"
+        if s in ("ael", "shell_and_tube", "shell_tube", "st"):
+            return "ael"
+        if s in ("spiral", "spiral_plate"):
+            return "spiral"
+        if s in ("preheater", "air_preheater", "nd_preheater", "flue_preheater"):
+            return "preheater"
+        raise ValueError(f"Unsupported equipment_type: {raw!r}")
 
     for idx, rec in enumerate(records):
         if not isinstance(rec, dict):
             raise ValueError(f"records[{idx}] must be a dict.")
-        meas_duty = _require_pos_float(rec.get("measured_duty_kw"), f"records[{idx}].measured_duty_kw")
-        meas_dp_raw = rec.get("measured_air_dp_pa", rec.get("measured_dp_pa"))
-        meas_dp = None if meas_dp_raw is None else _require_pos_float(meas_dp_raw, f"records[{idx}].measured_air_dp_pa")
+        merged = {**base_spec, **rec}
+        eq_type = _normalize_eq(merged.get("equipment_type", "finned_coil"))
 
-        overrides = {
-            k: v
-            for k, v in rec.items()
-            if k not in ("case_id", "measured_duty_kw", "measured_air_dp_pa", "measured_dp_pa", "unsupported_span_mm")
-        }
-        clean_base = {k: v for k, v in base_spec.items() if k != "unsupported_span_mm"}
-        pred = rate_finned_coil(**{**clean_base, **overrides})
-        pred_duty = float(pred["total_duty_kw"])
-        pred_dp = float(pred["air_pressure_drop_pa"])
+        # R5 物理正值门控：尺寸与质量/体积流量必须严格 > 0
+        for dk in pos_dim_keys:
+            if dk in merged and merged[dk] is not None:
+                _require_pos_float(merged[dk], f"records[{idx}].{dk}")
+        for fk in pos_flow_keys:
+            if fk in merged and merged[fk] is not None:
+                _require_pos_float(merged[fk], f"records[{idx}].{fk}")
+
+        # R5 材质 5 合金白名单严格校验
+        if strict_5alloy:
+            for mk in mat_keys:
+                if mk in merged and merged[mk] is not None and str(merged[mk]).strip():
+                    mkey = resolve_material_key(str(merged[mk]))
+                    if mkey not in SHOP_5ALLOY_KEYS:
+                        raise ValueError(
+                            f"records[{idx}].{mk}={merged[mk]!r} (resolved={mkey!r}) "
+                            f"is outside the 5-alloy shop whitelist {SHOP_5ALLOY_KEYS}."
+                        )
+
+        # R5 承压法定红线校验（预热器 >= 100 kPa / 0.1 MPa 强制拦截，其他品类给出法定声明）
+        p_mpa_val: Optional[float] = None
+        if merged.get("design_pressure_mpa") is not None:
+            p_mpa_val = _require_finite(merged["design_pressure_mpa"], f"records[{idx}].design_pressure_mpa")
+        elif merged.get("design_pressure_kpa") is not None:
+            p_mpa_val = _require_finite(merged["design_pressure_kpa"], f"records[{idx}].design_pressure_kpa") / 1000.0
+        elif merged.get("pressure_kpa") is not None and eq_type == "preheater":
+            p_mpa_val = _require_finite(merged["pressure_kpa"], f"records[{idx}].pressure_kpa") / 1000.0
+
+        if p_mpa_val is not None:
+            if p_mpa_val < 0.0:
+                raise ValueError(f"records[{idx}]: design pressure must be >= 0 MPa, got {p_mpa_val}.")
+            if eq_type == "preheater" and p_mpa_val >= 0.1 - 1e-12:
+                raise ValueError(
+                    f"records[{idx}]: 烟气-空气预热器严格限定常压/微正压 (< 100 kPa / 0.1 MPa)，"
+                    f"当前 {p_mpa_val * 1000.0:.1f} kPa 已触发 TSG 21 特种承压红线拦截！"
+                )
+            if p_mpa_val >= 0.1 - 1e-12:
+                statutory_notices.append(
+                    f"records[{idx}]: 设计压力 {p_mpa_val:.3f} MPa >= 0.1 MPa，须执行 TSG 21 / ASME VIII-1 法定承压设备核查。"
+                )
+
+        # 判断是否走 11 列扩展流股标定路径或 5 列经典翅片管路径
+        has_stream_cols = any(
+            k in rec for k in ("t_hot_in_c", "t_hot_out_c", "t_cold_in_c", "t_cold_out_c", "primary_flow_m3_h", "secondary_flow_m3_h")
+        )
+        has_legacy_coil = ("finned_length_mm" in merged and "finned_height_mm" in merged and "airflow_m3_h" in merged and not has_stream_cols)
+        use_extended = has_stream_cols or (eq_type != "coil" and not has_legacy_coil)
+
+        row_rf: Optional[float] = None
+        row_u_clean: Optional[float] = None
+        row_u_meas: Optional[float] = None
+        row_fouling: str = "CLEAN"
+        row_delta_mass_pct: Optional[float] = None
+        row_weighbridge: str = "NOT_PROVIDED"
+
+        if not use_extended:
+            # 5 列经典表冷器/加热器对标分支（全向后兼容）
+            meas_duty = _require_pos_float(rec.get("measured_duty_kw"), f"records[{idx}].measured_duty_kw")
+            meas_dp_raw = rec.get("measured_air_dp_pa", rec.get("measured_dp_pa"))
+            meas_dp_pa = None if meas_dp_raw is None else _require_pos_float(meas_dp_raw, f"records[{idx}].measured_air_dp_pa")
+            if meas_dp_pa is None and rec.get("measured_dp_kpa") is not None:
+                meas_dp_pa = _require_pos_float(rec["measured_dp_kpa"], f"records[{idx}].measured_dp_kpa") * 1000.0
+
+            skip_keys = {
+                "case_id",
+                "measured_duty_kw",
+                "measured_air_dp_pa",
+                "measured_dp_pa",
+                "measured_dp_kpa",
+                "measured_mass_kg",
+                "theoretical_mass_kg",
+                "unsupported_span_mm",
+                "design_pressure_mpa",
+                "design_pressure_kpa",
+                "u_clean_w_m2k",
+                "area_m2",
+                "dry_mass_kg",
+            }
+            overrides = {k: v for k, v in rec.items() if k not in skip_keys}
+            clean_base = {k: v for k, v in base_spec.items() if k not in skip_keys}
+            pred = rate_finned_coil(**{**clean_base, **overrides})
+            pred_duty = float(pred["total_duty_kw"])
+            pred_dp_pa = float(pred["air_pressure_drop_pa"])
+            pred_dp_display = pred_dp_pa
+            meas_dp_display = meas_dp_pa
+
+            # 污垢热阻反算（若能构成合法正逆/交叉流温差）
+            row_u_clean = float(pred["overall_u_ext_w_m2k"])
+            area_m2 = float(pred["external_area_m2"])
+            try:
+                if float(pred["tube_inlet_c"]) > float(pred["air_inlet_c"]):
+                    lmtd_d = calc_lmtd(
+                        float(pred["tube_inlet_c"]),
+                        float(pred["tube_outlet_c"]),
+                        float(pred["air_inlet_c"]),
+                        float(pred["air_outlet_c"]),
+                        str(pred["flow_arrangement"]),
+                    )
+                else:
+                    lmtd_d = calc_lmtd(
+                        float(pred["air_inlet_c"]),
+                        float(pred["air_outlet_c"]),
+                        float(pred["tube_inlet_c"]),
+                        float(pred["tube_outlet_c"]),
+                        str(pred["flow_arrangement"]),
+                    )
+                eff_mtd = max(1e-6, float(lmtd_d["effective_mtd_c"]))
+                row_u_meas = (meas_duty * 1000.0) / (max(1e-6, area_m2) * eff_mtd)
+                row_rf = (1.0 / max(1e-6, row_u_meas)) - (1.0 / max(1e-6, row_u_clean))
+                row_fouling = _grade_fouling_status(row_rf, row_u_meas, row_u_clean)
+                rf_vals.append(row_rf)
+                if row_fouling == "SENSOR_OR_BOUNDARY_ANOMALY":
+                    anomaly_detected = True
+            except ValueError:
+                pass
+        else:
+            # 11 列扩展台架/车间实测标定分支（支持 coil / ael / spiral / preheater）
+            thi = _require_finite(merged.get("t_hot_in_c"), f"records[{idx}].t_hot_in_c")
+            tci = _require_finite(merged.get("t_cold_in_c"), f"records[{idx}].t_cold_in_c")
+            tho_raw = merged.get("t_hot_out_c")
+            tco_raw = merged.get("t_cold_out_c")
+            if tho_raw is None and tco_raw is None:
+                raise ValueError(f"records[{idx}]: at least one of t_hot_out_c or t_cold_out_c is required.")
+
+            p_flow = merged.get("primary_flow_m3_h")
+            s_flow = merged.get("secondary_flow_m3_h")
+            if p_flow is None and merged.get("liquid_flow_m3_h") is not None:
+                p_flow = merged["liquid_flow_m3_h"]
+            if s_flow is None and merged.get("airflow_m3_h") is not None:
+                s_flow = merged["airflow_m3_h"]
+
+            hot_fluid = str(merged.get("hot_fluid") or ("flue_gas" if eq_type == "preheater" else "water"))
+            cold_fluid = str(merged.get("cold_fluid") or ("air" if eq_type in ("coil", "preheater") else "water"))
+
+            rho_h, cp_h = _calib_stream_cp_rho(hot_fluid, thi)
+            rho_c, cp_c = _calib_stream_cp_rho(cold_fluid, tci)
+            m_hot = (_require_pos_float(p_flow, f"records[{idx}].primary_flow_m3_h") / 3600.0) * rho_h
+            m_cold = (_require_pos_float(s_flow, f"records[{idx}].secondary_flow_m3_h") / 3600.0) * rho_c
+
+            # 自动补全缺失出口温度或执行 <= 2% 热平衡红线拦截
+            if tho_raw is not None and tco_raw is not None:
+                tho = _require_finite(tho_raw, f"records[{idx}].t_hot_out_c")
+                tco = _require_finite(tco_raw, f"records[{idx}].t_cold_out_c")
+                q_hot = m_hot * cp_h * (thi - tho)
+                q_cold = m_cold * cp_c * (tco - tci)
+                if q_hot <= 0.0 or q_cold <= 0.0:
+                    raise ValueError(
+                        f"records[{idx}]: unphysical stream duties q_hot={q_hot:.3f} kW, q_cold={q_cold:.3f} kW."
+                    )
+                eb_err_pct = abs(q_hot - q_cold) / max(q_hot, q_cold) * 100.0
+                if eb_err_pct > 2.0:
+                    raise ValueError(
+                        f"records[{idx}]: First-Law energy balance mismatch {eb_err_pct:.2f}% > 2.0% guardrail "
+                        f"(q_hot={q_hot:.3f} kW vs q_cold={q_cold:.3f} kW)."
+                    )
+                q_bal = 0.5 * (q_hot + q_cold)
+            elif tho_raw is None:
+                tco = _require_finite(tco_raw, f"records[{idx}].t_cold_out_c")
+                q_cold = m_cold * cp_c * (tco - tci)
+                if q_cold <= 0.0:
+                    raise ValueError(f"records[{idx}]: cold stream must absorb heat (t_cold_out_c > t_cold_in_c).")
+                tho = thi - q_cold / max(1e-9, m_hot * cp_h)
+                q_bal = q_cold
+            else:
+                tho = _require_finite(tho_raw, f"records[{idx}].t_hot_out_c")
+                q_hot = m_hot * cp_h * (thi - tho)
+                if q_hot <= 0.0:
+                    raise ValueError(f"records[{idx}]: hot stream must release heat (t_hot_in_c > t_hot_out_c).")
+                tco = tci + q_hot / max(1e-9, m_cold * cp_c)
+                q_bal = q_hot
+
+            meas_duty_raw = rec.get("measured_duty_kw")
+            if meas_duty_raw is not None:
+                meas_duty = _require_pos_float(meas_duty_raw, f"records[{idx}].measured_duty_kw")
+                meas_eb_pct = abs(meas_duty - q_bal) / max(meas_duty, q_bal) * 100.0
+                if meas_eb_pct > 2.0:
+                    raise ValueError(
+                        f"records[{idx}]: measured_duty_kw ({meas_duty:.3f} kW) deviates {meas_eb_pct:.2f}% > 2.0% "
+                        f"from thermodynamic stream balance ({q_bal:.3f} kW)."
+                    )
+            else:
+                meas_duty = q_bal
+
+            arr = str(merged.get("flow_arrangement") or ("crossflow" if eq_type in ("coil", "preheater") else "counterflow"))
+            # Second-Law Pinch 强制校核（温差交叉将抛 ValueError）
+            lmtd_res = calc_lmtd(thi, tho, tci, tco, arr)
+            eff_mtd = max(1e-6, float(lmtd_res["effective_mtd_c"]))
+
+            clean = _estimate_extended_clean_u_dp(
+                eq_type, merged, thi, tho, tci, tco, m_hot, cp_h, m_cold, cp_c, eff_mtd
+            )
+            pred_duty = float(clean["pred_duty_kw"])
+            row_u_clean = float(clean["u_clean_w_m2k"])
+            area_m2 = float(clean["area_m2"])
+            row_u_meas = (meas_duty * 1000.0) / (max(1e-6, area_m2) * eff_mtd)
+            row_rf = (1.0 / max(1e-6, row_u_meas)) - (1.0 / max(1e-6, row_u_clean))
+            row_fouling = _grade_fouling_status(row_rf, row_u_meas, row_u_clean)
+            rf_vals.append(row_rf)
+            if row_fouling == "SENSOR_OR_BOUNDARY_ANOMALY":
+                anomaly_detected = True
+
+            # 压降处理（统一支持 kPa 与 Pa）
+            meas_dp_kpa: Optional[float] = None
+            if rec.get("measured_dp_kpa") is not None:
+                meas_dp_kpa = _require_pos_float(rec["measured_dp_kpa"], f"records[{idx}].measured_dp_kpa")
+            elif rec.get("measured_air_dp_pa", rec.get("measured_dp_pa")) is not None:
+                meas_dp_kpa = _require_pos_float(
+                    rec.get("measured_air_dp_pa", rec.get("measured_dp_pa")), f"records[{idx}].measured_dp_pa"
+                ) / 1000.0
+
+            pred_dp_kpa = float(clean["pred_dp_kpa"])
+            pred_dp_pa = pred_dp_kpa * 1000.0
+            meas_dp_pa = None if meas_dp_kpa is None else meas_dp_kpa * 1000.0
+            pred_dp_display = pred_dp_pa if eq_type == "coil" else pred_dp_kpa
+            meas_dp_display = meas_dp_pa if eq_type == "coil" else meas_dp_kpa
+
+        # ±3% 车间过磅质量审计
+        if rec.get("measured_mass_kg") is not None:
+            meas_mass = _require_pos_float(rec["measured_mass_kg"], f"records[{idx}].measured_mass_kg")
+            theo_raw = rec.get("theoretical_mass_kg") or base_spec.get("theoretical_mass_kg") or base_spec.get("dry_mass_kg")
+            if theo_raw is not None:
+                theo_mass = _require_pos_float(theo_raw, f"records[{idx}].theoretical_mass_kg")
+            elif eq_type == "coil" and merged.get("finned_length_mm") is not None and merged.get("finned_height_mm") is not None:
+                w_info = compute_bare_core_weight(
+                    finned_length_mm=float(merged["finned_length_mm"]),
+                    finned_height_mm=float(merged["finned_height_mm"]),
+                    rows=int(merged.get("rows", 4)),
+                    tube_pitch_mm=float(merged.get("tube_pitch_mm", 38.0)),
+                    tube_od_mm=float(merged.get("tube_od_mm", 16.0)),
+                    tube_wall_mm=float(merged.get("tube_wall_mm", 1.0)),
+                    tube_material=str(merged.get("tube_material", "304")),
+                    fin_od_mm=float(merged.get("fin_od_mm", 34.0)),
+                    fin_pitch_mm=float(merged.get("fin_pitch_mm", 2.5)),
+                    fin_thickness_mm=float(merged.get("fin_thickness_mm", 0.25)),
+                    fin_material=str(merged.get("fin_material", "Copper")),
+                    strict_5alloy_mode=strict_5alloy,
+                )
+                theo_mass = float(w_info["bare_core_mass_kg"])
+            else:
+                theo_mass = None
+            if theo_mass is not None and theo_mass > 0.0:
+                row_delta_mass_pct = (meas_mass - theo_mass) / theo_mass * 100.0
+                row_weighbridge = _grade_weighbridge_alert(row_delta_mass_pct)
+                mass_deltas.append(row_delta_mass_pct)
 
         err_kw = pred_duty - meas_duty
         abs_err = abs(err_kw)
@@ -2607,20 +3153,27 @@ def compare_experimental_data(
         pct_errs.append(rel_err_pct)
 
         dp_rel_pct: Optional[float] = None
-        if meas_dp is not None:
-            dp_rel_pct = (abs(pred_dp - meas_dp) / meas_dp) * 100.0
+        if meas_dp_display is not None and meas_dp_display > 0.0:
+            dp_rel_pct = (abs(pred_dp_display - meas_dp_display) / meas_dp_display) * 100.0
             dp_pct_errs.append(dp_rel_pct)
 
         rows.append(
             {
                 "case_id": str(rec.get("case_id", f"CASE-{idx + 1}")),
+                "equipment_type": eq_type,
                 "measured_duty_kw": _round_norm(meas_duty, 3),
                 "predicted_duty_kw": _round_norm(pred_duty, 3),
                 "abs_err_kw": _round_norm(abs_err, 3),
                 "rel_err_pct": _round_norm(rel_err_pct, 2),
-                "measured_air_dp_pa": None if meas_dp is None else _round_norm(meas_dp, 1),
-                "predicted_air_dp_pa": _round_norm(pred_dp, 1),
+                "measured_air_dp_pa": None if meas_dp_pa is None else _round_norm(meas_dp_pa, 1),
+                "predicted_air_dp_pa": _round_norm(pred_dp_pa, 1),
                 "dp_rel_err_pct": None if dp_rel_pct is None else _round_norm(dp_rel_pct, 2),
+                "u_clean_w_m2k": None if row_u_clean is None else _round_norm(row_u_clean, 2),
+                "u_meas_w_m2k": None if row_u_meas is None else _round_norm(row_u_meas, 2),
+                "rf_backcalc_m2k_w": None if row_rf is None else _round_norm(row_rf, 6),
+                "fouling_status": row_fouling,
+                "delta_mass_pct": None if row_delta_mass_pct is None else _round_norm(row_delta_mass_pct, 2),
+                "weighbridge_alert": row_weighbridge,
             }
         )
 
@@ -2630,6 +3183,14 @@ def compare_experimental_data(
     mape = sum(pct_errs) / n
     max_rel = max(pct_errs)
     dp_mape = (sum(dp_pct_errs) / len(dp_pct_errs)) if dp_pct_errs else None
+    mean_rf = (sum(rf_vals) / len(rf_vals)) if rf_vals else None
+    overall_fouling = (
+        "SENSOR_OR_BOUNDARY_ANOMALY"
+        if anomaly_detected
+        else _grade_fouling_status(mean_rf, None, None)
+    )
+    worst_delta_mass: Optional[float] = max(mass_deltas, key=lambda x: abs(x)) if mass_deltas else None
+    overall_weighbridge = _grade_weighbridge_alert(worst_delta_mass)
 
     return {
         "rows": rows,
@@ -2637,7 +3198,15 @@ def compare_experimental_data(
         "duty_rmse_kw": _round_norm(rmse, 3),
         "duty_mape_pct": _round_norm(mape, 2),
         "duty_max_rel_err_pct": _round_norm(max_rel, 2),
+        "mape_pct": _round_norm(mape, 2),
+        "max_rel_err_pct": _round_norm(max_rel, 2),
         "dp_mape_pct": None if dp_mape is None else _round_norm(dp_mape, 2),
+        "rf_backcalc_m2k_w": None if mean_rf is None else _round_norm(mean_rf, 6),
+        "fouling_status": overall_fouling,
+        "delta_mass_pct": None if worst_delta_mass is None else _round_norm(worst_delta_mass, 2),
+        "weighbridge_alert": overall_weighbridge,
+        "statutory_notice": " ".join(statutory_notices) if statutory_notices else None,
+        "physical_guardrails_passed": True,
     }
 
 

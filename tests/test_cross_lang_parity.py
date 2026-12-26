@@ -322,3 +322,40 @@ console.log(JSON.stringify({{ props, solvers }}));
     js_out = json.loads(proc.stdout)
     _assert_close(py_props, js_out["props"], "materials_5_props")
     _assert_close(py_solvers, js_out["solvers"], "materials_5_solvers")
+
+
+def test_m1_11col_calibrator_and_17_benchmarks_parity():
+    """验证 Python 与 Node ESM 在 11 列标定引擎与 17 个独立基准上实现 <= 1e-6 全键与数值对齐。"""
+    from open_hx.benchmarks import run_literature_benchmarks
+    from open_hx.thermo import compare_experimental_data, parse_calibration_csv
+
+    csv_text = "\n".join([
+        "case_id,equipment_type,primary_flow_m3_h,secondary_flow_m3_h,t_hot_in_c,t_hot_out_c,t_cold_in_c,t_cold_out_c,measured_duty_kw,measured_dp_kpa,measured_mass_kg",
+        "PAR-AEL,ael,45.0,45.0,85.0,,25.0,55.0,,18.5,3050.0",
+        "PAR-SP,spiral,30.0,30.0,80.0,,20.0,48.0,,16.2,805.0",
+        "PAR-PH,preheater,14000.0,11000.0,180.0,,25.0,115.0,,0.75,2450.0",
+    ])
+    recs = parse_calibration_csv(csv_text)
+    base_spec = {"u_clean_w_m2k": 1200.0, "area_m2": 80.0, "theoretical_mass_kg": 3047.5}
+    py_comp = compare_experimental_data(base_spec, recs, strict_5alloy=True)
+    py_bench = run_literature_benchmarks()
+
+    script = f"""
+import * as k from {json.dumps(JS_KERNEL_URL)};
+const recs = k.parseCalibrationCsv({json.dumps(csv_text)});
+const comp = k.compareExperimentalData({json.dumps(base_spec)}, recs, true);
+const bench = k.runLiteratureBenchmarks();
+console.log(JSON.stringify({{ recs, comp, bench }}));
+"""
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    js = json.loads(proc.stdout)
+    _assert_close(recs, js["recs"], "parse_calibration_csv")
+    _assert_close(py_comp, js["comp"], "compare_experimental_data_11col")
+    _assert_close(py_bench, js["bench"], "run_literature_benchmarks_17")
+

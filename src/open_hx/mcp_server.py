@@ -7,6 +7,7 @@ import sys
 from typing import Any, BinaryIO, Callable, Dict, List, Optional
 
 from .benchmarks import run_literature_benchmarks
+from .cad_export import calc_sheet_metal_bend_allowance
 from .corrosion import select_corrosion_material
 from .flange import check_flange_collision, match_flange_caliper
 from .materials import get_material_props_at_temp, list_materials
@@ -16,15 +17,17 @@ from .thermo import (
     calc_thin_wall_precheck,
     calc_tube_vibration_tema,
     calc_tubeside_gnielinski,
+    compare_experimental_data,
     rate_finned_coil,
     sweep_parameter,
 )
-from .weight_audit import compute_bare_core_weight
+from .weight_audit import compute_bare_core_weight, generate_weighbridge_sheet
 from .workshop_pkg import (
     calc_welding_wps_card,
     generate_caliper_gauge_card,
     generate_cnc_drilling_gcode,
     generate_pressure_test_record,
+    generate_skip_welding_plan,
     optimize_cutting_stock_1d,
 )
 
@@ -499,6 +502,61 @@ MCP_TOOLS: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "calc_sheet_metal_bend_allowance",
+        "description": "Calculate sheet-metal K-factor bend allowance/deduction and laser kerf compensation.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "thickness_mm": {"type": "number"},
+                "material": {"type": "string", "default": "304"},
+                "bend_angle_deg": {"type": "number", "default": 90.0},
+                "inside_radius_mm": {"type": "number"},
+            },
+            "required": ["thickness_mm"],
+        },
+    },
+    {
+        "name": "generate_skip_welding_plan",
+        "description": "Generate symmetric 4-quadrant (Q1->Q3->Q2->Q4) tube-to-tubesheet skip-welding sequence and SVG.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "holes": {"type": "array"},
+                "pass_count": {"type": "integer", "default": 1},
+                "interpass_max_c": {"type": "number", "default": 150.0},
+                "ring_count": {"type": "integer", "default": 2},
+            },
+            "required": ["holes"],
+        },
+    },
+    {
+        "name": "generate_weighbridge_sheet",
+        "description": "Generate +/-3% dry weighbridge acceptance sheet comparing theoretical vs actual dry mass.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "theoretical_mass_kg": {"type": "number"},
+                "measured_mass_kg": {"type": "number"},
+                "tolerance_pct": {"type": "number", "default": 3.0},
+                "equipment_tag": {"type": "string", "default": "HX-COIL-01"},
+                "spare_accessories_kg": {"type": "number", "default": 0.0},
+            },
+            "required": ["theoretical_mass_kg"],
+        },
+    },
+    {
+        "name": "compare_experimental_data",
+        "description": "Compare solver thermal-hydraulic predictions against measured test-bench runs (MAE, RMSE, parity check).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "base_spec": {"type": "object", "default": {}},
+                "records": {"type": "array"},
+                "experimental_runs": {"type": "array"},
+            },
+        },
+    },
 ]
 
 _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Any]] = {
@@ -521,6 +579,13 @@ _TOOL_HANDLERS: Dict[str, Callable[[Dict[str, Any]], Any]] = {
     "generate_caliper_gauge_card": lambda a: generate_caliper_gauge_card(**a),
     "run_literature_benchmarks": lambda a: run_literature_benchmarks(**a),
     "list_industrial_materials": _tool_list_industrial_materials,
+    "calc_sheet_metal_bend_allowance": lambda a: calc_sheet_metal_bend_allowance(**a),
+    "generate_skip_welding_plan": lambda a: generate_skip_welding_plan(**a),
+    "generate_weighbridge_sheet": lambda a: generate_weighbridge_sheet(**a),
+    "compare_experimental_data": lambda a: compare_experimental_data(
+        a.get("base_spec", {}),
+        a.get("records", a.get("experimental_runs", [])),
+    ),
 }
 
 

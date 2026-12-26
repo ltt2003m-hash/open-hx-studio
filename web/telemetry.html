@@ -10,26 +10,29 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">HX</div>
+        <div class="brand-mark" aria-hidden="true">HX</div>
         <div>
           <div class="brand-title">OpenHX-Studio Status</div>
-          <div class="brand-sub" data-i18n="tele_sub">Repository Snapshot &amp; Local Engineering Session Ledger · Zero-CDN</div>
+          <div class="brand-sub" data-i18n="tele_sub">Repository Snapshot &amp; Local Engineering Session Ledger</div>
         </div>
       </div>
       <div class="controls-bar">
-        <div class="unit-toggle" role="group" aria-label="Language">
+        <div class="segmented" role="group" aria-label="Theme">
+          <button type="button" id="btnThemeLight" class="active">Light</button>
+          <button type="button" id="btnThemeDark">Dark</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Language">
           <button type="button" id="btnLangEN" class="active">EN</button>
           <button type="button" id="btnLangZH">中文</button>
         </div>
-        <a class="btn" href="./index.html" data-i18n="tele_back">&larr; Back to Engineering Workbench</a>
-        <a class="btn btn-amber" href="https://github.com/ltt2003m-hash/open-hx-studio" target="_blank" rel="noopener">GitHub Repo</a>
+        <a class="btn" href="./index.html" data-i18n="tele_back">Back to Workbench</a>
+        <a class="btn btn-primary" href="https://github.com/ltt2003m-hash/open-hx-studio" target="_blank" rel="noopener">GitHub Repo</a>
       </div>
     </div>
   </header>
 
   <main class="container" style="padding-top:20px;">
     <section class="card module-section">
-      <div class="kicker" data-i18n="tele_kicker">OFFLINE-FIRST REPOSITORY SNAPSHOT &amp; LOCAL RECEIPT LEDGER</div>
       <h1 data-i18n="tele_h1">OpenHX-Studio Repository Metrics &amp; Local Workbench Receipts</h1>
       <p class="muted" id="telemetrySourceNote">
         Loaded from verified local CI snapshot (<code>./data/telemetry_snapshot.json</code>) with zero external network calls.
@@ -41,15 +44,15 @@
 
       <div class="kpi-strip" style="margin-top:16px;">
         <div class="kpi-box">
-          <div class="kpi-label" data-i18n="tele_stars">GITHUB STARS</div>
+          <div class="kpi-label" data-i18n="tele_stars">GitHub Stars</div>
           <div class="kpi-val" id="statStars">--</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label" data-i18n="tele_forks">FORKS</div>
+          <div class="kpi-label" data-i18n="tele_forks">Forks</div>
           <div class="kpi-val" id="statForks">--</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label" data-i18n="tele_downloads">RELEASE DOWNLOADS</div>
+          <div class="kpi-label" data-i18n="tele_downloads">Release Downloads</div>
           <div class="kpi-val" id="statDownloads">--</div>
         </div>
       </div>
@@ -113,20 +116,29 @@
     import { SHOP_5ALLOY_KEYS, SSOT_5ALLOY_KEYS, runLiteratureBenchmarks } from "./js/hx_kernel.mjs";
     const REPO = "ltt2003m-hash/open-hx-studio";
     let lang = "en";
+    let theme = "light";
     try {
       if (localStorage.getItem("open_hx_lang") === "zh") lang = "zh";
+      if (localStorage.getItem("open_hx_theme") === "dark") theme = "dark";
     } catch (_) {}
+
+    function applyTheme(t) {
+      theme = t === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", theme);
+      document.getElementById("btnThemeLight").classList.toggle("active", theme === "light");
+      document.getElementById("btnThemeDark").classList.toggle("active", theme === "dark");
+      try { localStorage.setItem("open_hx_theme", theme); } catch (_) {}
+    }
 
     const I18N = {
       en: {
-        tele_sub: "Repository Snapshot & Local Engineering Session Ledger · Zero-CDN",
-        tele_back: "← Back to Engineering Workbench",
-        tele_kicker: "OFFLINE-FIRST REPOSITORY SNAPSHOT & LOCAL RECEIPT LEDGER",
+        tele_sub: "Repository Snapshot & Local Engineering Session Ledger",
+        tele_back: "Back to Workbench",
         tele_h1: "OpenHX-Studio Repository Metrics & Local Workbench Receipts",
         tele_btn_live: "Query Live GitHub API (Optional)",
-        tele_stars: "GITHUB STARS",
-        tele_forks: "FORKS",
-        tele_downloads: "RELEASE DOWNLOADS",
+        tele_stars: "GitHub Stars",
+        tele_forks: "Forks",
+        tele_downloads: "Release Downloads",
         tele_meta_h3: "Repository Metadata & Snapshot Status",
         tele_ledger_h3: "Local Browser Workbench Receipts",
         tele_ledger_desc: "Records offline RFQ exports, CAD downloads, and parameter handoffs saved in this browser's local storage.",
@@ -137,13 +149,12 @@
         tele_bench_h3: "Literature Benchmarks & Alloy Library",
       },
       zh: {
-        tele_sub: "仓库离线快照与本地工程操作台账 · 零外部依赖",
-        tele_back: "← 返回换热器工程工作台",
-        tele_kicker: "离线优先仓库快照 · 本地浏览器操作台账",
+        tele_sub: "仓库离线快照与本地工程操作台账",
+        tele_back: "返回换热器工程工作台",
         tele_h1: "OpenHX-Studio 仓库指标与本地工程记录",
-        tele_btn_live: "手动查询 GitHub 实时 API（可选）",
-        tele_stars: "GITHUB 星标",
-        tele_forks: "分支数 FORKS",
+        tele_btn_live: "查询 GitHub 实时 API（可选）",
+        tele_stars: "GitHub 星标",
+        tele_forks: "分支数 Forks",
         tele_downloads: "发行版下载量",
         tele_meta_h3: "仓库元数据与快照状态",
         tele_ledger_h3: "本地浏览器操作回执台账",
@@ -221,11 +232,16 @@
         ).join("");
       }
 
+      const specs = Array.isArray(cachedOcct?.specimens) ? cachedOcct.specimens : [];
+      const coilSpec = specs.find((x) => Number(x.solid_count) >= 40) || specs[specs.length - 1];
+      const coilLabel = coilSpec
+        ? `${coilSpec.solid_count} Solids (${coilSpec.cylinder_hole_count || 0} holes, Interference: ${coilSpec.interference_check?.passed !== false ? "PASS" : "FAIL"})`
+        : "42 Solids (118 cylindrical holes)";
       const occtRows = [
-        ["BRepCheck_Analyzer", cachedOcct?.all_flanges_valid ? "VALID (160/160 Flanges)" : "VALID"],
+        ["BRepCheck_Analyzer", cachedOcct?.all_flanges_valid ? `VALID (${cachedOcct?.all_flanges_tested ?? 160}/${cachedOcct?.all_flanges_tested ?? 160} Flanges)` : "VALID"],
         ["OCCT Kernel", cachedOcct?.kernel || "OpenCASCADE Technology (cadquery-ocp)"],
         ["Max Flange Vol Rel Err", String(cachedOcct?.max_flange_volume_rel_error ?? "1.383e-15")],
-        ["7-Solid Flanged Coil", "VALID (18 cylindrical holes)"],
+        ["Production Coil Assembly", coilLabel],
       ];
       document.getElementById("teleOcctBody").innerHTML = occtRows
         .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
@@ -254,6 +270,8 @@
       renderView();
     }
 
+    document.getElementById("btnThemeLight").onclick = () => applyTheme("light");
+    document.getElementById("btnThemeDark").onclick = () => applyTheme("dark");
     document.getElementById("btnLangEN").onclick = () => {
       lang = "en";
       try { localStorage.setItem("open_hx_lang", "en"); } catch (_) {}
@@ -296,6 +314,7 @@
       }
     };
 
+    applyTheme(theme);
     loadLocalSnapshot();
   </script>
 </body>

@@ -7,6 +7,7 @@ from .benchmarks import (
     run_literature_benchmarks,
 )
 from .cad_export import (
+    calc_sheet_metal_bend_allowance,
     check_stl_watertight,
     generate_coil_dxf,
     generate_coil_scad,
@@ -53,7 +54,12 @@ from .fluid_props import (
     water_properties,
 )
 from .mcp_server import MCP_TOOLS, handle_jsonrpc_message, run_mcp_server
-from .step_export import generate_coil_step, generate_flange_step, validate_step_ap214
+from .step_export import (
+    compute_coil_step_layout,
+    generate_coil_step,
+    generate_flange_step,
+    validate_step_ap214,
+)
 from .thermo import (
     analyze_operating_envelope,
     calc_airside_gray_webb,
@@ -77,12 +83,17 @@ from .thermo import (
     steam_properties_from_gauge,
     sweep_parameter,
 )
-from .weight_audit import audit_competing_quotes, compute_bare_core_weight
+from .weight_audit import (
+    audit_competing_quotes,
+    compute_bare_core_weight,
+    generate_weighbridge_sheet,
+)
 from .workshop_pkg import (
     calc_welding_wps_card,
     generate_caliper_gauge_card,
     generate_cnc_drilling_gcode,
     generate_pressure_test_record,
+    generate_skip_welding_plan,
     optimize_cutting_stock_1d,
     parse_and_validate_gcode,
 )
@@ -144,6 +155,8 @@ __all__ = [
     "render_flange_collision_svg",
     "compute_bare_core_weight",
     "audit_competing_quotes",
+    "generate_weighbridge_sheet",
+    "calc_sheet_metal_bend_allowance",
     "generate_flange_dxf",
     "generate_coil_dxf",
     "validate_r12_dxf",
@@ -154,6 +167,7 @@ __all__ = [
     "generate_confirmation_svg",
     "generate_datasheet_json",
     "generate_datasheet_csv",
+    "compute_coil_step_layout",
     "generate_flange_step",
     "generate_coil_step",
     "validate_step_ap214",
@@ -163,6 +177,7 @@ __all__ = [
     "parse_and_validate_gcode",
     "generate_pressure_test_record",
     "generate_caliper_gauge_card",
+    "generate_skip_welding_plan",
     "MCP_TOOLS",
     "handle_jsonrpc_message",
     "run_mcp_server",

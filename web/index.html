@@ -3,165 +3,172 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OpenHX-Studio | Deterministic Heat Exchanger Physics, ISO 10303-21 STEP &amp; Workshop CAD Workbench</title>
-  <meta name="description" content="Zero-CDN pure-browser industrial heat exchanger engineering workbench: Bell-Delaware, Gnielinski, Briggs-Young/Gray-Webb, TEMA vibration, ASME/GB thin-wall pre-check, ISO 10303-21 AP214 STEP, R12 DXF, bolted STL, and workshop CAM packs." />
+  <title>OpenHX-Studio | Heat Exchanger Physics, AP214 STEP &amp; Workshop CAD Workbench</title>
+  <meta name="description" content="Zero-CDN pure-browser industrial heat exchanger engineering workbench: Bell-Delaware, Gnielinski, Briggs-Young/Gray-Webb, TEMA vibration, ASME/GB thin-wall pre-check, ISO 10303-21 AP214 STEP, R12 DXF, watertight STL, 6m nesting, WPS, and CNC G-Code." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-mark">HX</div>
+        <div class="brand-mark" aria-hidden="true">HX</div>
         <div>
           <div class="brand-title">OpenHX-Studio</div>
-          <div class="brand-sub" data-i18n="brand_sub">Deterministic Thermal, STEP B-Rep &amp; Workshop Engine &middot; Zero-CDN</div>
+          <div class="brand-sub" data-i18n="brand_sub">Thermal, AP214 STEP &amp; Workshop Workbench</div>
         </div>
       </div>
 
       <nav class="nav-pills" aria-label="Workbench Modules">
-        <a class="nav-pill" href="#mod-thermo" data-nav-persona="procurement" data-i18n="nav_1">1. Sizing</a>
-        <a class="nav-pill" href="#mod-flange" data-nav-persona="procurement" data-i18n="nav_3">2. 5-Std Flange</a>
-        <a class="nav-pill" href="#mod-cad" data-nav-persona="procurement" data-i18n="nav_4">3. Weight Audit</a>
-        <a class="nav-pill" href="#mod-rnd" data-nav-persona="rnd" data-i18n="nav_rnd">4. R&amp;D Sweep</a>
-        <a class="nav-pill" href="#mod-workshop" data-nav-persona="workshop" data-i18n="nav_ws">5. Workshop Pack</a>
-        <a class="nav-pill" href="#mod-showcase" data-i18n="nav_5">6. 3D CAD, Cutaways &amp; Benchmarks</a>
-        <a class="nav-pill" href="#mod-rfq" data-i18n="nav_6">7. Custom RFQ</a>
+        <a class="nav-pill" href="#mod-thermo" data-nav-persona="procurement" data-i18n="nav_1">Sizing</a>
+        <a class="nav-pill" href="#mod-flange" data-nav-persona="procurement" data-i18n="nav_3">Flanges</a>
+        <a class="nav-pill" href="#mod-cad" data-nav-persona="procurement" data-i18n="nav_4">Weight Audit</a>
+        <a class="nav-pill" href="#mod-rnd" data-nav-persona="rnd" data-i18n="nav_rnd">R&amp;D Sweep</a>
+        <a class="nav-pill" href="#mod-workshop" data-nav-persona="workshop" data-i18n="nav_ws">Workshop Pack</a>
+        <a class="nav-pill" href="#mod-showcase" data-i18n="nav_5">CAD &amp; Benchmarks</a>
+        <a class="nav-pill" href="#mod-rfq" data-i18n="nav_6">RFQ</a>
         <a class="nav-pill" href="./telemetry.html" data-i18n="nav_status">Status</a>
       </nav>
 
       <div class="controls-bar">
-        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">5-Alloy SSOT (Shop Mode: OFF)</button>
-        <div class="unit-toggle" role="group" aria-label="Language">
+        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">5-Alloy SSOT (Shop: OFF)</button>
+        <div class="segmented" role="group" aria-label="Theme">
+          <button type="button" id="btnThemeLight" class="active" data-i18n="theme_light">Light</button>
+          <button type="button" id="btnThemeDark" data-i18n="theme_dark">Dark</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Language">
           <button type="button" id="btnLangEN" class="active">EN</button>
           <button type="button" id="btnLangZH">中文</button>
         </div>
-        <div class="unit-toggle" role="group" aria-label="Unit System">
-          <button type="button" id="btnUnitSI" class="active">SI (mm/kW)</button>
-          <button type="button" id="btnUnitIP">IP (in/BTU)</button>
+        <div class="segmented" role="group" aria-label="Unit System">
+          <button type="button" id="btnUnitSI" class="active">SI</button>
+          <button type="button" id="btnUnitIP">IP</button>
         </div>
-        <a class="btn btn-amber" href="#mod-rfq" data-i18n="btn_quote">Export Spec</a>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Hero + Interactive 3D Stage -->
-    <section class="hero-grid">
+    <!-- Immediate Live Workbench + 3D Studio Stage -->
+    <section class="workspace-top" aria-label="Live Sizing Summary and 3D Studio">
       <div class="card">
-        <div class="kicker" data-i18n="hero_kicker">PYTHON + BROWSER ESM KERNEL (PARITY &le; 1E-6) &middot; ZERO EXTERNAL CDN</div>
-        <h1 data-i18n="hero_title">Industrial Heat-Exchanger Physics, True 3D AP214 STEP &amp; Workshop Manufacturing Workbench</h1>
+        <h1 data-i18n="hero_title">Heat-Exchanger Physics, AP214 STEP &amp; Workshop CAD</h1>
         <p class="muted" data-i18n="hero_desc">
-          100% browser-side deterministic engineering with zero CAD software required. Integrates Bell-Delaware, Gnielinski/Colebrook,
-          Briggs-Young/Gray-Webb, TEMA vibration, ASME/GB thin-wall pre-check, 5-standard flange caliper matching,
-          AP214 STEP / R12 DXF / watertight STL, 6m nesting, WPS, and CNC G-Code.
+          Pure-browser deterministic sizing, 5-standard flange caliper verification, bare-core mass audit, and production AP214 STEP / R12 DXF / CNC exports.
         </p>
 
         <div class="kpi-strip">
           <div class="kpi-box">
-            <div class="kpi-label" id="lblKpiDuty" data-i18n="kpi_duty">THERMAL DUTY</div>
+            <div class="kpi-label" id="lblKpiDuty" data-i18n="kpi_duty">Thermal Duty</div>
             <div class="kpi-val" id="kpiDuty">-- kW</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label" id="lblKpiMass" data-i18n="kpi_mass">BARE CORE MASS</div>
+            <div class="kpi-label" id="lblKpiMass" data-i18n="kpi_mass">Bare Core Mass</div>
             <div class="kpi-val" id="kpiMass">-- kg</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label" data-i18n="kpi_flange">FLANGE / ALLOY</div>
-            <div class="kpi-val" id="kpiFlangeAlloy" style="font-size:14px;">DN100 &middot; 304</div>
+            <div class="kpi-label" data-i18n="kpi_flange">Flange / Alloy</div>
+            <div class="kpi-val" id="kpiFlangeAlloy" style="font-size:16px;">DN100 · 304</div>
           </div>
         </div>
 
-        <div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span class="badge-pill badge-ok" id="stepQuickBadge">STEP AP214 READY</span>
-          <span class="badge-pill badge-ok" id="occtHeroBadge">OCP BRepCheck_Analyzer: VALID</span>
-          <span class="badge-pill badge-ok" id="litBenchHeroBadge">14/14 Benchmarks PASS</span>
-          <span class="badge-pill badge-ok" id="shopModeHeroBadge">5-Alloy SSOT Whitelist</span>
+        <div class="status-summary-row" aria-live="polite">
+          <span class="status-chip ok" id="stepQuickBadge">STEP AP214 READY</span>
+          <span class="status-chip ok" id="occtHeroBadge">OCCT BRepCheck: VALID</span>
+          <span class="status-chip ok" id="litBenchHeroBadge">17/17 Benchmarks PASS</span>
+          <span class="status-chip ok" id="shopModeHeroBadge">5-Alloy SSOT</span>
         </div>
 
         <div class="export-bar">
-          <button type="button" class="btn btn-emerald" id="btnQuickCoilStep" data-i18n="btn_dl_step">Download 3D .STEP (AP214)</button>
-          <button type="button" class="btn btn-primary" id="btnQuickCoilDxf" data-i18n="btn_dl_dxf">Download R12 .DXF</button>
-          <button type="button" class="btn" id="btnQuickCoilStl" data-i18n="btn_dl_stl">Download 3D .STL</button>
+          <button type="button" class="btn btn-primary" id="btnQuickCoilStep" data-i18n="btn_dl_step">Download .STEP (AP214)</button>
+          <button type="button" class="btn" id="btnQuickCoilDxf" data-i18n="btn_dl_dxf">Download R12 .DXF</button>
+          <button type="button" class="btn" id="btnQuickCoilStl" data-i18n="btn_dl_stl">Download .STL</button>
           <button type="button" class="btn" id="btnQuickSvg" data-i18n="btn_dl_svg">A4 Sign-Off .SVG</button>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card stage-card">
         <div class="stage-wrap">
-          <canvas id="threeStage"></canvas>
+          <canvas id="threeStage" aria-label="Interactive 3D Heat Exchanger Studio"></canvas>
           <div class="stage-hud">
-            <span class="stage-badge" id="stageStatus">WebGL 3D Parametric Coil</span>
+            <span class="stage-badge" id="stageStatus">Studio 3D Parametric Coil</span>
             <div class="stage-controls">
-              <button type="button" class="stage-btn active" id="btnViewIso">Iso View</button>
-              <button type="button" class="stage-btn" id="btnViewExplode">Explode</button>
-              <button type="button" class="stage-btn" id="btnViewWire">Wireframe</button>
-              <select id="glbAssetSelect" class="stage-btn" aria-label="3D Asset Model">
+              <div class="segmented" role="group" aria-label="3D View Mode">
+                <button type="button" class="active" id="btnViewSolid" data-i18n="view_solid">Solid</button>
+                <button type="button" id="btnViewXray" data-i18n="view_xray">X-Ray</button>
+                <button type="button" id="btnViewExplode" data-i18n="view_explode">Exploded</button>
+                <button type="button" id="btnViewSection" data-i18n="view_section">Section Cut</button>
+              </div>
+              <button type="button" class="btn btn-xs" id="btnViewIso" data-i18n="view_reset">Reset</button>
+              <select id="glbAssetSelect" class="stage-select" aria-label="3D Asset Model">
                 <option value="parametric">Parametric Live Coil</option>
               </select>
             </div>
           </div>
         </div>
+        <div id="sectionCutBar" class="section-cut-bar">
+          <label for="sectionCutSlider" data-i18n="lbl_section_cut">Section Plane</label>
+          <input id="sectionCutSlider" type="range" min="-100" max="100" value="0" step="2" />
+          <span id="sectionCutVal" class="tabular">0%</span>
+        </div>
       </div>
     </section>
 
-    <!-- 3 Seamless Persona Modes Switcher -->
+    <!-- Persona Switcher Bar -->
     <section class="persona-bar-card" aria-label="Workbench Persona Modes">
       <div>
-        <div class="kicker" style="margin-bottom:2px;" data-i18n="persona_kicker">3 SEAMLESS WORKBENCH PERSONAS &middot; SHARED LIVE STATE</div>
-        <div class="muted" style="font-size:12px;" data-i18n="persona_sub">Switch cleanly between Buyer Quick-Start, R&amp;D Physics Sweep, and Workshop CAM/STEP Pack without losing parameters.</div>
+        <h2 style="margin:0; font-size:17px;" data-i18n="persona_title">Workbench Modes</h2>
+        <div class="hint-text" data-i18n="persona_sub">Switch cleanly between Buyer Quick-Start, R&amp;D Physics Sweep, and Workshop CAM/STEP Pack with shared live parameters.</div>
       </div>
       <div class="persona-tabs" role="tablist" aria-label="Persona Modes">
         <button type="button" role="tab" aria-selected="true" class="persona-tab active" id="btnPersonaProcurement" data-persona="procurement">
-          <strong data-i18n="p_proc_title">1. Procurement Quick-Start</strong>
-          <span data-i18n="p_proc_sub">5 Presets · Traffic Lights · Flange &amp; Weight Audit</span>
+          <strong data-i18n="p_proc_title">Procurement Quick-Start</strong>
+          <span data-i18n="p_proc_sub">Presets, Verdicts, Flange &amp; Weight Audit</span>
         </button>
         <button type="button" role="tab" aria-selected="false" class="persona-tab" id="btnPersonaRnD" data-persona="rnd">
-          <strong data-i18n="p_rnd_title">2. R&amp;D Physics Sweep</strong>
-          <span data-i18n="p_rnd_sub">Bell-Delaware · TEMA FIV · ASME/GB · Sweep &amp; Exp</span>
+          <strong data-i18n="p_rnd_title">R&amp;D Physics &amp; Calibrator</strong>
+          <span data-i18n="p_rnd_sub">Bell-Delaware, TEMA FIV, ASME/GB &amp; Bench CSV</span>
         </button>
         <button type="button" role="tab" aria-selected="false" class="persona-tab" id="btnPersonaWorkshop" data-persona="workshop">
-          <strong data-i18n="p_ws_title">3. Workshop Manufacturing</strong>
-          <span data-i18n="p_ws_sub">AP214 STEP · 6m Nesting · ER309L WPS · CNC .nc</span>
+          <strong data-i18n="p_ws_title">Workshop Manufacturing</strong>
+          <span data-i18n="p_ws_sub">AP214 STEP, Nesting, Skip-Weld, CNC &amp; Weighbridge</span>
         </button>
       </div>
     </section>
 
     <!-- ==================== PERSONA 1: PROCUREMENT QUICK-START ==================== -->
     <div id="personaProcurement" class="persona-panel active">
-      <!-- Buyer 30-Second Quick-Start Presets + Traffic-Light Summary -->
       <section class="card buyer-quickstart" aria-label="Buyer Quick-Start Guide">
-        <div class="kicker" data-i18n="qs_kicker">30-SECOND BUYER QUICK-START &middot; 5-ALLOY SSOT LIBRARY &amp; STRICT 5-ALLOY SHOP MODE</div>
-        <h2 data-i18n="qs_title">Click a Common Scenario to Auto-Fill Verified Parameters &amp; Read Plain-Language Verdicts</h2>
+        <h2 data-i18n="qs_title">Scenario Presets &amp; Engineering Verdicts</h2>
         <p class="muted" style="margin:4px 0 0;" data-i18n="qs_desc">
-          Step 1: Pick a preset below (or enter tape-measure A&times;B dimensions &amp; flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or export an offline RFQ spec sheet.
+          Select a typical scenario or enter tape-measure A×B dimensions and caliper flange measurements to verify duty, corrosion scope, flange bolt fit, and competing-quote metal mass.
         </p>
 
         <div class="preset-strip" role="group" aria-label="Scenario Presets">
-          <button type="button" class="preset-btn active" data-preset="steam_dryer" data-i18n="preset_steam">1. Industrial Dryer Steam Heater (304 / 304)</button>
-          <button type="button" class="preset-btn" data-preset="ahu_cooling" data-i18n="preset_ahu">2. Commercial AHU Wet Cooling Coil (Copper / Copper)</button>
-          <button type="button" class="preset-btn" data-preset="flue_nd" data-i18n="preset_nd">3. Kiln / Industrial Flue-Gas ND Steel Preheater (09CrCuSb, &lt;0.1 MPa)</button>
-          <button type="button" class="preset-btn" data-preset="gost_flange" data-i18n="preset_flange">4. Check Old DN100 GOST vs EN/ANSI Flange</button>
-          <button type="button" class="preset-btn" data-preset="quote_audit" data-i18n="preset_audit">5. Audit Two Competing Vendor Quotes (Anti-Downgrade)</button>
+          <button type="button" class="preset-btn active" data-preset="steam_dryer" data-i18n="preset_steam">Industrial Dryer Steam Heater (304 / 304)</button>
+          <button type="button" class="preset-btn" data-preset="ahu_cooling" data-i18n="preset_ahu">Commercial AHU Wet Cooling Coil (Copper / Copper)</button>
+          <button type="button" class="preset-btn" data-preset="flue_nd" data-i18n="preset_nd">Kiln Flue-Gas ND Steel Preheater (09CrCuSb, &lt;0.1 MPa)</button>
+          <button type="button" class="preset-btn" data-preset="gost_flange" data-i18n="preset_flange">DN100 GOST vs EN/ANSI Flange Check</button>
+          <button type="button" class="preset-btn" data-preset="quote_audit" data-i18n="preset_audit">Audit Competing Vendor Quotes</button>
         </div>
 
         <div class="verdict-grid" id="buyerVerdictGrid">
           <div class="verdict-card status-ok" id="vcThermo">
-            <div class="verdict-head" data-i18n="vc_h1">1. THERMAL &amp; VELOCITY</div>
+            <div class="verdict-head" data-i18n="vc_h1">Thermal &amp; Velocity</div>
             <div class="verdict-title" id="vcThermoTitle">--</div>
             <div class="verdict-desc" id="vcThermoDesc">--</div>
           </div>
           <div class="verdict-card status-ok" id="vcCorr">
-            <div class="verdict-head" data-i18n="vc_h2">2. CORROSION &amp; SCOPE</div>
+            <div class="verdict-head" data-i18n="vc_h2">Corrosion &amp; Scope</div>
             <div class="verdict-title" id="vcCorrTitle">--</div>
             <div class="verdict-desc" id="vcCorrDesc">--</div>
           </div>
           <div class="verdict-card status-ok" id="vcFlange">
-            <div class="verdict-head" data-i18n="vc_h3">3. FLANGE FIT CHECK</div>
+            <div class="verdict-head" data-i18n="vc_h3">Flange Fit Check</div>
             <div class="verdict-title" id="vcFlangeTitle">--</div>
             <div class="verdict-desc" id="vcFlangeDesc">--</div>
           </div>
           <div class="verdict-card status-ok" id="vcAudit">
-            <div class="verdict-head" data-i18n="vc_h4">4. QUOTE WEIGHT AUDIT</div>
+            <div class="verdict-head" data-i18n="vc_h4">Quote Weight Audit</div>
             <div class="verdict-title" id="vcAuditTitle">--</div>
             <div class="verdict-desc" id="vcAuditDesc">--</div>
           </div>
@@ -170,12 +177,11 @@
 
       <!-- Module 1: Thermo-Hydraulic Sizing -->
       <section id="mod-thermo" class="card module-section">
-        <div class="kicker" data-i18n="m1_kicker">MODULE 01 &middot; THERMO-HYDRAULIC SOLVER</div>
-        <h2 data-i18n="m1_title">Air-Side Wang (2000) / Briggs-Young / Gray-Webb, Tube-Side Gnielinski / Colebrook &amp; IAPWS-IF97</h2>
+        <h2 data-i18n="m1_title">Thermo-Hydraulic Sizing &amp; 5-Alloy Material Matrix</h2>
         <div id="shopModeBar" class="shop-mode-bar">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <span class="badge-pill badge-ok" id="shopModeStatusPill">5-ALLOY SSOT LIBRARY</span>
-            <span class="muted" style="font-size:12px;" id="shopModeDescText" data-i18n="shop_mode_desc_off">Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) &amp; corrosion limits.</span>
+            <span class="hint-text" id="shopModeDescText" data-i18n="shop_mode_desc_off">Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) &amp; corrosion limits.</span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn shop-mode-btn" id="btnShopModeBar" aria-pressed="false" data-i18n="btn_shop_bar_off">Enable Strict 5-Alloy Shop Mode</button>
@@ -183,7 +189,8 @@
           </div>
         </div>
         <div id="shopModeAlertBox" class="alert-list"></div>
-        <div class="split-2" style="margin-top:14px;">
+
+        <div class="split-2" style="margin-top:16px;">
           <div>
             <div class="form-grid">
               <div class="field">
@@ -218,26 +225,6 @@
                 <input id="inRows" type="number" value="4" step="1" min="1" max="16" />
               </div>
               <div class="field">
-                <label for="inTubePitch" id="lblTubePitch">Tube Pitch Pt (mm)</label>
-                <input id="inTubePitch" type="number" value="50" step="1" min="20" />
-              </div>
-              <div class="field">
-                <label for="inTubeOd" id="lblTubeOd">Tube OD (mm)</label>
-                <input id="inTubeOd" type="number" value="21.3" step="0.1" min="6" />
-              </div>
-              <div class="field">
-                <label for="inTubeWall" id="lblTubeWall">Tube Wall (mm)</label>
-                <input id="inTubeWall" type="number" value="2.0" step="0.1" min="0.4" />
-              </div>
-              <div class="field">
-                <label for="inFinOd" id="lblFinOd">Fin OD (mm)</label>
-                <input id="inFinOd" type="number" value="43.0" step="0.5" min="12" />
-              </div>
-              <div class="field">
-                <label for="inFinThk" id="lblFinThk">Fin Thickness (mm)</label>
-                <input id="inFinThk" type="number" value="0.35" step="0.05" min="0.1" max="2.0" />
-              </div>
-              <div class="field">
                 <label for="inTubeMat" data-i18n="lbl_tube_mat">Base Tube Material (5-Alloy SSOT)</label>
                 <select id="inTubeMat">
                   <option value="304">SUS304 Stainless Steel (304)</option>
@@ -269,48 +256,12 @@
                 </select>
               </div>
               <div class="field">
-                <label for="inFinPitch" id="lblFinPitch">Fin Pitch (mm)</label>
-                <input id="inFinPitch" type="number" value="3.2" step="0.1" min="1.2" />
-                <span class="hint-text" id="hintFinFpi">~7.9 FPI (6-8 FPI anti-lint, 10-14 FPI AHU)</span>
-              </div>
-              <div class="field">
                 <label for="inAirflow" id="lblAirflow">Airflow (m3/h)</label>
                 <input id="inAirflow" type="number" value="15000" step="100" min="100" />
               </div>
               <div class="field">
                 <label for="inAirTemp" id="lblAirTemp">Inlet Air Temp (C)</label>
                 <input id="inAirTemp" type="number" value="20" step="0.5" />
-              </div>
-              <div class="field">
-                <label for="inAirRh" data-i18n="lbl_air_rh">Inlet Air RH (%)</label>
-                <input id="inAirRh" type="number" value="55" step="1" min="1" max="100" />
-              </div>
-              <div class="field">
-                <label for="inAirCorr" data-i18n="lbl_air_corr">Air-Side Correlation</label>
-                <select id="inAirCorr">
-                  <option value="briggs_young">Briggs-Young / Robinson-Briggs</option>
-                  <option value="wang_2000">Wang et al. (2000) Plain Fin</option>
-                  <option value="gray_webb">Gray &amp; Webb (1986)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="inCoilEquipType" data-i18n="lbl_coil_eq">Equipment Gate (&lt;100 kPa)</label>
-                <select id="inCoilEquipType">
-                  <option value="finned_coil" data-i18n-opt="opt_eq_coil">Finned-Tube Coil (Standard)</option>
-                  <option value="preheater" data-i18n-opt="opt_eq_pre">Flue-Gas Preheater (&lt;100 kPa Gate)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="inFrictionModel" data-i18n="lbl_fric_model">Tube Friction Model</label>
-                <select id="inFrictionModel">
-                  <option value="petukhov">Petukhov (Smooth Pipe)</option>
-                  <option value="haaland">Haaland (Explicit Rough)</option>
-                  <option value="colebrook">Colebrook-White (8-Iter)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="inRoughness" id="lblRoughness">Tube Roughness (mm)</label>
-                <input id="inRoughness" type="number" value="0.015" step="0.005" min="0" />
               </div>
               <div class="field" id="grpSteamPress">
                 <label for="inSteamGauge" id="lblSteamGauge">Steam Gauge Pressure (MPa)</label>
@@ -329,10 +280,72 @@
                 <input id="inGlycol" type="number" value="0" step="5" min="0" max="60" />
               </div>
             </div>
+
+            <details class="disclosure" open>
+              <summary data-i18n="disc_coil_adv">Tube, Fin Geometry &amp; Correlation Settings</summary>
+              <div class="form-grid" style="margin-top:12px;">
+                <div class="field">
+                  <label for="inTubePitch" id="lblTubePitch">Tube Pitch Pt (mm)</label>
+                  <input id="inTubePitch" type="number" value="50" step="1" min="20" />
+                </div>
+                <div class="field">
+                  <label for="inTubeOd" id="lblTubeOd">Tube OD (mm)</label>
+                  <input id="inTubeOd" type="number" value="21.3" step="0.1" min="6" />
+                </div>
+                <div class="field">
+                  <label for="inTubeWall" id="lblTubeWall">Tube Wall (mm)</label>
+                  <input id="inTubeWall" type="number" value="2.0" step="0.1" min="0.4" />
+                </div>
+                <div class="field">
+                  <label for="inFinOd" id="lblFinOd">Fin OD (mm)</label>
+                  <input id="inFinOd" type="number" value="43.0" step="0.5" min="12" />
+                </div>
+                <div class="field">
+                  <label for="inFinThk" id="lblFinThk">Fin Thickness (mm)</label>
+                  <input id="inFinThk" type="number" value="0.35" step="0.05" min="0.1" max="2.0" />
+                </div>
+                <div class="field">
+                  <label for="inFinPitch" id="lblFinPitch">Fin Pitch (mm)</label>
+                  <input id="inFinPitch" type="number" value="3.2" step="0.1" min="1.2" />
+                  <span class="hint-text" id="hintFinFpi">~7.9 FPI (6-8 FPI anti-lint, 10-14 FPI AHU)</span>
+                </div>
+                <div class="field">
+                  <label for="inAirRh" data-i18n="lbl_air_rh">Inlet Air RH (%)</label>
+                  <input id="inAirRh" type="number" value="55" step="1" min="1" max="100" />
+                </div>
+                <div class="field">
+                  <label for="inAirCorr" data-i18n="lbl_air_corr">Air-Side Correlation</label>
+                  <select id="inAirCorr">
+                    <option value="briggs_young">Briggs-Young / Robinson-Briggs</option>
+                    <option value="wang_2000">Wang et al. (2000) Plain Fin</option>
+                    <option value="gray_webb">Gray &amp; Webb (1986)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inCoilEquipType" data-i18n="lbl_coil_eq">Equipment Gate (&lt;100 kPa)</label>
+                  <select id="inCoilEquipType">
+                    <option value="finned_coil" data-i18n-opt="opt_eq_coil">Finned-Tube Coil (Standard)</option>
+                    <option value="preheater" data-i18n-opt="opt_eq_pre">Flue-Gas Preheater (&lt;100 kPa Gate)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inFrictionModel" data-i18n="lbl_fric_model">Tube Friction Model</label>
+                  <select id="inFrictionModel">
+                    <option value="petukhov">Petukhov (Smooth Pipe)</option>
+                    <option value="haaland">Haaland (Explicit Rough)</option>
+                    <option value="colebrook">Colebrook-White (8-Iter)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inRoughness" id="lblRoughness">Tube Roughness (mm)</label>
+                  <input id="inRoughness" type="number" value="0.015" step="0.005" min="0" />
+                </div>
+              </div>
+            </details>
           </div>
 
           <div class="output-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
               <h3 style="margin:0;" data-i18n="m1_out">Thermo-Hydraulic Outputs</h3>
               <span class="badge-pill badge-ok" id="conservationBadge">1st/2nd Law &amp; Mass: PASS</span>
             </div>
@@ -346,44 +359,42 @@
           </div>
         </div>
 
-        <!-- 5-Alloy SSOT Reference Matrix -->
-        <div class="output-panel" style="margin-top:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <div>
-              <h3 style="margin:0;" data-i18n="mat_lib_h3">5-Alloy SSOT Industrial Library &middot; Temperature-Dependent k(T), E(T), &alpha;(T), S(T) &amp; Corrosion Limits</h3>
+        <details class="disclosure">
+          <summary data-i18n="mat_lib_h3">5-Alloy SSOT Industrial Library (k(T), E(T), alpha(T), S(T))</summary>
+          <div style="margin-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
               <div class="hint-text" id="matLibSubtitle" data-i18n="mat_lib_sub">Click any alloy row to apply as tube material or probe Strict 5-Alloy Shop Mode compliance.</div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <label for="inMatEvalTemp" class="hint-text" data-i18n="lbl_mat_temp">Eval T (C)</label>
+                <input id="inMatEvalTemp" type="number" value="100" step="10" min="-40" max="649" style="width:92px; padding:6px 10px; border-radius:8px; border:1px solid var(--border-strong); background:var(--bg-surface); color:var(--ink-primary); font-size:13px;" />
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <label for="inMatEvalTemp" style="font-family:var(--mono); font-size:11px; color:var(--muted);" data-i18n="lbl_mat_temp">Eval T (C)</label>
-              <input id="inMatEvalTemp" type="number" value="100" step="10" min="-40" max="649" style="width:84px; padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-family:var(--mono); font-size:12px;" />
+            <div class="table-scroll" style="margin-top:10px; max-height:280px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Key</th>
+                    <th>Standards</th>
+                    <th>&rho; (kg/m3)</th>
+                    <th>Tmax (C)</th>
+                    <th>k(T) W/mK</th>
+                    <th>E(T) GPa</th>
+                    <th>&alpha;(T) 1e-6/K</th>
+                    <th>S(T) MPa</th>
+                    <th>Mode</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="materialsMatrixBody"></tbody>
+              </table>
             </div>
           </div>
-          <div class="table-scroll" style="margin-top:10px; max-height:260px;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Key</th>
-                  <th>Standards</th>
-                  <th>&rho; (kg/m3)</th>
-                  <th>Tmax (C)</th>
-                  <th>k(T) W/mK</th>
-                  <th>E(T) GPa</th>
-                  <th>&alpha;(T) 1e-6/K</th>
-                  <th>S(T) MPa</th>
-                  <th>Mode</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="materialsMatrixBody"></tbody>
-            </table>
-          </div>
-        </div>
+        </details>
       </section>
 
       <!-- Module 2: Multi-Acid Dew Point & Scope -->
       <section id="mod-corrosion" class="card module-section">
-        <div class="kicker" data-i18n="m2_kicker">MODULE 02 &middot; MULTI-ACID DEW POINT &amp; METALLURGY</div>
-        <h2 data-i18n="m2_title">Verhoff-Banchero / Okkes / ZareNezhad H2SO4 + Kiang HCl &amp; Atmospheric Scope Guard</h2>
+        <h2 data-i18n="m2_title">Multi-Acid Dew Point &amp; Atmospheric Scope Guard</h2>
         <div class="split-2" style="margin-top:14px;">
           <div class="form-grid">
             <div class="field">
@@ -447,8 +458,7 @@
 
       <!-- Module 3: 5-Standard Flange Caliper & Collision -->
       <section id="mod-flange" class="card module-section">
-        <div class="kicker" data-i18n="m3_kicker">MODULE 03 &middot; DN15&ndash;DN600 FIVE-STANDARD FLANGE INTERCHANGEABILITY</div>
-        <h2 data-i18n="m3_title">Caliper Reverse-Lookup (HG/T, EN, ANSI, JIS, GOST 33259) &amp; Bolt-Collision Overlay</h2>
+        <h2 data-i18n="m3_title">Five-Standard Flange Caliper Lookup &amp; Bolt-Collision Overlay</h2>
         <div class="split-2" style="margin-top:14px;">
           <div>
             <div class="form-grid">
@@ -486,10 +496,10 @@
             </div>
 
             <div class="export-bar">
-              <button type="button" class="btn btn-emerald" id="btnFlangeStep" data-i18n="btn_fl_step">Download Flange .STEP (AP214)</button>
-              <button type="button" class="btn btn-primary" id="btnFlangeDxf" data-i18n="btn_fl_dxf">Download Flange R12 .DXF</button>
-              <button type="button" class="btn" id="btnFlangeStl" data-i18n="btn_fl_stl">Download Bolted Flange .STL</button>
-              <button type="button" class="btn" id="btnExportFlangeGcode" data-i18n="btn_fl_nc">Download Flange CNC .NC</button>
+              <button type="button" class="btn btn-primary" id="btnFlangeStep" data-i18n="btn_fl_step">Download Flange .STEP</button>
+              <button type="button" class="btn" id="btnFlangeDxf" data-i18n="btn_fl_dxf">Flange R12 .DXF</button>
+              <button type="button" class="btn" id="btnFlangeStl" data-i18n="btn_fl_stl">Bolted Flange .STL</button>
+              <button type="button" class="btn" id="btnExportFlangeGcode" data-i18n="btn_fl_nc">Flange CNC .NC</button>
             </div>
           </div>
 
@@ -504,15 +514,14 @@
               </table>
             </div>
             <div id="flangeAlerts" class="alert-list"></div>
-            <div id="flangeSvgBox" class="svg-box"></div>
+            <div id="flangeSvgBox" class="svg-box svg-dark-chart"></div>
           </div>
         </div>
       </section>
 
       <!-- Module 4: Bare-Core Weight Audit & Real-Time CAD -->
       <section id="mod-cad" class="card module-section">
-        <div class="kicker" data-i18n="m4_kicker">MODULE 04 &middot; BARE-CORE WEIGHT AUDIT, 6M CUT-LIST &amp; CAD EXPORTS</div>
-        <h2 data-i18n="m4_title">Pure-Physics Net Metal Mass Audit (Zero Pricing Formulas) &amp; Quote Parity Checker</h2>
+        <h2 data-i18n="m4_title">Bare-Core Weight Audit &amp; Quote Parity Checker</h2>
         <div class="split-2" style="margin-top:14px;">
           <div>
             <h3 data-i18n="m4_sub">Quote B (Competing Vendor Spec) Comparison</h3>
@@ -542,8 +551,8 @@
             </div>
 
             <div class="export-bar">
-              <button type="button" class="btn btn-emerald" id="btnExportCoilStep" data-i18n="exp_step">Coil AP214 .STEP</button>
-              <button type="button" class="btn btn-primary" id="btnExportCoilDxf" data-i18n="exp_dxf">Coil R12 .DXF</button>
+              <button type="button" class="btn btn-primary" id="btnExportCoilStep" data-i18n="exp_step">Coil AP214 .STEP</button>
+              <button type="button" class="btn" id="btnExportCoilDxf" data-i18n="exp_dxf">Coil R12 .DXF</button>
               <button type="button" class="btn" id="btnExportCoilStl" data-i18n="exp_stl">Watertight .STL</button>
               <button type="button" class="btn" id="btnExportCoilScad" data-i18n="exp_scad">Parametric .SCAD</button>
               <button type="button" class="btn" id="btnExportSvg" data-i18n="exp_svg">A4 Sign-Off .SVG</button>
@@ -565,16 +574,15 @@
       </section>
     </div>
 
-    <!-- ==================== PERSONA 2: R&D PHYSICS SWEEP & VALIDATION ==================== -->
+    <!-- ==================== PERSONA 2: R&D PHYSICS SWEEP & CALIBRATOR ==================== -->
     <div id="personaRnD" class="persona-panel">
       <section id="mod-rnd" class="card module-section">
-        <div class="kicker" data-i18n="rnd_kicker">R&amp;D ENGINE &middot; FIRST-PRINCIPLES SHELL/TUBE/VIBRATION/THIN-WALL &amp; SENSITIVITY SWEEP</div>
-        <h2 data-i18n="rnd_title">Bell-Delaware Shell-Side, TEMA/Connors FIV, ASME VIII-1 / GB/T 150 Pre-Check &amp; Experimental Parity</h2>
+        <h2 data-i18n="rnd_title">Bell-Delaware Shell-Side, TEMA FIV, ASME/GB Pre-Check &amp; Bench Calibrator</h2>
 
         <!-- R&D-1: Bell-Delaware & TEMA Vibration -->
-        <div class="split-2" style="margin-top:14px;">
+        <div class="split-2" style="margin-top:16px;">
           <div class="output-panel">
-            <h3 data-i18n="bd_h3">1. Bell-Delaware Shell-Side Solver (Taborek 5-Regime)</h3>
+            <h3 data-i18n="bd_h3">Bell-Delaware Shell-Side Solver (Taborek 5-Regime)</h3>
             <div class="form-grid-3">
               <div class="field"><label for="bdDi" data-i18n="bd_di">Shell ID Di (mm)</label><input id="bdDi" type="number" value="500" step="10" min="100" /></div>
               <div class="field"><label for="bdTubeOd" data-i18n="bd_od">Tube OD (mm)</label><input id="bdTubeOd" type="number" value="25" step="0.5" min="6" /></div>
@@ -607,7 +615,7 @@
           </div>
 
           <div class="output-panel">
-            <h3 data-i18n="vib_h3">2. TEMA / Connors Tube Vibration &amp; Vortex-Shedding</h3>
+            <h3 data-i18n="vib_h3">TEMA / Connors Tube Vibration &amp; Vortex-Shedding</h3>
             <div class="form-grid-3">
               <div class="field"><label for="vibTubeOd" data-i18n="vib_od">Tube OD (mm)</label><input id="vibTubeOd" type="number" value="25" step="0.5" min="6" /></div>
               <div class="field"><label for="vibTubeWall" data-i18n="vib_wt">Tube Wall (mm)</label><input id="vibTubeWall" type="number" value="2.0" step="0.1" min="0.4" /></div>
@@ -650,9 +658,9 @@
 
         <!-- R&D-2: ASME Sec VIII Div.1 / GB/T 150 Thin-Wall Pressure Pre-Check -->
         <div class="output-panel" style="margin-top:16px;">
-          <h3 data-i18n="pw_h3">3. ASME Sec VIII Div.1 / GB/T 150 Thin-Wall Pressure Pre-Check (&lt;0.1 MPa &amp; &lt;100 kPa Guard)</h3>
+          <h3 data-i18n="pw_h3">ASME Sec VIII Div.1 / GB/T 150 Thin-Wall Pressure Pre-Check (&lt;0.1 MPa &amp; &lt;100 kPa Guard)</h3>
           <div class="disclaimer-banner" id="precheckDisclaimerBanner" data-i18n="pw_disclaimer">
-            ENGINEERING PRE-ESTIMATE ONLY — DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP (ASME Sec VIII / GB/T 150 / TSG 21). Internal-pressure membrane pre-check only; external-pressure/vacuum buckling is excluded.
+            ENGINEERING PRE-ESTIMATE ONLY: DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP (ASME Sec VIII / GB/T 150 / TSG 21). Internal-pressure membrane pre-check only; external-pressure/vacuum buckling is excluded.
           </div>
           <div class="split-2">
             <div>
@@ -711,7 +719,7 @@
 
         <!-- R&D-3: Parameter Sensitivity Sweep SVG & 2D Operating Envelope -->
         <div class="output-panel" style="margin-top:16px;">
-          <h3 data-i18n="sw_h3">4. Parameter Sensitivity Sweep Curve (Infeasible Region Shaded) &amp; 2D Operating Envelope</h3>
+          <h3 data-i18n="sw_h3">Parameter Sensitivity Sweep Curve &amp; 2D Operating Envelope</h3>
           <div class="form-grid-3" style="margin-bottom:10px;">
             <div class="field">
               <label for="swParam" data-i18n="sw_param">Sweep Parameter</label>
@@ -734,22 +742,43 @@
           </div>
           <div class="split-2" style="margin-top:12px;">
             <div>
-              <div id="sweepSvgBox" class="svg-box"></div>
+              <div id="sweepSvgBox" class="svg-box svg-dark-chart"></div>
             </div>
             <div>
-              <h4 style="margin:0 0 8px; font-size:13px;" data-i18n="env_h4">2D Operating Envelope (Airflow &times; Inlet Air Temp)</h4>
+              <h4 style="margin:0 0 8px; font-size:14px;" data-i18n="env_h4">2D Operating Envelope (Airflow &times; Inlet Air Temp)</h4>
               <div id="envelopeTableContainer" class="table-scroll"></div>
             </div>
           </div>
         </div>
 
-        <!-- R&D-4: Experimental Data Comparison & Export -->
-        <div class="output-panel" style="margin-top:16px;">
-          <h3 data-i18n="exp_h3">5. Experimental Test Data Comparison &amp; Error Parity Export</h3>
+        <!-- R&D-4: Workshop / Test-Bench Experimental Calibrator (5-col + 11-col CSV, Rf & ±3% Weighbridge) -->
+        <div class="output-panel" style="margin-top:16px;" id="calibratorPanel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0;" data-i18n="exp_h3">Workshop &amp; Test-Bench Calibrator (Residuals, Rf Fouling &amp; ±3% Weighbridge)</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <span class="badge-pill badge-ok" id="calibratorRfBadge">Rf: CLEAN</span>
+              <span class="badge-pill badge-ok" id="calibratorMassBadge">Weighbridge: NOT_PROVIDED</span>
+            </div>
+          </div>
           <div class="split-2">
             <div>
+              <div class="form-grid" style="margin-bottom:10px;">
+                <div class="field">
+                  <label for="expPresetSelect" data-i18n="exp_preset_lbl">Built-In Authoritative Preset</label>
+                  <select id="expPresetSelect">
+                    <option value="coil_5col">5-Col Coil Bench (Airflow Sweep)</option>
+                    <option value="coil_11col_fouled">11-Col Field Coil (Rf Fouling + Weighbridge Alert)</option>
+                    <option value="ael_specimen">11-Col SPECIMEN-AEL800 (Shell &amp; Tube + Weighbridge)</option>
+                    <option value="preheater_nd">11-Col Flue-Gas Preheater (ND Steel)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="expCsvFile" data-i18n="exp_file_lbl">Upload CSV File (5-Col or 11-Col)</label>
+                  <input id="expCsvFile" type="file" accept=".csv,text/csv" />
+                </div>
+              </div>
               <div class="field">
-                <label for="expCsvInput" data-i18n="exp_lbl">Experimental Records (CSV: case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa)</label>
+                <label for="expCsvInput" data-i18n="exp_lbl">Experimental / Field CSV (5-Col or 11-Col with measured_mass_kg)</label>
                 <textarea id="expCsvInput" rows="6">case_id,airflow_m3_h,t_air_in_c,measured_duty_kw,measured_air_dp_pa
 EXP-01,10000,20,132.0,42.0
 EXP-02,15000,20,174.0,88.0
@@ -757,19 +786,20 @@ EXP-03,18000,25,190.0,124.0
 EXP-04,22000,30,208.0,180.0</textarea>
               </div>
               <div class="export-bar">
-                <button type="button" class="btn btn-primary" id="btnRunExpCompare" data-i18n="btn_run_exp">Compare Against Kernel</button>
-                <button type="button" class="btn" id="btnExportExpCsv" data-i18n="btn_dl_exp_csv">Export Comparison .CSV</button>
-                <button type="button" class="btn" id="btnExportExpJson" data-i18n="btn_dl_exp_json">Export Comparison .JSON</button>
+                <button type="button" class="btn" id="btnLoadExpPreset" data-i18n="btn_load_preset">Load Preset CSV</button>
+                <button type="button" class="btn btn-primary" id="btnRunExpCompare" data-i18n="btn_run_exp">Run Calibrator</button>
+                <button type="button" class="btn" id="btnExportExpCsv" data-i18n="btn_dl_exp_csv">Export .CSV</button>
+                <button type="button" class="btn" id="btnExportExpJson" data-i18n="btn_dl_exp_json">Export .JSON</button>
               </div>
             </div>
             <div>
               <div class="table-scroll">
                 <table class="data-table"><tbody id="expMetricsBody"></tbody></table>
               </div>
-              <div class="table-scroll" style="margin-top:10px; max-height:220px;">
+              <div class="table-scroll" style="margin-top:10px; max-height:240px;">
                 <table class="data-table">
                   <thead>
-                    <tr><th>Case</th><th>Meas (kW)</th><th>Pred (kW)</th><th>Rel Err%</th><th>dP Err%</th></tr>
+                    <tr><th>Case</th><th>Meas (kW)</th><th>Pred (kW)</th><th>Rel Err%</th><th>dP Err%</th><th>Rf (m2K/W)</th><th>Weighbridge</th></tr>
                   </thead>
                   <tbody id="expRowsBody"></tbody>
                 </table>
@@ -778,15 +808,15 @@ EXP-04,22000,30,208.0,180.0</textarea>
           </div>
         </div>
 
-        <!-- R&D-6: Live 14-Case Literature & Standard Benchmarks Quick Audit -->
+        <!-- R&D-5: Live Authoritative Benchmarks Quick Audit -->
         <div id="rndLitBenchPanel" class="output-panel" style="margin-top:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <h3 style="margin:0;" data-i18n="rnd_bench_h3">6. Authoritative Literature &amp; Standard Benchmarks (14 Cases, Browser ESM Real-Time)</h3>
-            <span class="badge-pill badge-ok" id="rndLitBenchBadge">14/14 PASS</span>
+            <h3 style="margin:0;" data-i18n="rnd_bench_h3">Authoritative Literature &amp; Standard Benchmarks (Browser ESM Real-Time)</h3>
+            <span class="badge-pill badge-ok" id="rndLitBenchBadge">17/17 PASS</span>
           </div>
           <div class="export-bar">
-            <button type="button" class="btn btn-primary" id="btnRndRunLitBench" data-i18n="btn_run_lit_bench">Run All 14 Literature Benchmarks</button>
-            <button type="button" class="btn" id="btnRndOpenShowcaseBench" data-i18n="btn_open_lit_bench">View Full 14-Case Error Table</button>
+            <button type="button" class="btn btn-primary" id="btnRndRunLitBench" data-i18n="btn_run_lit_bench">Run All Literature Benchmarks</button>
+            <button type="button" class="btn" id="btnRndOpenShowcaseBench" data-i18n="btn_open_lit_bench">View Full Error Table</button>
           </div>
           <div class="table-scroll" style="margin-top:10px;">
             <table class="data-table">
@@ -803,19 +833,18 @@ EXP-04,22000,30,208.0,180.0</textarea>
     <!-- ==================== PERSONA 3: WORKSHOP MANUFACTURING PACK ==================== -->
     <div id="personaWorkshop" class="persona-panel">
       <section id="mod-workshop" class="card module-section">
-        <div class="kicker" data-i18n="ws_kicker">WORKSHOP MANUFACTURING PACK &middot; AP214 STEP, 6M NESTING, WPS, CNC G-CODE &amp; GAUGE CARD</div>
-        <h2 data-i18n="ws_title">Zero-Dependency Shop-Floor Deliverables Synced with Active Coil &amp; Flange Parameters</h2>
+        <h2 data-i18n="ws_title">Shop-Floor CAD, Nesting, Skip-Welding, Multi-Op CNC &amp; Weighbridge Deliverables</h2>
 
         <!-- WS-1: ISO 10303-21 STEP Export + Live Validation -->
         <div class="output-panel" style="margin-top:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <h3 style="margin:0;" data-i18n="ws_step_h3">1. ISO 10303-21 AP214 B-Rep 3D Solid .STEP &amp; Coexistence CAD</h3>
+            <h3 style="margin:0;" data-i18n="ws_step_h3">ISO 10303-21 AP214 B-Rep 3D Solid .STEP &amp; Coexistence CAD</h3>
             <span class="badge-pill badge-ok" id="wsStepBadge">AP214 VALID</span>
           </div>
           <div class="export-bar">
-            <button type="button" class="btn btn-emerald" id="btnWsCoilStep" data-i18n="btn_ws_coil_step">Download Coil .STEP (AP214)</button>
-            <button type="button" class="btn btn-emerald" id="btnWsFlangeStep" data-i18n="btn_ws_flange_step">Download Flange .STEP (AP214)</button>
-            <button type="button" class="btn btn-primary" id="btnWsCoilDxf" data-i18n="btn_ws_coil_dxf">Download R12 .DXF</button>
+            <button type="button" class="btn btn-primary" id="btnWsCoilStep" data-i18n="btn_ws_coil_step">Download Coil .STEP (AP214)</button>
+            <button type="button" class="btn btn-primary" id="btnWsFlangeStep" data-i18n="btn_ws_flange_step">Download Flange .STEP</button>
+            <button type="button" class="btn" id="btnWsCoilDxf" data-i18n="btn_ws_coil_dxf">Download R12 .DXF</button>
             <button type="button" class="btn" id="btnWsCoilStl" data-i18n="btn_ws_coil_stl">Download 2-Manifold .STL</button>
             <button type="button" class="btn" id="btnWsCoilScad" data-i18n="btn_ws_coil_scad">Download .SCAD</button>
           </div>
@@ -827,9 +856,9 @@ EXP-04,22000,30,208.0,180.0</textarea>
           </div>
         </div>
 
-        <!-- WS-2: 6m 1D Optimal Cutting-Stock Nesting -->
+        <!-- WS-2: 6m 1D Optimal Cutting-Stock Nesting + SVG Preview -->
         <div class="output-panel" style="margin-top:16px;">
-          <h3 data-i18n="ws_nest_h3">2. 6m 1D Optimal Cutting-Stock Nesting (BFD + Branch &amp; Bound)</h3>
+          <h3 data-i18n="ws_nest_h3">6m 1D Optimal Cutting-Stock Nesting (BFD + Branch &amp; Bound + Layout SVG)</h3>
           <div class="split-2">
             <div>
               <div class="form-grid-3">
@@ -847,6 +876,7 @@ BAFFLE-BRACE,1450,2</textarea>
               <div class="export-bar">
                 <button type="button" class="btn btn-primary" id="btnRunNesting" data-i18n="btn_run_nest">Optimize 6m Nesting</button>
                 <button type="button" class="btn" id="btnExportNestingCsv" data-i18n="btn_dl_nest">Download Nesting .CSV</button>
+                <button type="button" class="btn" id="btnExportNestingSvg" data-i18n="btn_dl_nest_svg">Download Nesting .SVG</button>
               </div>
             </div>
             <div>
@@ -854,68 +884,86 @@ BAFFLE-BRACE,1450,2</textarea>
                 <table class="data-table"><tbody id="nestSummaryBody"></tbody></table>
               </div>
               <div id="nestWarnings" class="alert-list"></div>
-              <div class="table-scroll" style="margin-top:10px; max-height:200px;">
-                <table class="data-table">
-                  <thead><tr><th>Bar #</th><th>Cuts</th><th>Used (mm)</th><th>Remnant (mm)</th></tr></thead>
-                  <tbody id="nestBarsBody"></tbody>
-                </table>
-              </div>
+              <div id="nestSvgBox" class="svg-box"></div>
+              <details class="disclosure">
+                <summary data-i18n="nest_table_summary">Bar-by-Bar Cut Breakdown</summary>
+                <div class="table-scroll" style="margin-top:10px; max-height:200px;">
+                  <table class="data-table">
+                    <thead><tr><th>Bar #</th><th>Cuts</th><th>Used (mm)</th><th>Remnant (mm)</th></tr></thead>
+                    <tbody id="nestBarsBody"></tbody>
+                  </table>
+                </div>
+              </details>
             </div>
           </div>
         </div>
 
-        <!-- WS-3: Welding Consumables & TIG/SAW WPS Card -->
-        <div class="output-panel" style="margin-top:16px;">
-          <h3 data-i18n="ws_wps_h3">3. Welding Consumables &amp; TIG / SAW WPS Card (with ER309L Dissimilar Transition)</h3>
-          <div class="split-2">
-            <div>
-              <div class="form-grid-3">
-                <div class="field">
-                  <label for="wpsTubeMat" data-i18n="wps_tmat">Tube Material</label>
-                  <select id="wpsTubeMat">
-                    <option value="316L">SUS316L</option>
-                    <option value="304">SUS304</option>
-                    <option value="Copper">TP2 Copper</option>
-                    <option value="20#">20# Carbon Steel</option>
-                    <option value="09CrCuSb">09CrCuSb ND Steel</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="wpsBaseMat" data-i18n="wps_bmat">Tubesheet / Shell Mat</label>
-                  <select id="wpsBaseMat">
-                    <option value="20#">20# Carbon Steel</option>
-                    <option value="304">SUS304</option>
-                    <option value="316L">SUS316L</option>
-                    <option value="09CrCuSb">09CrCuSb ND Steel</option>
-                    <option value="Copper">TP2 Copper</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="wpsProcess" data-i18n="wps_proc">Process</label>
-                  <select id="wpsProcess">
-                    <option value="TIG">TIG (GTAW)</option>
-                    <option value="SAW">SAW (Submerged Arc)</option>
-                  </select>
-                </div>
-                <div class="field"><label for="wpsTubeOd" data-i18n="wps_od">Tube OD (mm)</label><input id="wpsTubeOd" type="number" value="25.0" step="0.5" min="6" /></div>
-                <div class="field"><label for="wpsTubeWall" data-i18n="wps_wt">Tube Wall (mm)</label><input id="wpsTubeWall" type="number" value="2.0" step="0.1" min="0.5" /></div>
-                <div class="field"><label for="wpsTubeCount" data-i18n="wps_cnt">Tube Count</label><input id="wpsTubeCount" type="number" value="40" step="1" min="1" /></div>
+        <!-- WS-3: Tubesheet Skip-Welding Plan SVG + WPS Card -->
+        <div class="split-2" style="margin-top:16px;">
+          <div class="output-panel">
+            <h3 data-i18n="ws_skip_h3">Tubesheet Symmetric Skip-Welding Plan (Q1 &rarr; Q3 &rarr; Q2 &rarr; Q4)</h3>
+            <div class="form-grid">
+              <div class="field"><label for="skipWeldPassCount" data-i18n="skip_passes">Weld Passes</label><input id="skipWeldPassCount" type="number" value="1" min="1" max="4" /></div>
+              <div class="field"><label for="skipWeldInterpass" data-i18n="skip_interpass">Max Interpass Temp (C)</label><input id="skipWeldInterpass" type="number" value="150" step="10" min="50" /></div>
+            </div>
+            <div class="export-bar">
+              <button type="button" class="btn btn-primary" id="btnRunSkipWeld" data-i18n="btn_run_skip">Generate Skip-Weld Plan</button>
+              <button type="button" class="btn" id="btnDownloadSkipWeldSvg" data-i18n="btn_dl_skip_svg">Download Skip-Weld .SVG</button>
+            </div>
+            <div class="table-scroll" style="margin-top:10px;">
+              <table class="data-table"><tbody id="skipWeldSummaryBody"></tbody></table>
+            </div>
+            <div id="skipWeldSvgBox" class="svg-box"></div>
+          </div>
+
+          <div class="output-panel">
+            <h3 data-i18n="ws_wps_h3">Welding Consumables &amp; TIG / SAW WPS Card (ER309L Transition)</h3>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="wpsTubeMat" data-i18n="wps_tmat">Tube Material</label>
+                <select id="wpsTubeMat">
+                  <option value="316L">SUS316L</option>
+                  <option value="304">SUS304</option>
+                  <option value="Copper">TP2 Copper</option>
+                  <option value="20#">20# Carbon Steel</option>
+                  <option value="09CrCuSb">09CrCuSb ND Steel</option>
+                </select>
               </div>
-              <div class="export-bar">
-                <button type="button" class="btn btn-primary" id="btnRunWps" data-i18n="btn_run_wps">Generate WPS Card</button>
-                <button type="button" class="btn" id="btnDownloadWpsTxt" data-i18n="btn_dl_wps">Download WPS .TXT</button>
+              <div class="field">
+                <label for="wpsBaseMat" data-i18n="wps_bmat">Tubesheet / Shell Mat</label>
+                <select id="wpsBaseMat">
+                  <option value="20#">20# Carbon Steel</option>
+                  <option value="304">SUS304</option>
+                  <option value="316L">SUS316L</option>
+                  <option value="09CrCuSb">09CrCuSb ND Steel</option>
+                  <option value="Copper">TP2 Copper</option>
+                </select>
               </div>
-              <div class="table-scroll" style="margin-top:10px;">
-                <table class="data-table"><tbody id="wpsOutputBody"></tbody></table>
+              <div class="field">
+                <label for="wpsProcess" data-i18n="wps_proc">Process</label>
+                <select id="wpsProcess">
+                  <option value="TIG">TIG (GTAW)</option>
+                  <option value="SAW">SAW (Submerged Arc)</option>
+                </select>
               </div>
+              <div class="field"><label for="wpsTubeOd" data-i18n="wps_od">Tube OD (mm)</label><input id="wpsTubeOd" type="number" value="25.0" step="0.5" min="6" /></div>
+              <div class="field"><label for="wpsTubeWall" data-i18n="wps_wt">Tube Wall (mm)</label><input id="wpsTubeWall" type="number" value="2.0" step="0.1" min="0.5" /></div>
+              <div class="field"><label for="wpsTubeCount" data-i18n="wps_cnt">Tube Count</label><input id="wpsTubeCount" type="number" value="40" step="1" min="1" /></div>
+            </div>
+            <div class="export-bar">
+              <button type="button" class="btn btn-primary" id="btnRunWps" data-i18n="btn_run_wps">Generate WPS Card</button>
+              <button type="button" class="btn" id="btnDownloadWpsTxt" data-i18n="btn_dl_wps">Download WPS .TXT</button>
+            </div>
+            <div class="table-scroll" style="margin-top:10px;">
+              <table class="data-table"><tbody id="wpsOutputBody"></tbody></table>
             </div>
             <pre id="wpsCardPreview" class="code-preview"></pre>
           </div>
         </div>
 
-        <!-- WS-4: CNC Drilling .nc G-Code + SVG Toolpath -->
+        <!-- WS-4: Multi-Op CNC Drilling .nc G-Code + SVG Toolpath -->
         <div class="output-panel" style="margin-top:16px;">
-          <h3 data-i18n="ws_cnc_h3">4. CNC Drilling .NC G-Code (NN + 2-opt Path Optimization &amp; Fanuc G83/G81)</h3>
+          <h3 data-i18n="ws_cnc_h3">Multi-Op CNC Drilling .NC (T01 G81 Center, T02 G83 Peck, T03 Chamfer)</h3>
           <div class="split-2">
             <div>
               <div class="form-grid-3">
@@ -941,23 +989,46 @@ BAFFLE-BRACE,1450,2</textarea>
               <label class="checkbox-row"><input type="checkbox" id="cncOptimize" checked /> <span data-i18n="cnc_opt_chk">Enable NN + 2-opt Rapid Travel Optimization</span></label>
               <div class="export-bar">
                 <button type="button" class="btn btn-primary" id="btnRunCnc" data-i18n="btn_run_cnc">Generate G-Code &amp; Toolpath</button>
-                <button type="button" class="btn btn-emerald" id="btnDownloadCncNc" data-i18n="btn_dl_cnc">Download .NC G-Code</button>
+                <button type="button" class="btn btn-primary" id="btnDownloadCncNc" data-i18n="btn_dl_cnc">Download .NC G-Code</button>
               </div>
               <div class="table-scroll" style="margin-top:10px;">
                 <table class="data-table"><tbody id="cncSummaryBody"></tbody></table>
               </div>
+              <div class="table-scroll" style="margin-top:8px;">
+                <table class="data-table">
+                  <thead><tr><th>Tool</th><th>Op / Cycle</th><th>Dia (mm)</th><th>S (RPM)</th><th>F (mm/min)</th></tr></thead>
+                  <tbody id="cncToolsBody"></tbody>
+                </table>
+              </div>
               <pre id="cncGcodePreview" class="code-preview"></pre>
             </div>
             <div>
-              <div id="cncToolpathSvg" class="svg-box"></div>
+              <div id="cncToolpathSvg" class="svg-box svg-dark-chart"></div>
             </div>
           </div>
         </div>
 
-        <!-- WS-5 & WS-6: Pressure Test Record + Field Caliper Gauge Card -->
+        <!-- WS-5, WS-6 & WS-7: Weighbridge ±3% Sheet, Pressure Test Record & Field Caliper Gauge Card -->
+        <div class="output-panel" style="margin-top:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0;" data-i18n="ws_wb_h3">Weighbridge ±3% Acceptance Sheet (Anti-Thinning Verification)</h3>
+            <span class="badge-pill badge-ok" id="weighbridgeAlertBadge">PENDING_WEIGHBRIDGE</span>
+          </div>
+          <div class="form-grid-3">
+            <div class="field"><label for="wbEquipTag" data-i18n="wb_tag">Equipment Tag</label><input id="wbEquipTag" type="text" value="HX-COIL-01" /></div>
+            <div class="field"><label for="wbMeasuredMass" data-i18n="wb_meas">Measured Scale Mass (kg, optional)</label><input id="wbMeasuredMass" type="number" step="0.1" min="0" placeholder="Leave blank for blank template" /></div>
+            <div class="field"><label for="wbSpareMass" data-i18n="wb_spare">Accessories / Frame Allowance (kg)</label><input id="wbSpareMass" type="number" value="0" step="1" min="0" /></div>
+          </div>
+          <div class="export-bar">
+            <button type="button" class="btn btn-primary" id="btnRunWeighbridge" data-i18n="btn_run_wb">Refresh Weighbridge Sheet</button>
+            <button type="button" class="btn" id="btnDownloadWeighbridgeTxt" data-i18n="btn_dl_wb">Download Acceptance Sheet .TXT</button>
+          </div>
+          <pre id="weighbridgePreview" class="code-preview"></pre>
+        </div>
+
         <div class="split-2" style="margin-top:16px;">
           <div class="output-panel">
-            <h3 data-i18n="ws_pt_h3">5. Dual-Mode Pressure / Leak Test Record</h3>
+            <h3 data-i18n="ws_pt_h3">Dual-Mode Pressure / Leak Test Record</h3>
             <div class="form-grid">
               <div class="field"><label for="ptEquipName" data-i18n="pt_name">Equipment / Tag</label><input id="ptEquipName" type="text" value="HX-COIL-01" /></div>
               <div class="field"><label for="ptDesignPress" data-i18n="pt_p">Design Pressure (MPa)</label><input id="ptDesignPress" type="number" value="0.08" step="0.01" min="0" /></div>
@@ -978,7 +1049,7 @@ BAFFLE-BRACE,1450,2</textarea>
           </div>
 
           <div class="output-panel">
-            <h3 data-i18n="ws_cal_h3">6. Field Caliper GO/NO-GO Tolerance Gauge Card</h3>
+            <h3 data-i18n="ws_cal_h3">Field Caliper GO/NO-GO Tolerance Gauge Card</h3>
             <div class="export-bar" style="margin-top:0;">
               <button type="button" class="btn btn-primary" id="btnRunCaliperCard" data-i18n="btn_run_cal">Refresh from Active Spec</button>
               <button type="button" class="btn" id="btnDownloadCaliperTxt" data-i18n="btn_dl_cal">Download Gauge Card .TXT</button>
@@ -996,25 +1067,23 @@ BAFFLE-BRACE,1450,2</textarea>
     </div>
 
     <!-- ==================== SHARED SHOWCASE & RFQ HANDOFF ==================== -->
-    <!-- Module 5: OCCT B-Rep Verification, 14 Literature Benchmarks, 4K Plates & 100K CoolProp -->
     <section id="mod-showcase" class="card module-section">
-      <div class="kicker" data-i18n="m5_kicker">MODULE 05 &middot; OCCT B-REP VERIFICATION, 14 LITERATURE BENCHMARKS &amp; 4K CUTAWAY PLATES</div>
-      <h2 data-i18n="m5_title">Real OCCT B-Rep Audit, 14/14 Authoritative Physics Benchmarks, 4K Cutaways &amp; 100K CoolProp Dataset</h2>
+      <h2 data-i18n="m5_title">OCCT B-Rep Verification, Literature Benchmarks &amp; Engineering Plates</h2>
 
       <div class="occt-verify-strip" id="occtAndBenchBanner">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span class="badge-pill badge-ok" id="occtStripBadge">OCP 8.0.1 BRepCheck_Analyzer: VALID</span>
-          <span class="muted" style="font-size:12px;" id="occtStripSummary">160/160 DN15-DN600 Flanges Valid &middot; Max Vol Err 1.383e-15 &middot; 7-Solid Flanged Coil (18 Cylinder Holes)</span>
+          <span class="hint-text" id="occtStripSummary">160/160 DN15-DN600 Flanges Valid · 40-Solid Coil &amp; 42-Solid Flanged Coil Zero Interference</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-xs btn-emerald" id="btnJumpOcctVerify" data-i18n="btn_view_occt">Inspect OCCT B-Rep &amp; Cuts</button>
-          <button type="button" class="btn btn-xs btn-primary" id="btnJumpLitBench" data-i18n="btn_view_lit">Run 14 Literature Benchmarks</button>
+          <button type="button" class="btn btn-xs btn-primary" id="btnJumpOcctVerify" data-i18n="btn_view_occt">Inspect OCCT B-Rep</button>
+          <button type="button" class="btn btn-xs" id="btnJumpLitBench" data-i18n="btn_view_lit">Run Benchmarks</button>
         </div>
       </div>
 
-      <div class="controls-bar" style="margin-top:12px;" role="tablist" aria-label="CAD Plates and Benchmark Tabs">
+      <div class="controls-bar" style="margin-top:14px;" role="tablist" aria-label="CAD Plates and Benchmark Tabs">
         <button type="button" class="nav-pill active" id="tabBtnFlowPlates" data-tab="panelFlowPlates" data-i18n="tab_plates">4K Engineering Plates</button>
-        <button type="button" class="nav-pill" id="tabBtnLitBench" data-tab="panelLitBench" data-i18n="tab_lit_bench">Literature Benchmarks (14/14)</button>
+        <button type="button" class="nav-pill" id="tabBtnLitBench" data-tab="panelLitBench" data-i18n="tab_lit_bench">Literature Benchmarks (17/17)</button>
         <button type="button" class="nav-pill" id="tabBtnOcctVerify" data-tab="panelOcctVerify" data-i18n="tab_occt_verify">OCCT B-Rep &amp; Section Cuts</button>
         <button type="button" class="nav-pill" id="tabBtnDataset" data-tab="panelDataset" data-i18n="tab_bench">ThermalEquip-Bench &amp; 100K CoolProp</button>
         <button type="button" class="nav-pill" id="tabBtnRenders" data-tab="panelRenders" data-i18n="tab_renders">4K Cycles Renders (38)</button>
@@ -1029,27 +1098,27 @@ BAFFLE-BRACE,1450,2</textarea>
         <div class="output-panel">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div>
-              <h3 style="margin:0;" data-i18n="lit_h3">Browser ESM Real-Time Literature &amp; Standard Benchmarks (BM-01 .. BM-14)</h3>
+              <h3 style="margin:0;" data-i18n="lit_h3">Browser ESM Authoritative Experimental &amp; Standard Benchmarks</h3>
               <div class="hint-text" data-i18n="lit_sub">Executed live in your browser via web/js/hx_kernel.mjs (1:1 parity &le; 1e-6 with Python src/open_hx/benchmarks.py).</div>
             </div>
-            <span class="badge-pill badge-ok" id="litBenchStatusBadge">14 / 14 PASS</span>
+            <span class="badge-pill badge-ok" id="litBenchStatusBadge">17 / 17 PASS</span>
           </div>
           <div class="kpi-strip" style="margin-top:12px;">
             <div class="kpi-box">
-              <div class="kpi-label" data-i18n="lit_kpi_pass">CASES PASSED</div>
-              <div class="kpi-val" id="litBenchPassVal">14 / 14</div>
+              <div class="kpi-label" data-i18n="lit_kpi_pass">Cases Passed</div>
+              <div class="kpi-val" id="litBenchPassVal">17 / 17</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label" data-i18n="lit_kpi_err">MAX RELATIVE ERROR</div>
-              <div class="kpi-val" id="litBenchMaxErrVal">0.02599%</div>
+              <div class="kpi-label" data-i18n="lit_kpi_err">Max Relative Error</div>
+              <div class="kpi-val" id="litBenchMaxErrVal">--</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label" data-i18n="lit_kpi_cons">1ST &amp; 2ND LAW AUDIT</div>
-              <div class="kpi-val" id="litBenchConsVal">0.00% err (PASS)</div>
+              <div class="kpi-label" data-i18n="lit_kpi_cons">1st &amp; 2nd Law Audit</div>
+              <div class="kpi-val" id="litBenchConsVal">PASS</div>
             </div>
           </div>
           <div class="export-bar">
-            <button type="button" class="btn btn-primary" id="btnRunLitBench" data-i18n="btn_rerun_lit">Re-Run 14 Benchmarks Live</button>
+            <button type="button" class="btn btn-primary" id="btnRunLitBench" data-i18n="btn_rerun_lit">Re-Run Benchmarks Live</button>
             <button type="button" class="btn" id="btnExportLitBenchJson" data-i18n="btn_dl_lit_json">Export Benchmarks .JSON</button>
             <button type="button" class="btn" id="btnExportLitBenchCsv" data-i18n="btn_dl_lit_csv">Export Benchmarks .CSV</button>
           </div>
@@ -1078,23 +1147,23 @@ BAFFLE-BRACE,1450,2</textarea>
         <div class="output-panel">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div>
-              <h3 style="margin:0;" data-i18n="occt_h3">Real OpenCASCADE Technology (OCP 8.0.1) B-Rep Verification &amp; Boolean Section Cuts</h3>
-              <div class="hint-text" data-i18n="occt_sub">Measured with STEPControl_Reader, BRepCheck_Analyzer, BRepGProp, BRepBndLib, BRepAdaptor_Surface, and BRepAlgoAPI_Cut.</div>
+              <h3 style="margin:0;" data-i18n="occt_h3">Real OpenCASCADE Technology (OCP 8.0.1) B-Rep Verification &amp; Interference Audit</h3>
+              <div class="hint-text" data-i18n="occt_sub">Measured with STEPControl_Reader, BRepCheck_Analyzer, BRepAlgoAPI_Common, BRepGProp, BRepBndLib, and BRepAlgoAPI_Cut.</div>
             </div>
             <span class="badge-pill badge-ok" id="occtStatusBadge">OCP BRepCheck_Analyzer: VALID</span>
           </div>
           <div class="kpi-strip" style="margin-top:12px;">
             <div class="kpi-box">
-              <div class="kpi-label" data-i18n="occt_kpi_fl">5-STD FLANGES TESTED</div>
+              <div class="kpi-label" data-i18n="occt_kpi_fl">5-Std Flanges Tested</div>
               <div class="kpi-val" id="occtFlangesVal">160 / 160 VALID</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label" data-i18n="occt_kpi_vol">MAX VOLUME REL ERR</div>
+              <div class="kpi-label" data-i18n="occt_kpi_vol">Max Volume Rel Err</div>
               <div class="kpi-val" id="occtVolErrVal">1.383e-15</div>
             </div>
             <div class="kpi-box">
-              <div class="kpi-label" data-i18n="occt_kpi_coil">7-SOLID FLANGED COIL</div>
-              <div class="kpi-val" id="occtCoilVal">7 Solids &middot; 18 Holes</div>
+              <div class="kpi-label" data-i18n="occt_kpi_coil">Flanged Coil Assembly</div>
+              <div class="kpi-val" id="occtCoilVal">42 Solids · 118 Holes</div>
             </div>
           </div>
           <div class="split-2" style="margin-top:12px;">
@@ -1148,11 +1217,11 @@ BAFFLE-BRACE,1450,2</textarea>
             </div>
             <div class="export-bar">
               <a class="btn btn-primary" href="./assets/data/coolprop_sample_500.csv" download>Download 500-Row Sample (.CSV)</a>
-              <a class="btn" href="./assets/data/coolprop_100k_summary.json" download>Download Summary (.JSON)</a>
-              <a class="btn" href="./assets/data/leaderboard.json" download>Download 6-Model Leaderboard (.JSON)</a>
-              <a class="btn" href="./assets/data/colab_execution_receipt.json" download>Download A100 Receipt (.JSON)</a>
-              <a class="btn" href="./assets/data/cad_catalog.json" download>Download 124 CAD Catalog (.JSON)</a>
-              <a class="btn" href="./assets/data/colab_1800cu_repro.json" download>Download Repro Spec (.JSON)</a>
+              <a class="btn" href="./assets/data/coolprop_100k_summary.json" download>Summary (.JSON)</a>
+              <a class="btn" href="./assets/data/leaderboard.json" download>Leaderboard (.JSON)</a>
+              <a class="btn" href="./assets/data/colab_execution_receipt.json" download>A100 Receipt (.JSON)</a>
+              <a class="btn" href="./assets/data/cad_catalog.json" download>124 CAD Catalog (.JSON)</a>
+              <a class="btn" href="./assets/data/colab_1800cu_repro.json" download>Repro Spec (.JSON)</a>
             </div>
           </div>
           <div class="output-panel">
@@ -1185,12 +1254,11 @@ BAFFLE-BRACE,1450,2</textarea>
 
     <!-- Module 6: Engineering Specification Sheet & Official Manufacturing RFQ Handoff -->
     <section id="mod-rfq" class="card module-section">
-      <div class="kicker" data-i18n="m6_kicker">MODULE 06 &middot; BUYER SPECIFICATION SHEET &amp; MANUFACTURING RFQ HANDOFF</div>
-      <h2 data-i18n="m6_title">Submit Custom RFQ, Handoff Payload to MAZELU Heat Exchange, or Export Offline Pack (.JSON / .TXT)</h2>
+      <h2 data-i18n="m6_title">Engineering Specification Sheet &amp; Manufacturing RFQ Handoff</h2>
       <p class="muted" data-i18n="m6_desc">
         Maintained by <strong>OpenHX-Studio</strong> contributors (MIT License) with official manufacturing partner
         <strong>MAZELU Heat Exchange</strong> (<a href="https://www.wxjnhr.com/" target="_blank" rel="noopener">wxjnhr.com</a> &middot;
-        <a href="mailto:sales@wxjnhr.com">sales@wxjnhr.com</a>). Equipment Engineering &amp; Sizing Only (atmospheric &lt; 0.1 MPa). Supports direct Web3Forms relay, one-click payload handoff, and offline <code>.JSON/.TXT</code> fallback.
+        <a href="mailto:sales@wxjnhr.com">sales@wxjnhr.com</a>). Equipment Engineering &amp; Sizing Only (atmospheric &lt; 0.1 MPa). Supports Web3Forms relay, payload handoff, and offline <code>.JSON/.TXT</code> fallback.
       </p>
 
       <div class="split-2" style="margin-top:14px;">
@@ -1232,18 +1300,21 @@ BAFFLE-BRACE,1450,2</textarea>
 
           <div class="export-bar">
             <button type="submit" class="btn btn-primary" id="btnSubmitRfq" data-i18n="btn_rfq_submit">Submit RFQ &amp; Generate Pack (.JSON/.TXT)</button>
-            <a class="btn btn-emerald" id="btnHandoffWxjnhr" href="https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&amp;ref_tool=open-hx-studio" target="_blank" rel="noopener" data-i18n="btn_rfq_handoff">Handoff to MAZELU RFQ Builder</a>
+            <a class="btn" id="btnHandoffWxjnhr" href="https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&amp;ref_tool=open-hx-studio" target="_blank" data-i18n="btn_rfq_handoff">Handoff to MAZELU Heat Exchange RFQ Builder</a>
             <button type="button" class="btn" id="btnCopyBuyerRfq" data-i18n="btn_rfq_copy">Copy Bilingual Spec Sheet</button>
-            <button type="button" class="btn btn-amber" id="btnCopyGithubIssue" data-i18n="btn_rfq_gh">Copy GitHub Issue Markdown</button>
+            <button type="button" class="btn" id="btnCopyGithubIssue" data-i18n="btn_rfq_gh">Copy GitHub Issue Markdown</button>
           </div>
         </form>
 
         <div class="output-panel">
           <h3 data-i18n="m6_out">Live Calculation Payload &amp; RFQ Delivery Receipt</h3>
           <div id="rfqReceiptBox" class="alert-list" style="margin-bottom:10px;">
-            <div class="alert-item alert-ok" data-i18n="rfq_ready">Ready: Submit RFQ (Web3Forms + offline .JSON/.TXT pack) or launch MAZELU Quick RFQ Builder with live geometry payload.</div>
+            <div class="alert-item alert-ok" data-i18n="rfq_ready">Ready: Submit RFQ (Web3Forms + offline .JSON/.TXT pack) or launch MAZELU Heat Exchange Quick RFQ Builder with live geometry payload.</div>
           </div>
-          <pre id="rfqPayloadPreview" class="code-preview" style="max-height:210px;"></pre>
+          <details class="disclosure">
+            <summary data-i18n="rfq_payload_summary">Inspect Live Calculation Payload JSON</summary>
+            <pre id="rfqPayloadPreview" class="code-preview" style="max-height:210px;"></pre>
+          </details>
         </div>
       </div>
     </section>

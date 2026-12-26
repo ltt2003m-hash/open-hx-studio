@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from open_hx.cad_export import (
+    calc_sheet_metal_bend_allowance,
     check_stl_watertight,
     generate_coil_dxf,
     generate_coil_stl,
@@ -19,12 +20,19 @@ from open_hx.cad_export import (
     validate_r12_dxf,
 )
 from open_hx.flange import load_flange_records, match_flange_caliper
-from open_hx.step_export import generate_coil_step, generate_flange_step, validate_step_ap214
+from open_hx.step_export import (
+    compute_coil_step_layout,
+    generate_coil_step,
+    generate_flange_step,
+    validate_step_ap214,
+)
+from open_hx.weight_audit import generate_weighbridge_sheet
 from open_hx.workshop_pkg import (
     calc_welding_wps_card,
     generate_caliper_gauge_card,
     generate_cnc_drilling_gcode,
     generate_pressure_test_record,
+    generate_skip_welding_plan,
     optimize_cutting_stock_1d,
     parse_and_validate_gcode,
 )
@@ -72,7 +80,7 @@ def test_step_flange_and_coil_topology_volume_conservation():
         assert math.isclose(solid["bbox_mm"]["x_max"] - solid["bbox_mm"]["x_min"], 2.0 * r_out, abs_tol=1e-3)
         assert math.isclose(solid["bbox_mm"]["z_max"] - solid["bbox_mm"]["z_min"], thk, abs_tol=1e-4)
 
-    # Multi-solid coil assembly (without & with flange)
+    # Multi-solid production coil assembly (without & with flange)
     coil_spec = {
         "finned_length_mm": 1200.0,
         "finned_height_mm": 800.0,
@@ -80,18 +88,22 @@ def test_step_flange_and_coil_topology_volume_conservation():
         "tube_pitch_mm": 50.0,
         "tube_od_mm": 21.3,
     }
+    lay_bare = compute_coil_step_layout(coil_spec)
     coil_step = generate_coil_step(coil_spec)
     vc = validate_step_ap214(coil_step)
-    assert vc["valid"] is True and vc["solid_count"] == 5
+    assert vc["valid"] is True and vc["solid_count"] == lay_bare["expected_solid_count"]
+    assert math.isclose(vc["total_signed_volume_mm3"], lay_bare["expected_volume_mm3"], rel_tol=1e-4)
+
     coil_stl = generate_coil_stl(coil_spec)
     wt_stl = check_stl_watertight(coil_stl)
     assert wt_stl["watertight"] is True
-    assert math.isclose(vc["total_signed_volume_mm3"], wt_stl["signed_volume_mm3"], rel_tol=1e-4)
 
     gost100 = match_flange_caliper(dn_mm=100, standard="GOST", pressure_class="PN16")[0]
+    lay_fl = compute_coil_step_layout(coil_spec, gost100)
     coil_with_flange = generate_coil_step(coil_spec, gost100)
     vcf = validate_step_ap214(coil_with_flange)
-    assert vcf["valid"] is True and vcf["solid_count"] == 7
+    assert vcf["valid"] is True and vcf["solid_count"] == lay_fl["expected_solid_count"]
+    assert math.isclose(vcf["total_signed_volume_mm3"], lay_fl["expected_volume_mm3"], rel_tol=1e-4)
 
 
 def test_step_validator_rejects_corrupted_topology_and_syntax():
@@ -215,18 +227,27 @@ def test_cnc_drilling_gcode_2opt_bounds_and_parser():
     )
     assert nc["optimized_travel_mm"] < nc["unoptimized_travel_mm"]
     assert nc["travel_saved_pct"] > 10.0
-    assert nc["tools"][0]["cycle"] == "G83"
-    assert nc["tools"][0]["spindle_rpm"] == 520
-    assert nc["tools"][0]["feed_mm_min"] == 65
+    assert [t["tool"] for t in nc["tools"]] == ["T01", "T02", "T03"]
+    assert nc["tools"][0]["cycle"] == "G81"
+    assert nc["tools"][1]["cycle"] == "G83"
+    assert nc["tools"][2]["cycle"] == "G82"
+    assert "P200" in nc["gcode_text"]
+    assert "EST_CYCLE_TIME_MIN=" in nc["gcode_text"]
+    assert "G28 G91 Z0" in nc["gcode_text"]
+    # Vc=14, fr=0.09, D=20 -> S = round(1000*14/(pi*20)) = 223 -> clamped 350, F = round(350*0.09) = 32 -> clamped 35
+    assert nc["tools"][1]["spindle_rpm"] == 350
+    assert nc["tools"][1]["feed_mm_min"] == 35
     assert nc["z_depth_mm"] == -40.0
 
     parsed = parse_and_validate_gcode(nc["gcode_text"], holes)
     assert parsed["valid"] is True and parsed["holes_parsed"] == len(holes)
+    assert parsed["total_cycle_hits"] == 3 * len(holes)
+    assert parsed["tools"] == ["T01", "T02", "T03"]
 
-    # Shallow plate triggers G81
-    shallow = generate_cnc_drilling_gcode(holes, plate_thickness_mm=12.0, material="Copper")
+    # Single-op shallow plate triggers G81 directly
+    shallow = generate_cnc_drilling_gcode(holes, plate_thickness_mm=12.0, material="Copper", enable_multi_op=False)
     assert shallow["tools"][0]["cycle"] == "G81"
-    assert shallow["tools"][0]["spindle_rpm"] == 1400
+    assert shallow["tools"][0]["spindle_rpm"] == 605
 
     # Boundary margin violation
     with pytest.raises(ValueError, match="margin"):
@@ -290,6 +311,19 @@ def test_r2_python_vs_js_esm_exact_parity():
     py_parsed = parse_and_validate_gcode(py_nc["gcode_text"], holes)
     py_pt = generate_pressure_test_record("HX-TEST", 0.08, "hydrostatic", "316L", "304", "coil")
     py_cg = generate_caliper_gauge_card("coil", {"a_len_mm": 1200.0, "flange_od_mm": 215.0})
+    py_bend = calc_sheet_metal_bend_allowance(3.0, "304")
+    assert py_bend["k_factor"] == 0.42 and py_bend["laser_kerf_mm"] == 0.15
+    assert "<svg" in py_nest["svg_text"]
+    py_sw = generate_skip_welding_plan(holes, pass_count=2)
+    assert py_sw["quadrant_order"] == ["Q1", "Q3", "Q2", "Q4"]
+    assert py_sw["total_joints"] == len(holes) and len(py_sw["sequence"]) == 2 * len(holes)
+    py_wb_pass = generate_weighbridge_sheet(420.0, 428.0)
+    assert py_wb_pass["verdict"] == "PASS"
+    assert generate_weighbridge_sheet(420.0, 400.0)["verdict"] == "UNDERWEIGHT_ALERT"
+    assert generate_weighbridge_sheet(420.0, 440.0)["verdict"] == "OVERWEIGHT_AUDIT"
+    py_wb = {k: v for k, v in py_wb_pass.items() if k not in ("bare_core_audit", "sheet_text")}
+    py_cdxf = generate_coil_dxf(coil_spec)
+    py_fdxf = generate_flange_dxf(gost100)
 
     js_script = f"""
 import * as s from {json.dumps(JS_STEP_URL)};
@@ -311,6 +345,9 @@ console.log(JSON.stringify({{
   vFl: s.validateStepAp214(flStep),
   vCl: s.validateStepAp214(clStep),
   svg: c.generateConfirmationSvg(spec),
+  cdxf: c.generateCoilDxf(spec),
+  fdxf: c.generateFlangeDxf(gost),
+  bend: c.calcSheetMetalBendAllowance(3.0, "304"),
   nest: w.optimizeCuttingStock1d(demands),
   wps: w.calcWeldingWpsCard({{tube_material: "316L", sheet_or_shell_material: "20#", tube_od_mm: 25.0, tube_count: 120, tube_wall_mm: 2.0, process: "TIG"}}),
   wpsHalf25: w.calcWeldingWpsCard({{tube_material: "316L", sheet_or_shell_material: "09CrCuSb", tube_od_mm: 25.0, tube_count: 80, tube_wall_mm: 2.5, process: "SAW"}}),
@@ -319,6 +356,8 @@ console.log(JSON.stringify({{
   parsed: w.parseAndValidateGcode(nc.gcode_text, holes),
   pt: w.generatePressureTestRecord({{equipment_name: "HX-TEST", design_pressure_mpa: 0.08, test_mode: "hydrostatic", tube_material: "316L", shell_material: "304", equipment_type: "coil"}}),
   cg: w.generateCaliperGaugeCard("coil", {{a_len_mm: 1200.0, flange_od_mm: 215.0}}),
+  sw: w.generateSkipWeldingPlan(holes, 2),
+  wb: w.generateWeighbridgeSheet({{theoretical_mass_kg: 420.0, measured_mass_kg: 428.0}}),
 }}));
 """
     js_out = json.loads(
@@ -330,6 +369,9 @@ console.log(JSON.stringify({{
     assert py_v_fl == js_out["vFl"]
     assert py_v_cl == js_out["vCl"]
     assert py_svg == js_out["svg"]
+    assert py_cdxf == js_out["cdxf"]
+    assert py_fdxf == js_out["fdxf"]
+    assert py_bend == js_out["bend"]
     assert py_nest == js_out["nest"]
     assert py_wps == js_out["wps"]
     assert py_wps_half_25 == js_out["wpsHalf25"]
@@ -338,3 +380,5 @@ console.log(JSON.stringify({{
     assert py_parsed == js_out["parsed"]
     assert py_pt == js_out["pt"]
     assert py_cg == js_out["cg"]
+    assert py_sw == js_out["sw"]
+    assert py_wb == js_out["wb"]

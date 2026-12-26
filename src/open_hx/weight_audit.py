@@ -183,3 +183,87 @@ def audit_competing_quotes(
         "area_delta_m2": area_delta_m2,
         "area_delta_pct": area_delta_pct,
     }
+
+
+def generate_weighbridge_sheet(
+    theoretical_mass_kg: Optional[float] = None,
+    measured_mass_kg: Optional[float] = None,
+    tolerance_pct: float = 3.0,
+    equipment_tag: str = "HX-COIL-01",
+    spec: Optional[Dict[str, Any]] = None,
+    spare_accessories_kg: float = 0.0,
+) -> Dict[str, Any]:
+    """生成±3%地磅出厂过磅核重验收单（核对理论干重、附件、实测过磅重量及偏差预警）。"""
+    bare_core_audit: Optional[Dict[str, Any]] = None
+    if spec is not None:
+        bare_core_audit = compute_bare_core_weight(**spec)
+        if theoretical_mass_kg is None:
+            theoretical_mass_kg = 0.5 * (
+                float(bare_core_audit["assembly_mass_min_kg"]) + float(bare_core_audit["assembly_mass_max_kg"])
+            )
+
+    if theoretical_mass_kg is None or float(theoretical_mass_kg) <= 0.0:
+        raise ValueError("theoretical_mass_kg (or valid spec) must be positive.")
+
+    base_kg = float(theoretical_mass_kg)
+    acc_kg = max(0.0, float(spare_accessories_kg))
+    target_kg = round(base_kg + acc_kg, 2)
+    tol = max(0.5, min(15.0, float(tolerance_pct)))
+    lower_kg = round(target_kg * (1.0 - tol / 100.0), 2)
+    upper_kg = round(target_kg * (1.0 + tol / 100.0), 2)
+
+    measured_val: Optional[float] = None
+    delta_kg: Optional[float] = None
+    delta_pct: Optional[float] = None
+    if measured_mass_kg is not None:
+        measured_val = round(float(measured_mass_kg), 2)
+        if measured_val <= 0.0:
+            raise ValueError("measured_mass_kg must be > 0.")
+        delta_kg = round(measured_val - target_kg, 2)
+        delta_pct = round((delta_kg / target_kg) * 100.0, 2)
+        if measured_val < lower_kg:
+            verdict = "UNDERWEIGHT_ALERT"
+            note = f"Measured mass {measured_val:.2f} kg < -{tol:.1f}% limit ({lower_kg:.2f} kg): audit tube wall / missing rows or headers."
+        elif measured_val > upper_kg:
+            verdict = "OVERWEIGHT_AUDIT"
+            note = f"Measured mass {measured_val:.2f} kg > +{tol:.1f}% limit ({upper_kg:.2f} kg): verify scale tare or unlogged heavy nozzles."
+        else:
+            verdict = "PASS"
+            note = f"Measured mass {measured_val:.2f} kg is within +/-{tol:.1f}% acceptance band [{lower_kg:.2f}, {upper_kg:.2f}] kg."
+    else:
+        verdict = "PENDING_WEIGHBRIDGE"
+        note = f"Awaiting final dry weighbridge reading; valid pass window [{lower_kg:.2f}, {upper_kg:.2f}] kg (+/-{tol:.1f}%)."
+
+    lines = [
+        "====================================================================",
+        f"FINISHED EQUIPMENT WEIGHBRIDGE ACCEPTANCE SHEET ({equipment_tag})",
+        "====================================================================",
+        f"Theoretical Dry Mass (kg)   : {base_kg:>10.2f}",
+        f"Included Accessories (kg)   : {acc_kg:>10.2f}",
+        f"Target Gross Dry Mass (kg)  : {target_kg:>10.2f}",
+        f"Acceptance Band (+/-{tol:.1f}%)  : [{lower_kg:.2f}, {upper_kg:.2f}] kg",
+        f"Measured Weighbridge (kg)   : {f'{measured_val:.2f}' if measured_val is not None else '[   __________   ]':>10}",
+        f"Variance (kg / %)           : {f'{delta_kg:+.2f} kg ({delta_pct:+.2f}%)' if delta_kg is not None else 'PENDING'}",
+        f"Audit Verdict               : {verdict}",
+        "--------------------------------------------------------------------",
+        f"Remark: {note}",
+        "QA Inspector: _____________   Date: _____________",
+        "====================================================================",
+    ]
+
+    return {
+        "equipment_tag": str(equipment_tag),
+        "theoretical_mass_kg": round(base_kg, 2),
+        "spare_accessories_kg": round(acc_kg, 2),
+        "target_gross_kg": target_kg,
+        "tolerance_pct": round(tol, 2),
+        "lower_limit_kg": lower_kg,
+        "upper_limit_kg": upper_kg,
+        "measured_mass_kg": measured_val,
+        "delta_kg": delta_kg,
+        "delta_pct": delta_pct,
+        "verdict": verdict,
+        "note": note,
+        "bare_core_audit": bare_core_audit,
+        "sheet_text": "\n".join(lines) + "\n",
+    }

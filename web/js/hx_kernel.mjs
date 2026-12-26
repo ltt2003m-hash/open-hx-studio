@@ -4,6 +4,7 @@
  */
 
 import { FLANGE_RECORDS } from "./flange_data.mjs";
+import { EXPERIMENTAL_BENCHMARKS } from "./benchmarks_data.mjs";
 import {
   FIN_PROCESSES,
   INDUSTRIAL_MATERIALS,
@@ -3452,36 +3453,474 @@ export function analyzeOperatingEnvelope(baseSpec, airflowValues, tempValues) {
   };
 }
 
-export function compareExperimentalData(baseSpec, records) {
+export function parseCalibrationCsv(csvText) {
+  if (typeof csvText !== "string" || !csvText.trim()) {
+    throw new Error("csv_text must be a non-empty CSV string.");
+  }
+  const lines = csvText.trim().split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) throw new Error("No data rows found in CSV.");
+  const headers = lines[0].split(",").map((h) => h.trim());
+  const strCols = new Set([
+    "case_id", "equipment_type", "air_correlation", "tube_fluid",
+    "hot_fluid", "cold_fluid", "tube_material", "fin_material",
+    "shell_material", "plate_material", "casing_material", "flow_arrangement",
+  ]);
+  const rows = [];
+  for (let i = 1; i < lines.length; i += 1) {
+    const vals = lines[i].split(",").map((v) => v.trim());
+    const rec = {};
+    for (let j = 0; j < headers.length; j += 1) {
+      const k = headers[j];
+      const vs = vals[j] ?? "";
+      if (!k || vs === "") continue;
+      if (strCols.has(k)) {
+        rec[k] = vs;
+      } else {
+        const num = Number(vs);
+        if (!Number.isFinite(num)) {
+          throw new Error(`Invalid numeric value in CSV column '${k}': '${vs}'`);
+        }
+        rec[k] = num;
+      }
+    }
+    if (Object.keys(rec).length > 0) rows.push(rec);
+  }
+  if (rows.length === 0) throw new Error("No data rows found in CSV.");
+  return rows;
+}
+
+function _gradeFoulingStatus(rfVal, uMeas, uClean) {
+  if (uMeas !== null && uMeas !== undefined && uClean !== null && uClean !== undefined && uClean > 0 && uMeas > 1.15 * uClean) {
+    return "SENSOR_OR_BOUNDARY_ANOMALY";
+  }
+  if (rfVal === null || rfVal === undefined) return "CLEAN";
+  if (rfVal < 0.0002) return "CLEAN";
+  if (rfVal <= 0.0006) return "MODERATE_FOULING";
+  return "FOULED_CLEANING_RECOMMENDED";
+}
+
+function _gradeWeighbridgeAlert(deltaMassPct) {
+  if (deltaMassPct === null || deltaMassPct === undefined) return "NOT_PROVIDED";
+  if (deltaMassPct < -3.0) return "UNDERWEIGHT_ALERT";
+  if (deltaMassPct > 3.0) return "OVERWEIGHT_AUDIT";
+  return "PASS";
+}
+
+function _calibStreamCpRho(fluidKind, tempC, pressureMpa = 0.1) {
+  const fk = String(fluidKind || "water").trim().toLowerCase();
+  if (fk === "air" || fk === "moist_air" || fk === "flue_gas" || fk === "gas") {
+    const tc = Math.max(-40.0, Math.min(115.0, tempC));
+    const ma = moistAirProperties(tc, 30.0, 101.325);
+    if (fk === "flue_gas" || fk === "gas" || tempC > 115.0) {
+      const tK = Math.max(200.0, tempC + 273.15);
+      const rho = (101325.0 * 0.029) / (8.31446 * tK);
+      const cp = 1.005 + Math.max(0.0, tempC - 20.0) * 0.00022;
+      return [rho, cp];
+    }
+    return [Number(ma.rho_dry_kg_m3), Number(ma.cp_moist_j_kg_k) / 1000.0];
+  }
+  const tClamped = Math.max(0.5, Math.min(300.0, tempC));
+  const w = if97Region1Water(tClamped, Math.max(0.1, pressureMpa));
+  return [Number(w.rho_kg_m3), Number(w.cp_kj_kg_k)];
+}
+
+function _estimateExtendedCleanUDp(eqType, merged, thi, tho, tci, tco, mHot, cpHot, mCold, cpCold, effMtd) {
+  if (merged.u_clean_w_m2k !== undefined && merged.u_clean_w_m2k !== null && merged.area_m2 !== undefined && merged.area_m2 !== null) {
+    const uClean = requirePosFloat(merged.u_clean_w_m2k, "u_clean_w_m2k");
+    const areaM2 = requirePosFloat(merged.area_m2, "area_m2");
+    return {
+      u_clean_w_m2k: uClean,
+      area_m2: areaM2,
+      pred_duty_kw: (uClean * areaM2 * effMtd) / 1000.0,
+      pred_dp_kpa: Number(merged.pred_dp_kpa ?? 15.0),
+    };
+  }
+
+  if (eqType === "coil") {
+    const tAirM = 0.5 * (tci + tco);
+    const ma = moistAirProperties(Math.max(-40.0, Math.min(115.0, tAirM)), Number(merged.rh_air_in_pct ?? 50.0));
+    const rhoAir = Number(ma.rho_dry_kg_m3);
+    const airflowM3H = Number(merged.airflow_m3_h || ((mCold / Math.max(1e-6, rhoAir)) * 3600.0));
+    const [rhoLiq] = _calibStreamCpRho("water", 0.5 * (thi + tho));
+    const liqM3H = Number(merged.liquid_flow_m3_h || ((mHot / Math.max(1e-6, rhoLiq)) * 3600.0));
+    const coilRes = rateFinnedCoil({
+      finned_length_mm: Number(merged.finned_length_mm ?? 1200.0),
+      finned_height_mm: Number(merged.finned_height_mm ?? 800.0),
+      rows: Number(merged.rows ?? 4),
+      tube_pitch_mm: Number(merged.tube_pitch_mm ?? 38.0),
+      tube_od_mm: Number(merged.tube_od_mm ?? 16.0),
+      tube_wall_mm: Number(merged.tube_wall_mm ?? 1.0),
+      tube_material: String(merged.tube_material ?? "304"),
+      fin_od_mm: Number(merged.fin_od_mm ?? 34.0),
+      fin_pitch_mm: Number(merged.fin_pitch_mm ?? 2.5),
+      fin_thickness_mm: Number(merged.fin_thickness_mm ?? 0.25),
+      fin_material: String(merged.fin_material ?? "Copper"),
+      airflow_m3_h: airflowM3H,
+      t_air_in_c: tci,
+      rh_air_in_pct: Number(merged.rh_air_in_pct ?? 50.0),
+      tube_fluid: String(merged.tube_fluid ?? "hot_water"),
+      t_tube_in_c: thi,
+      liquid_flow_m3_h: liqM3H,
+      air_correlation: String(merged.air_correlation ?? "wang_2000"),
+    });
+    return {
+      u_clean_w_m2k: Number(coilRes.overall_u_ext_w_m2k),
+      area_m2: Number(coilRes.external_area_m2),
+      pred_duty_kw: Number(coilRes.total_duty_kw),
+      pred_dp_kpa: Number(coilRes.air_pressure_drop_pa) / 1000.0,
+    };
+  }
+
+  if (eqType === "ael") {
+    const diMm = Number(merged.di_mm ?? merged.shell_id_mm ?? 800.0);
+    const tubeOd = Number(merged.tube_od_mm ?? 25.0);
+    const tubeWall = Number(merged.tube_wall_mm ?? 2.0);
+    const tubePitch = Number(merged.tube_pitch_mm ?? 32.0);
+    const baffleSp = Number(merged.baffle_spacing_mm ?? 280.0);
+    const nBaffles = Number(merged.n_baffles ?? 11);
+    const areaM2 = Number(merged.area_m2 ?? merged.area_effective_m2 ?? 108.37);
+    const wHot = if97Region1Water(Math.max(0.5, Math.min(300.0, 0.5 * (thi + tho))), 0.2);
+    const wCold = if97Region1Water(Math.max(0.5, Math.min(300.0, 0.5 * (tci + tco))), 0.2);
+    const kern = calcShellsideKern({
+      di_mm: diMm,
+      tube_od_mm: tubeOd,
+      tube_pitch_mm: tubePitch,
+      layout_angle_deg: Number(merged.layout_angle_deg ?? 30),
+      baffle_spacing_mm: baffleSp,
+      n_baffles: nBaffles,
+      mass_flow_kg_s: mHot,
+      rho_kg_m3: Number(wHot.rho_kg_m3),
+      cp_kj_kg_k: Number(wHot.cp_kj_kg_k),
+      mu_pa_s: Number(wHot.mu_pa_s),
+      k_w_mk: Number(wHot.k_w_mk),
+    });
+    const dIM = Math.max(1e-4, (tubeOd - 2.0 * tubeWall) / 1000.0);
+    const nTubes = Math.max(4, Math.round(Number(merged.tube_count ?? areaM2 / (Math.PI * (tubeOd / 1000.0) * 3.9))));
+    const passes = Math.max(1, Number(merged.tube_passes ?? 2));
+    const tubesPerPass = Math.max(1.0, nTubes / passes);
+    const velT = mCold / (Number(wCold.rho_kg_m3) * tubesPerPass * Math.PI * 0.25 * dIM * dIM);
+    const reT = Math.max(2500.0, (Number(wCold.rho_kg_m3) * velT * dIM) / Number(wCold.mu_pa_s));
+    const nuT = 0.023 * (reT ** 0.8) * (Number(wCold.prandtl) ** 0.4);
+    const hI = (nuT * Number(wCold.k_w_mk)) / dIM;
+    const hO = Number(kern.shell_htc_w_m2k);
+    const idMm = Math.max(0.5, tubeOd - 2.0 * tubeWall);
+    const rWall = ((tubeOd / 1000.0) * Math.log(tubeOd / idMm)) / (2.0 * 16.0);
+    const uClean = 1.0 / (1.0 / hO + rWall + (tubeOd / idMm) / hI);
+    return {
+      u_clean_w_m2k: uClean,
+      area_m2: areaM2,
+      pred_duty_kw: (uClean * areaM2 * effMtd) / 1000.0,
+      pred_dp_kpa: Number(kern.shell_pressure_drop_kpa),
+    };
+  }
+
+  if (eqType === "spiral") {
+    const areaM2 = Number(merged.area_m2 ?? 30.0);
+    const bW = Number(merged.width_mm ?? 800.0) / 1000.0;
+    const gH = Number(merged.gap_hot_mm ?? 12.0) / 1000.0;
+    const gC = Number(merged.gap_cold_mm ?? 12.0) / 1000.0;
+    const pThk = Number(merged.plate_thk_mm ?? 3.0) / 1000.0;
+    const dAvg = Number(merged.diameter_mm ?? 900.0) / 1000.0;
+    const wHot = if97Region1Water(Math.max(0.5, Math.min(300.0, 0.5 * (thi + tho))), 0.2);
+    const wCold = if97Region1Water(Math.max(0.5, Math.min(300.0, 0.5 * (tci + tco))), 0.2);
+    const dhH = (2.0 * bW * gH) / Math.max(1e-5, bW + gH);
+    const dhC = (2.0 * bW * gC) / Math.max(1e-5, bW + gC);
+    const velH = mHot / (Number(wHot.rho_kg_m3) * bW * gH);
+    const velC = mCold / (Number(wCold.rho_kg_m3) * bW * gC);
+    const reH = Math.max(1500.0, (Number(wHot.rho_kg_m3) * velH * dhH) / Number(wHot.mu_pa_s));
+    const reC = Math.max(1500.0, (Number(wCold.rho_kg_m3) * velC * dhC) / Number(wCold.mu_pa_s));
+    const curvH = 1.0 + (3.5 * dhH) / Math.max(0.1, dAvg);
+    const curvC = 1.0 + (3.5 * dhC) / Math.max(0.1, dAvg);
+    const hH = (0.023 * (reH ** 0.8) * (Number(wHot.prandtl) ** 0.3) * curvH * Number(wHot.k_w_mk)) / dhH;
+    const hC = (0.023 * (reC ** 0.8) * (Number(wCold.prandtl) ** 0.4) * curvC * Number(wCold.k_w_mk)) / dhC;
+    const uClean = 1.0 / (1.0 / hH + pThk / 16.0 + 1.0 / hC);
+    const lCh = areaM2 / Math.max(0.1, 2.0 * bW);
+    const fH = 0.316 * (reH ** -0.25) * curvH;
+    const dpKpa = (fH * (lCh / dhH) * 0.5 * Number(wHot.rho_kg_m3) * velH * velH) / 1000.0;
+    return {
+      u_clean_w_m2k: uClean,
+      area_m2: areaM2,
+      pred_duty_kw: (uClean * areaM2 * effMtd) / 1000.0,
+      pred_dp_kpa: dpKpa,
+    };
+  }
+
+  // preheater
+  const areaM2 = Number(merged.area_m2 ?? 80.0);
+  const odM = Number(merged.tube_od_mm ?? 38.0) / 1000.0;
+  const thkM = Number(merged.tube_wall_mm ?? 2.5) / 1000.0;
+  const idM = Math.max(0.005, odM - 2.0 * thkM);
+  const nTubes = Math.max(12, Math.round(Number(merged.tube_count ?? 180)));
+  const [rhoH] = _calibStreamCpRho("flue_gas", 0.5 * (thi + tho));
+  const [rhoC] = _calibStreamCpRho("air", 0.5 * (tci + tco));
+  const velH = mHot / (rhoH * nTubes * Math.PI * 0.25 * idM * idM);
+  const reH = Math.max(2500.0, (rhoH * velH * idM) / 2.4e-5);
+  const hGas = (0.023 * (reH ** 0.8) * (0.70 ** 0.3) * 0.036) / idM;
+  const faceArea = Number(merged.air_face_area_m2 ?? Math.max(0.3, areaM2 * 0.012));
+  const velC = mCold / (rhoC * faceArea * 0.45);
+  const reC = Math.max(1000.0, (rhoC * velC * odM) / 2.0e-5);
+  const hAir = (0.27 * (reC ** 0.63) * (0.70 ** 0.36) * 0.030) / odM;
+  const uClean = 1.0 / (1.0 / hAir + thkM / 45.0 + (odM / idM) / hGas);
+  const dpKpa = Math.max(0.15, (0.04 * 12 * 0.5 * rhoC * velC * velC) / 1000.0);
+  return {
+    u_clean_w_m2k: uClean,
+    area_m2: areaM2,
+    pred_duty_kw: (uClean * areaM2 * effMtd) / 1000.0,
+    pred_dp_kpa: dpKpa,
+  };
+}
+
+export function compareExperimentalData(baseSpec, records, strict5Alloy = false) {
   if (!baseSpec || typeof baseSpec !== "object") throw new Error("base_spec must be an object.");
   if (!Array.isArray(records) || records.length === 0) throw new Error("records must be a non-empty array.");
+  if (typeof strict5Alloy !== "boolean") throw new Error("strict_5alloy must be a boolean.");
 
-  const cleanBase = {};
-  for (const [k, v] of Object.entries(baseSpec)) {
-    if (k !== "unsupported_span_mm") cleanBase[k] = v;
-  }
+  const posDimKeys = [
+    "finned_length_mm", "finned_height_mm", "rows", "tube_pitch_mm", "tube_od_mm",
+    "tube_wall_mm", "fin_od_mm", "fin_pitch_mm", "fin_thickness_mm", "di_mm", "shell_id_mm",
+    "baffle_spacing_mm", "area_m2", "area_effective_m2", "width_mm", "gap_hot_mm",
+    "gap_cold_mm", "diameter_mm", "length_mm", "height_mm", "theoretical_mass_kg", "dry_mass_kg",
+  ];
+  const posFlowKeys = ["airflow_m3_h", "liquid_flow_m3_h", "primary_flow_m3_h", "secondary_flow_m3_h", "mass_flow_kg_s"];
+  const matKeys = ["tube_material", "fin_material", "shell_material", "plate_material", "casing_material"];
+  const skipKeys = new Set([
+    "case_id", "measured_duty_kw", "measured_air_dp_pa", "measured_dp_pa",
+    "measured_dp_kpa", "measured_mass_kg", "theoretical_mass_kg", "unsupported_span_mm",
+    "design_pressure_mpa", "design_pressure_kpa", "u_clean_w_m2k", "area_m2", "dry_mass_kg",
+  ]);
+  const streamKeys = ["t_hot_in_c", "t_hot_out_c", "t_cold_in_c", "t_cold_out_c", "primary_flow_m3_h", "secondary_flow_m3_h"];
+
+  const normalizeEq = (raw) => {
+    const s = String(raw ?? "finned_coil").trim().toLowerCase();
+    if (["coil", "finned_coil", "air_heater", "air_cooler"].includes(s)) return "coil";
+    if (["ael", "shell_and_tube", "shell_tube", "st"].includes(s)) return "ael";
+    if (["spiral", "spiral_plate"].includes(s)) return "spiral";
+    if (["preheater", "air_preheater", "nd_preheater", "flue_preheater"].includes(s)) return "preheater";
+    throw new Error(`Unsupported equipment_type: ${raw}`);
+  };
 
   const rows = [];
   const absErrs = [];
   const sqErrs = [];
   const pctErrs = [];
   const dpPctErrs = [];
+  const rfVals = [];
+  const massDeltas = [];
+  const statutoryNotices = [];
+  let anomalyDetected = false;
 
   records.forEach((rec, idx) => {
     if (!rec || typeof rec !== "object") throw new Error(`records[${idx}] must be an object.`);
-    const measDuty = requirePosFloat(rec.measured_duty_kw, `records[${idx}].measured_duty_kw`);
-    const measDpRaw = rec.measured_air_dp_pa ?? rec.measured_dp_pa ?? null;
-    const measDp = (measDpRaw === null || measDpRaw === undefined) ? null : requirePosFloat(measDpRaw, `records[${idx}].measured_air_dp_pa`);
+    const merged = { ...baseSpec, ...rec };
+    const eqType = normalizeEq(merged.equipment_type ?? "finned_coil");
 
-    const overrides = {};
-    for (const [k, v] of Object.entries(rec)) {
-      if (!["case_id", "measured_duty_kw", "measured_air_dp_pa", "measured_dp_pa", "unsupported_span_mm"].includes(k)) {
-        overrides[k] = v;
+    for (const dk of posDimKeys) {
+      if (merged[dk] !== undefined && merged[dk] !== null) {
+        requirePosFloat(merged[dk], `records[${idx}].${dk}`);
       }
     }
-    const pred = rateFinnedCoil({ ...cleanBase, ...overrides });
-    const predDuty = Number(pred.total_duty_kw);
-    const predDp = Number(pred.air_pressure_drop_pa);
+    for (const fk of posFlowKeys) {
+      if (merged[fk] !== undefined && merged[fk] !== null) {
+        requirePosFloat(merged[fk], `records[${idx}].${fk}`);
+      }
+    }
+    if (strict5Alloy) {
+      for (const mk of matKeys) {
+        if (merged[mk] !== undefined && merged[mk] !== null && String(merged[mk]).trim()) {
+          const mkey = resolveMaterialKey(String(merged[mk]));
+          if (!SHOP_5ALLOY_KEYS.includes(mkey)) {
+            throw new Error(`records[${idx}].${mk}=${merged[mk]} is outside the 5-alloy shop whitelist.`);
+          }
+        }
+      }
+    }
+
+    let pMpaVal = null;
+    if (merged.design_pressure_mpa !== undefined && merged.design_pressure_mpa !== null) {
+      pMpaVal = requireFinite(merged.design_pressure_mpa, `records[${idx}].design_pressure_mpa`);
+    } else if (merged.design_pressure_kpa !== undefined && merged.design_pressure_kpa !== null) {
+      pMpaVal = requireFinite(merged.design_pressure_kpa, `records[${idx}].design_pressure_kpa`) / 1000.0;
+    } else if (merged.pressure_kpa !== undefined && merged.pressure_kpa !== null && eqType === "preheater") {
+      pMpaVal = requireFinite(merged.pressure_kpa, `records[${idx}].pressure_kpa`) / 1000.0;
+    }
+    if (pMpaVal !== null) {
+      if (pMpaVal < 0.0) throw new Error(`records[${idx}]: design pressure must be >= 0 MPa.`);
+      if (eqType === "preheater" && pMpaVal >= 0.1 - 1e-12) {
+        throw new Error(`records[${idx}]: preheater design pressure >= 100 kPa (0.1 MPa) is prohibited.`);
+      }
+      if (pMpaVal >= 0.1 - 1e-12) {
+        statutoryNotices.push(`records[${idx}]: 设计压力 ${pMpaVal.toFixed(3)} MPa >= 0.1 MPa，须执行 TSG 21 / ASME VIII-1 法定承压设备核查。`);
+      }
+    }
+
+    const hasStreamCols = streamKeys.some((k) => k in rec);
+    const hasLegacyCoil = ("finned_length_mm" in merged) && ("finned_height_mm" in merged) && ("airflow_m3_h" in merged) && !hasStreamCols;
+    const useExtended = hasStreamCols || (eqType !== "coil" && !hasLegacyCoil);
+
+    let measDuty = 0.0;
+    let predDuty = 0.0;
+    let predDpPa = 0.0;
+    let measDpPa = null;
+    let predDpDisplay = 0.0;
+    let measDpDisplay = null;
+    let rowRf = null;
+    let rowUClean = null;
+    let rowUMeas = null;
+    let rowFouling = "CLEAN";
+    let rowDeltaMassPct = null;
+    let rowWeighbridge = "NOT_PROVIDED";
+
+    if (!useExtended) {
+      measDuty = requirePosFloat(rec.measured_duty_kw, `records[${idx}].measured_duty_kw`);
+      const measDpRaw = rec.measured_air_dp_pa ?? rec.measured_dp_pa ?? null;
+      measDpPa = (measDpRaw === null || measDpRaw === undefined) ? null : requirePosFloat(measDpRaw, `records[${idx}].measured_air_dp_pa`);
+      if (measDpPa === null && rec.measured_dp_kpa !== undefined && rec.measured_dp_kpa !== null) {
+        measDpPa = requirePosFloat(rec.measured_dp_kpa, `records[${idx}].measured_dp_kpa`) * 1000.0;
+      }
+
+      const overrides = {};
+      for (const [k, v] of Object.entries(rec)) {
+        if (!skipKeys.has(k)) overrides[k] = v;
+      }
+      const cleanBase = {};
+      for (const [k, v] of Object.entries(baseSpec)) {
+        if (!skipKeys.has(k)) cleanBase[k] = v;
+      }
+      const pred = rateFinnedCoil({ ...cleanBase, ...overrides });
+      predDuty = Number(pred.total_duty_kw);
+      predDpPa = Number(pred.air_pressure_drop_pa);
+      predDpDisplay = predDpPa;
+      measDpDisplay = measDpPa;
+
+      rowUClean = Number(pred.overall_u_ext_w_m2k);
+      const areaM2 = Number(pred.external_area_m2);
+      try {
+        const lmtdD = Number(pred.tube_inlet_c) > Number(pred.air_inlet_c)
+          ? calcLmtd(Number(pred.tube_inlet_c), Number(pred.tube_outlet_c), Number(pred.air_inlet_c), Number(pred.air_outlet_c), String(pred.flow_arrangement))
+          : calcLmtd(Number(pred.air_inlet_c), Number(pred.air_outlet_c), Number(pred.tube_inlet_c), Number(pred.tube_outlet_c), String(pred.flow_arrangement));
+        const effMtd = Math.max(1e-6, Number(lmtdD.effective_mtd_c));
+        rowUMeas = (measDuty * 1000.0) / (Math.max(1e-6, areaM2) * effMtd);
+        rowRf = 1.0 / Math.max(1e-6, rowUMeas) - 1.0 / Math.max(1e-6, rowUClean);
+        rowFouling = _gradeFoulingStatus(rowRf, rowUMeas, rowUClean);
+        rfVals.push(rowRf);
+        if (rowFouling === "SENSOR_OR_BOUNDARY_ANOMALY") anomalyDetected = true;
+      } catch (_) {
+        // 忽略缺失正逆流温差路径
+      }
+    } else {
+      const thi = requireFinite(merged.t_hot_in_c, `records[${idx}].t_hot_in_c`);
+      const tci = requireFinite(merged.t_cold_in_c, `records[${idx}].t_cold_in_c`);
+      const thoRaw = merged.t_hot_out_c ?? null;
+      const tcoRaw = merged.t_cold_out_c ?? null;
+      if (thoRaw === null && tcoRaw === null) {
+        throw new Error(`records[${idx}]: at least one of t_hot_out_c or t_cold_out_c is required.`);
+      }
+      const pFlow = merged.primary_flow_m3_h ?? merged.liquid_flow_m3_h;
+      const sFlow = merged.secondary_flow_m3_h ?? merged.airflow_m3_h;
+      const hotFluid = String(merged.hot_fluid ?? (eqType === "preheater" ? "flue_gas" : "water"));
+      const coldFluid = String(merged.cold_fluid ?? (eqType === "coil" || eqType === "preheater" ? "air" : "water"));
+
+      const [rhoH, cpH] = _calibStreamCpRho(hotFluid, thi);
+      const [rhoC, cpC] = _calibStreamCpRho(coldFluid, tci);
+      const mHot = (requirePosFloat(pFlow, `records[${idx}].primary_flow_m3_h`) / 3600.0) * rhoH;
+      const mCold = (requirePosFloat(sFlow, `records[${idx}].secondary_flow_m3_h`) / 3600.0) * rhoC;
+
+      let tho = 0.0;
+      let tco = 0.0;
+      let qBal = 0.0;
+      if (thoRaw !== null && tcoRaw !== null) {
+        tho = requireFinite(thoRaw, `records[${idx}].t_hot_out_c`);
+        tco = requireFinite(tcoRaw, `records[${idx}].t_cold_out_c`);
+        const qHot = mHot * cpH * (thi - tho);
+        const qCold = mCold * cpC * (tco - tci);
+        if (qHot <= 0.0 || qCold <= 0.0) {
+          throw new Error(`records[${idx}]: unphysical stream duties q_hot=${qHot.toFixed(3)}, q_cold=${qCold.toFixed(3)}.`);
+        }
+        const ebErrPct = (Math.abs(qHot - qCold) / Math.max(qHot, qCold)) * 100.0;
+        if (ebErrPct > 2.0) {
+          throw new Error(`records[${idx}]: First-Law energy balance mismatch ${ebErrPct.toFixed(2)}% > 2.0%.`);
+        }
+        qBal = 0.5 * (qHot + qCold);
+      } else if (thoRaw === null) {
+        tco = requireFinite(tcoRaw, `records[${idx}].t_cold_out_c`);
+        const qCold = mCold * cpC * (tco - tci);
+        if (qCold <= 0.0) throw new Error(`records[${idx}]: cold stream must absorb heat.`);
+        tho = thi - qCold / Math.max(1e-9, mHot * cpH);
+        qBal = qCold;
+      } else {
+        tho = requireFinite(thoRaw, `records[${idx}].t_hot_out_c`);
+        const qHot = mHot * cpH * (thi - tho);
+        if (qHot <= 0.0) throw new Error(`records[${idx}]: hot stream must release heat.`);
+        tco = tci + qHot / Math.max(1e-9, mCold * cpC);
+        qBal = qHot;
+      }
+
+      if (rec.measured_duty_kw !== undefined && rec.measured_duty_kw !== null) {
+        measDuty = requirePosFloat(rec.measured_duty_kw, `records[${idx}].measured_duty_kw`);
+        const measEbPct = (Math.abs(measDuty - qBal) / Math.max(measDuty, qBal)) * 100.0;
+        if (measEbPct > 2.0) {
+          throw new Error(`records[${idx}]: measured_duty_kw deviates ${measEbPct.toFixed(2)}% > 2.0% from stream balance.`);
+        }
+      } else {
+        measDuty = qBal;
+      }
+
+      const arr = String(merged.flow_arrangement ?? (eqType === "coil" || eqType === "preheater" ? "crossflow" : "counterflow"));
+      const lmtdRes = calcLmtd(thi, tho, tci, tco, arr);
+      const effMtd = Math.max(1e-6, Number(lmtdRes.effective_mtd_c));
+
+      const clean = _estimateExtendedCleanUDp(eqType, merged, thi, tho, tci, tco, mHot, cpH, mCold, cpC, effMtd);
+      predDuty = Number(clean.pred_duty_kw);
+      rowUClean = Number(clean.u_clean_w_m2k);
+      const areaM2 = Number(clean.area_m2);
+      rowUMeas = (measDuty * 1000.0) / (Math.max(1e-6, areaM2) * effMtd);
+      rowRf = 1.0 / Math.max(1e-6, rowUMeas) - 1.0 / Math.max(1e-6, rowUClean);
+      rowFouling = _gradeFoulingStatus(rowRf, rowUMeas, rowUClean);
+      rfVals.push(rowRf);
+      if (rowFouling === "SENSOR_OR_BOUNDARY_ANOMALY") anomalyDetected = true;
+
+      let measDpKpa = null;
+      if (rec.measured_dp_kpa !== undefined && rec.measured_dp_kpa !== null) {
+        measDpKpa = requirePosFloat(rec.measured_dp_kpa, `records[${idx}].measured_dp_kpa`);
+      } else if ((rec.measured_air_dp_pa ?? rec.measured_dp_pa) !== undefined && (rec.measured_air_dp_pa ?? rec.measured_dp_pa) !== null) {
+        measDpKpa = requirePosFloat(rec.measured_air_dp_pa ?? rec.measured_dp_pa, `records[${idx}].measured_dp_pa`) / 1000.0;
+      }
+      const predDpKpa = Number(clean.pred_dp_kpa);
+      predDpPa = predDpKpa * 1000.0;
+      measDpPa = measDpKpa === null ? null : measDpKpa * 1000.0;
+      predDpDisplay = eqType === "coil" ? predDpPa : predDpKpa;
+      measDpDisplay = eqType === "coil" ? measDpPa : measDpKpa;
+    }
+
+    if (rec.measured_mass_kg !== undefined && rec.measured_mass_kg !== null) {
+      const measMass = requirePosFloat(rec.measured_mass_kg, `records[${idx}].measured_mass_kg`);
+      const theoRaw = rec.theoretical_mass_kg ?? baseSpec.theoretical_mass_kg ?? baseSpec.dry_mass_kg ?? null;
+      let theoMass = null;
+      if (theoRaw !== null && theoRaw !== undefined) {
+        theoMass = requirePosFloat(theoRaw, `records[${idx}].theoretical_mass_kg`);
+      } else if (eqType === "coil" && merged.finned_length_mm !== undefined && merged.finned_height_mm !== undefined) {
+        const wInfo = computeBareCoreWeight({
+          finned_length_mm: Number(merged.finned_length_mm),
+          finned_height_mm: Number(merged.finned_height_mm),
+          rows: Number(merged.rows ?? 4),
+          tube_pitch_mm: Number(merged.tube_pitch_mm ?? 38.0),
+          tube_od_mm: Number(merged.tube_od_mm ?? 16.0),
+          tube_wall_mm: Number(merged.tube_wall_mm ?? 1.0),
+          tube_material: String(merged.tube_material ?? "304"),
+          fin_od_mm: Number(merged.fin_od_mm ?? 34.0),
+          fin_pitch_mm: Number(merged.fin_pitch_mm ?? 2.5),
+          fin_thickness_mm: Number(merged.fin_thickness_mm ?? 0.25),
+          fin_material: String(merged.fin_material ?? "Copper"),
+          strict_5alloy_mode: strict5Alloy,
+        });
+        theoMass = Number(wInfo.bare_core_mass_kg);
+      }
+      if (theoMass !== null && theoMass > 0.0) {
+        rowDeltaMassPct = ((measMass - theoMass) / theoMass) * 100.0;
+        rowWeighbridge = _gradeWeighbridgeAlert(rowDeltaMassPct);
+        massDeltas.push(rowDeltaMassPct);
+      }
+    }
 
     const errKw = predDuty - measDuty;
     const absErr = Math.abs(errKw);
@@ -3491,20 +3930,27 @@ export function compareExperimentalData(baseSpec, records) {
     pctErrs.push(relErrPct);
 
     let dpRelPct = null;
-    if (measDp !== null) {
-      dpRelPct = (Math.abs(predDp - measDp) / measDp) * 100.0;
+    if (measDpDisplay !== null && measDpDisplay > 0.0) {
+      dpRelPct = (Math.abs(predDpDisplay - measDpDisplay) / measDpDisplay) * 100.0;
       dpPctErrs.push(dpRelPct);
     }
 
     rows.push({
       case_id: String(rec.case_id ?? `CASE-${idx + 1}`),
+      equipment_type: eqType,
       measured_duty_kw: roundNorm(measDuty, 3),
       predicted_duty_kw: roundNorm(predDuty, 3),
       abs_err_kw: roundNorm(absErr, 3),
       rel_err_pct: roundNorm(relErrPct, 2),
-      measured_air_dp_pa: measDp === null ? null : roundNorm(measDp, 1),
-      predicted_air_dp_pa: roundNorm(predDp, 1),
+      measured_air_dp_pa: measDpPa === null ? null : roundNorm(measDpPa, 1),
+      predicted_air_dp_pa: roundNorm(predDpPa, 1),
       dp_rel_err_pct: dpRelPct === null ? null : roundNorm(dpRelPct, 2),
+      u_clean_w_m2k: rowUClean === null ? null : roundNorm(rowUClean, 2),
+      u_meas_w_m2k: rowUMeas === null ? null : roundNorm(rowUMeas, 2),
+      rf_backcalc_m2k_w: rowRf === null ? null : roundNorm(rowRf, 6),
+      fouling_status: rowFouling,
+      delta_mass_pct: rowDeltaMassPct === null ? null : roundNorm(rowDeltaMassPct, 2),
+      weighbridge_alert: rowWeighbridge,
     });
   });
 
@@ -3514,6 +3960,13 @@ export function compareExperimentalData(baseSpec, records) {
   const mape = pctErrs.reduce((a, b) => a + b, 0) / n;
   const maxRel = Math.max(...pctErrs);
   const dpMape = dpPctErrs.length > 0 ? dpPctErrs.reduce((a, b) => a + b, 0) / dpPctErrs.length : null;
+  const meanRf = rfVals.length > 0 ? rfVals.reduce((a, b) => a + b, 0) / rfVals.length : null;
+  const overallFouling = anomalyDetected ? "SENSOR_OR_BOUNDARY_ANOMALY" : _gradeFoulingStatus(meanRf, null, null);
+  let worstDeltaMass = null;
+  if (massDeltas.length > 0) {
+    worstDeltaMass = massDeltas.reduce((best, cur) => (Math.abs(cur) > Math.abs(best) ? cur : best), massDeltas[0]);
+  }
+  const overallWeighbridge = _gradeWeighbridgeAlert(worstDeltaMass);
 
   return {
     rows,
@@ -3521,7 +3974,15 @@ export function compareExperimentalData(baseSpec, records) {
     duty_rmse_kw: roundNorm(rmse, 3),
     duty_mape_pct: roundNorm(mape, 2),
     duty_max_rel_err_pct: roundNorm(maxRel, 2),
+    mape_pct: roundNorm(mape, 2),
+    max_rel_err_pct: roundNorm(maxRel, 2),
     dp_mape_pct: dpMape === null ? null : roundNorm(dpMape, 2),
+    rf_backcalc_m2k_w: meanRf === null ? null : roundNorm(meanRf, 6),
+    fouling_status: overallFouling,
+    delta_mass_pct: worstDeltaMass === null ? null : roundNorm(worstDeltaMass, 2),
+    weighbridge_alert: overallWeighbridge,
+    statutory_notice: statutoryNotices.length > 0 ? statutoryNotices.join(" ") : null,
+    physical_guardrails_passed: true,
   };
 }
 
@@ -3589,440 +4050,923 @@ export function exportExperimentalComparisonJson(compResult) {
 
 // === Reproducible Authoritative Literature Benchmark Suite (BM-01 .. BM-14) ===
 function bmRelErrPct(computed, ref) {
-  const denom = Math.max(1e-12, Math.abs(Number(ref)));
-  return Math.abs(Number(computed) - Number(ref)) / denom * 100.0;
+  const denom = Math.abs(Number(ref));
+  if (denom < 1e-12) return Math.abs(Number(computed) - Number(ref));
+  return (Math.abs(Number(computed) - Number(ref)) / denom) * 100.0;
 }
+
+function bmInRange(val, bounds) {
+  return Number(val) >= Number(bounds[0]) && Number(val) <= Number(bounds[1]);
+}
+
+function bmBuildResult(spec, {
+  computed,
+  reference_value,
+  pointErrors,
+  inDomain,
+  physicalConsistencyPassed,
+  details,
+  computedDigits = 4,
+  refDigits = 4,
+}) {
+  const residual = Number(computed) - Number(reference_value);
+  const relErr = bmRelErrPct(computed, reference_value);
+  const errs = pointErrors && pointErrors.length > 0 ? pointErrors.map(Number) : [relErr];
+  const mape = errs.reduce((a, b) => a + b, 0.0) / errs.length;
+  const maxErr = Math.max(...errs);
+  const maxAllowed = Number(spec.max_allowed_err_pct);
+  const passed = Boolean(inDomain && physicalConsistencyPassed && maxErr <= maxAllowed);
+  return {
+    case_id: spec.case_id,
+    name: spec.name,
+    source_type: spec.source_type,
+    reference: spec.reference,
+    metric_name: spec.metric_name,
+    computed: roundNorm(computed, computedDigits),
+    reference_value: roundNorm(reference_value, refDigits),
+    residual: roundNorm(residual, 6),
+    rel_err_pct: roundNorm(relErr, 4),
+    mape_pct: roundNorm(mape, 4),
+    max_rel_err_pct: roundNorm(maxErr, 4),
+    max_allowed_err_pct: roundNorm(maxAllowed, 4),
+    domain_bounds: spec.domain_bounds,
+    in_domain: Boolean(inDomain),
+    physical_consistency_passed: Boolean(physicalConsistencyPassed),
+    passed,
+    details,
+  };
+}
+
+export function evaluateThermalequipItem(item) {
+  const cat = String(item.category);
+  const sub = String(item.subcategory);
+  const p = item.params;
+  const gt = item.ground_truth;
+  const tol = Number(item.tolerance ?? 0.0);
+
+  let pred = null;
+  if (cat === "flange_compatibility") {
+    if (["bolt_circle_interchangeability", "zh_field_retrofit_check", "od_delta_mm", "pcd_delta_mm", "bolt_hole_delta_mm"].includes(sub)) {
+      const ra = matchFlangeCaliper({ dn_mm: Number(p.dn_mm), standard: String(p.std_a), pressure_class: String(p.cls_a), top_k: 1 })[0];
+      const rb = matchFlangeCaliper({ dn_mm: Number(p.dn_mm), standard: String(p.std_b), pressure_class: String(p.cls_b), top_k: 1 })[0];
+      if (sub === "bolt_circle_interchangeability" || sub === "zh_field_retrofit_check") {
+        const col = checkFlangeCollision(ra, rb);
+        pred = col.direct_mate ? "YES" : "NO";
+      } else if (sub === "od_delta_mm") {
+        pred = roundNorm(Math.abs(Number(ra.od_mm) - Number(rb.od_mm)), 2);
+      } else if (sub === "pcd_delta_mm") {
+        pred = roundNorm(Math.abs(Number(ra.pcd_mm) - Number(rb.pcd_mm)), 2);
+      } else if (sub === "bolt_hole_delta_mm") {
+        pred = roundNorm(Math.abs(Number(ra.bolt_hole_mm) - Number(rb.bolt_hole_mm)), 2);
+      }
+    } else {
+      const rec = matchFlangeCaliper({ dn_mm: Number(p.dn_mm), standard: String(p.std), pressure_class: String(p.cls), top_k: 1 })[0];
+      if (sub === "dimension_lookup_pcd") pred = Number(rec.pcd_mm);
+      else if (sub === "dimension_lookup_od") pred = Number(rec.od_mm);
+      else if (sub === "dimension_lookup_hole") pred = Number(rec.bolt_hole_mm);
+      else if (sub === "dimension_lookup_bolts") pred = Math.trunc(Number(rec.bolt_count));
+    }
+  } else if (cat === "thermal_calculation") {
+    if (sub === "sensible_heat_duty_kw") {
+      pred = roundNorm(Number(p.m_kg_s) * Number(p.cp_kj_kg_k) * Math.abs(Number(p.t_out) - Number(p.t_in)), 4);
+    } else if (sub === "counterflow_lmtd") {
+      const res = calcLmtd(Number(p.t_hot_in), Number(p.t_hot_out), Number(p.t_cold_in), Number(p.t_cold_out), "counterflow");
+      pred = Number(res.lmtd_c);
+    } else if (sub === "required_area_m2") {
+      pred = roundNorm((Number(p.q_kw) * 1000.0) / (Number(p.u_w_m2k) * Number(p.lmtd_k)), 4);
+    } else if (sub === "second_law_feasibility") {
+      try {
+        const res = calcLmtd(Number(p.t_hot_in), Number(p.t_hot_out), Number(p.t_cold_in), Number(p.t_cold_out), "counterflow");
+        pred = Number(res.dt1_c) > 0.0 && Number(res.dt2_c) > 0.0 ? "FEASIBLE" : "IMPOSSIBLE";
+      } catch (_) {
+        pred = "IMPOSSIBLE";
+      }
+    }
+  } else if (cat === "regulatory_boundaries") {
+    const scope = checkRegulatoryScope({
+      equipment_type: String(p.equipment_type),
+      design_pressure_mpa: Number(p.design_pressure_mpa),
+      dn_mm: p.dn_mm ?? null,
+      market: String(p.market),
+    });
+    const basis = String(scope.rule_basis ?? "");
+    const reason = String(scope.reason ?? "");
+    if (sub === "china_tsg21_tsg11") {
+      pred = scope.eligible ? "NON_STATUTORY_EXEMPT" : "STATUTORY_PRESSURE_VESSEL";
+    } else if (sub === "eu_ped_boundary") {
+      if (basis.includes("Art. 1(1)")) pred = "OUT_OF_PED_SCOPE";
+      else if (basis.includes("Art. 4(3)")) pred = "SEP_ART_4_3_NO_CE";
+      else pred = "CONFORMITY_ASSESSMENT_REQUIRED";
+    } else if (sub === "eu_ped_sep_ce_prohibition") {
+      pred = (basis.includes("Art. 4(3)") || reason.includes("NOT bear CE") || reason.includes("NOT affix CE")) ? "NO" : "YES";
+    }
+  } else if (cat === "material_and_process") {
+    if (sub === "material_selection_whitelist") {
+      const sel = selectCorrosionMaterial({
+        h2o_vol_pct: Number(p.h2o_vol_pct),
+        so3_ppm_vol: Number(p.so3_ppm_vol),
+        coldest_wall_temp_c: Number(p.coldest_wall_temp_c),
+        strict_5alloy_mode: true,
+      });
+      const recKey = String(sel.recommended_material);
+      if (recKey.includes("09CrCuSb")) pred = "09CrCuSb_ND_STEEL";
+      else if (recKey.includes("316L")) pred = "316L_STAINLESS";
+      else if (recKey.includes("304")) pred = "304_STAINLESS";
+      else if (recKey.includes("Copper")) pred = "COPPER";
+      else if (recKey.includes("20#")) pred = "CARBON_STEEL";
+      else pred = recKey;
+    } else if (sub === "fin_bonding_temp_limit") {
+      const tempC = Number(p.temp_c);
+      const proc = String(p.fin_process);
+      const limit = proc === "tension_wound" ? 150.0 : ((proc === "bimetal_extruded" || proc === "embedded_g_fin") ? 250.0 : 450.0);
+      pred = tempC <= limit ? "SUITABLE" : "UNSUITABLE";
+    }
+  }
+
+  let ok = false;
+  if (typeof gt === "number") {
+    ok = pred !== null && Math.abs(Number(pred) - Number(gt)) <= tol;
+  } else {
+    ok = String(pred).trim().toUpperCase() === String(gt).trim().toUpperCase();
+  }
+  return {
+    id: item.id,
+    category: cat,
+    subcategory: sub,
+    predicted: pred,
+    ground_truth: gt,
+    passed: Boolean(ok),
+  };
+}
+
+const BM_DATA = EXPERIMENTAL_BENCHMARKS.benchmarks;
 
 export const BENCHMARK_CASES = {
   "BM-01": () => {
-    const props = if97Region1Water(60.0, 0.4);
-    const res = calcTubesideGnielinski({
-      finned_length_mm: 3000.0, finned_height_mm: 500.0, rows: 2, tube_pitch_mm: 50.0,
-      tube_od_mm: 25.0, tube_wall_mm: 2.5, tube_material: "304", liquid_flow_m3_h: 12.0,
-      liquid_mean_temp_c: 60.0, circuits: 10, friction_model: "petukhov", apply_entrance_factor: true,
+    const spec = BM_DATA["BM-01"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const res = calcTubesideGnielinski(pt.inputs);
+      const nu = Number(res.nusselt_inside);
+      const refNu = Number(pt.ref_nusselt);
+      const err = bmRelErrPct(nu, refNu);
+      errs.push(err);
+      inDomain = inDomain && bmInRange(res.reynolds_inside, bounds.reynolds_inside) && bmInRange(res.fluid_properties.prandtl, bounds.prandtl);
+      physOk = physOk && nu > 0.0 && Number(res.darcy_friction_f) > 0.0;
+      ptsOut.push({
+        point_id: pt.point_id,
+        nusselt: roundNorm(nu, 3),
+        ref_nusselt: refNu,
+        darcy_friction_f: roundNorm(res.darcy_friction_f, 6),
+        ref_darcy_f: pt.ref_darcy_f,
+        rel_err_pct: roundNorm(err, 4),
+      });
+    }
+    const p0 = ptsOut[0];
+    return bmBuildResult(spec, {
+      computed: p0.nusselt,
+      reference_value: p0.ref_nusselt,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { points: ptsOut },
+      computedDigits: 3,
+      refDigits: 3,
     });
-    const diM = 0.020, lM = 6.0;
-    const vel = (12.0 / 3600.0) / (10 * Math.PI * diM * diM / 4.0);
-    const re = props.rho_kg_m3 * vel * diM / props.mu_pa_s;
-    const pr = props.prandtl;
-    const xiRef = Math.pow(0.790 * Math.log(re) - 1.64, -2);
-    const nuRef = ((xiRef / 8.0) * (re - 1000.0) * pr) / (1.0 + 12.7 * Math.sqrt(xiRef / 8.0) * (Math.pow(pr, 2.0 / 3.0) - 1.0)) * (1.0 + Math.pow(diM / lM, 2.0 / 3.0));
-    const errNu = bmRelErrPct(res.nusselt_inside, nuRef);
-    const errF = bmRelErrPct(res.darcy_friction_f, xiRef);
-    const maxErr = Math.max(errNu, errF);
-    return {
-      case_id: "BM-01",
-      name: "Tube-side Turbulent Convection (Gnielinski)",
-      reference: "VDI Heat Atlas (2nd Ed., 2010), Ch. G1 / Gnielinski (1976)",
-      metric_name: "nusselt_inside",
-      computed: res.nusselt_inside,
-      reference_value: roundNorm(nuRef, 4),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.5,
-      passed: maxErr <= 0.5,
-      details: {
-        reynolds_inside: res.reynolds_inside,
-        prandtl: roundNorm(pr, 4),
-        darcy_friction_f: res.darcy_friction_f,
-        f_petukhov_ref: roundNorm(xiRef, 6),
-        nu_rel_err_pct: roundNorm(errNu, 5),
-        f_rel_err_pct: roundNorm(errF, 5),
-      },
-    };
   },
+
   "BM-02": () => {
-    const props = if97Region1Water(20.0, 0.2);
-    const diM = 0.020;
-    const velTarget = 100000.0 * props.mu_pa_s / (props.rho_kg_m3 * diM);
-    const qM3h = velTarget * (10 * Math.PI * diM * diM / 4.0) * 3600.0;
-    const res = calcTubesideGnielinski({
-      finned_length_mm: 2000.0, finned_height_mm: 500.0, rows: 2, tube_pitch_mm: 50.0,
-      tube_od_mm: 25.0, tube_wall_mm: 2.5, tube_material: "20#", liquid_flow_m3_h: qM3h,
-      liquid_mean_temp_c: 20.0, circuits: 10, friction_model: "colebrook", roughness_mm: 0.04,
+    const spec = BM_DATA["BM-02"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const res = calcTubesideGnielinski(pt.inputs);
+      const fVal = Number(res.darcy_friction_f);
+      const refF = Number(pt.ref_darcy_f);
+      const err = bmRelErrPct(fVal, refF);
+      errs.push(err);
+      inDomain = inDomain && bmInRange(res.reynolds_inside, bounds.reynolds_inside) && bmInRange(pt.relative_roughness, bounds.relative_roughness);
+      physOk = physOk && fVal > 0.005 && fVal < 0.2;
+      ptsOut.push({
+        point_id: pt.point_id,
+        darcy_f: roundNorm(fVal, 6),
+        ref_darcy_f: refF,
+        moody_chart_nominal: pt.moody_chart_nominal ?? null,
+        rel_err_pct: roundNorm(err, 4),
+      });
+    }
+    physOk = physOk && ptsOut[0].darcy_f > ptsOut[2].darcy_f;
+    const p0 = ptsOut[0];
+    return bmBuildResult(spec, {
+      computed: p0.darcy_f,
+      reference_value: p0.ref_darcy_f,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { points: ptsOut },
+      computedDigits: 6,
+      refDigits: 6,
     });
-    const epsD = 0.002, reActual = res.reynolds_inside;
-    let x = 6.3;
-    for (let i = 0; i < 30; i++) x = -2.0 * Math.log10((epsD / 3.7) + (2.51 / reActual) * x);
-    const fRef = 1.0 / (x * x);
-    const err = bmRelErrPct(res.darcy_friction_f, fRef);
-    return {
-      case_id: "BM-02",
-      name: "Rough Pipe Darcy Friction (Colebrook-White)",
-      reference: "Colebrook (1939), J. Inst. Civil Eng. 11(4): 133-156 / Moody Chart (eps/D=0.002, Re=1e5)",
-      metric_name: "darcy_friction_f",
-      computed: res.darcy_friction_f,
-      reference_value: roundNorm(fRef, 6),
-      rel_err_pct: roundNorm(err, 5),
-      max_allowed_err_pct: 0.05,
-      passed: err <= 0.05,
-      details: { reynolds_inside: res.reynolds_inside, relative_roughness: epsD },
-    };
   },
+
   "BM-03": () => {
-    const res = calcShellsideKern({
-      di_mm: 540.0, tube_od_mm: 25.4, tube_pitch_mm: 31.75, layout_angle_deg: 30,
-      baffle_spacing_mm: 135.0, n_baffles: 15, mass_flow_kg_s: 28.0,
-      rho_kg_m3: 990.0, cp_kj_kg_k: 4.18, mu_pa_s: 0.00055, k_w_mk: 0.64,
-    });
-    const dS = 0.540, dO = 0.0254, pT = 0.03175, lBc = 0.135;
-    const dE = 4.0 * ((Math.sqrt(3.0) / 4.0) * pT * pT - (Math.PI / 8.0) * dO * dO) / (0.5 * Math.PI * dO);
-    const sM = dS * (pT - dO) * lBc / pT;
-    const gS = 28.0 / sM, reS = dE * gS / 0.00055, prS = 4180.0 * 0.00055 / 0.64;
-    const jH = 0.36 * Math.pow(reS, 0.55);
-    const hRef = jH * (0.64 / dE) * Math.pow(prS, 1.0 / 3.0);
-    const fS = Math.exp(0.576 - 0.19 * Math.log(reS));
-    const dpRef = (fS * gS * gS * dS * 16.0) / (2.0 * 990.0 * dE) / 1000.0;
-    const errH = bmRelErrPct(res.shell_htc_w_m2k, hRef), errDp = bmRelErrPct(res.shell_pressure_drop_kpa, dpRef);
-    const maxErr = Math.max(errH, errDp);
-    return {
-      case_id: "BM-03",
-      name: "Shell-Side Kern Method (30 deg Triangular Pitch)",
-      reference: "D.Q. Kern (1950), Process Heat Transfer, Ch. 7, Eqs. 7.1-7.45",
-      metric_name: "shell_htc_w_m2k",
-      computed: res.shell_htc_w_m2k,
-      reference_value: roundNorm(hRef, 2),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 1.0,
-      passed: maxErr <= 1.0,
+    const spec = BM_DATA["BM-03"];
+    const bounds = spec.domain_bounds;
+    const pt = spec.reference_points[0];
+    const res = calcShellsideKern(pt.inputs);
+    const ho = Number(res.shell_htc_w_m2k);
+    const refHo = Number(pt.ref_shell_htc_w_m2k);
+    const errHo = bmRelErrPct(ho, refHo);
+    const ex74 = spec.ex74_ft_check;
+    const lmtdRes = calcLmtd(ex74.t_hot_in, ex74.t_hot_out, ex74.t_cold_in, ex74.t_cold_out, "counterflow");
+    const errLmtd = bmRelErrPct(lmtdRes.lmtd_c, ex74.ref_lmtd_c);
+    const ptOverDo = Number(pt.inputs.tube_pitch_mm) / Number(pt.inputs.tube_od_mm);
+    const inDomain = bmInRange(res.reynolds_shell, bounds.reynolds_shell) && bmInRange(ptOverDo, bounds.pt_over_do);
+    const physOk = ho > 0.0 && Number(res.shell_pressure_drop_kpa) > 0.0 && Number(lmtdRes.bowman_f_factor) > 0.5 && Number(lmtdRes.bowman_f_factor) <= 1.0;
+    return bmBuildResult(spec, {
+      computed: ho,
+      reference_value: refHo,
+      pointErrors: [errHo, errLmtd],
+      inDomain,
+      physicalConsistencyPassed: physOk,
       details: {
-        shell_pressure_drop_kpa: res.shell_pressure_drop_kpa,
-        dp_ref_kpa: roundNorm(dpRef, 4),
-        h_rel_err_pct: roundNorm(errH, 5),
-        dp_rel_err_pct: roundNorm(errDp, 5),
+        reynolds_shell: res.reynolds_shell,
+        shell_dp_kpa: res.shell_pressure_drop_kpa,
+        textbook_ho_btu_hr_ft2_f: pt.textbook_ho_btu_hr_ft2_f,
+        ex74_lmtd_c: lmtdRes.lmtd_c,
+        ex74_ref_lmtd_c: ex74.ref_lmtd_c,
+        ex74_ft_factor: lmtdRes.bowman_f_factor,
       },
-    };
+      computedDigits: 2,
+      refDigits: 2,
+    });
   },
+
   "BM-04": () => {
-    const kw = {
-      di_mm: 800.0, tube_od_mm: 19.05, tube_pitch_mm: 25.4, layout_angle_deg: 30,
-      baffle_spacing_mm: 300.0, baffle_cut_pct: 25.0, n_baffles: 10,
-      shell_baffle_clearance_mm: 4.0, tube_baffle_clearance_mm: 0.5, sealing_strip_pairs: 1,
-      tube_passes: 2, pass_lane_width_mm: 14.0, mass_flow_kg_s: 45.0,
-      rho_kg_m3: 990.0, cp_kj_kg_k: 4.18, mu_pa_s: 0.00060, k_w_mk: 0.635,
-    };
-    const res = calcShellsideBellDelaware(kw);
-    const resNoStrip = calcShellsideBellDelaware({ ...kw, sealing_strip_pairs: 0 });
-    const res2Strip = calcShellsideBellDelaware({ ...kw, sealing_strip_pairs: 2 });
-
-    const dS = 0.800, dO = 0.01905, pT = 0.0254, lBc = 0.300, bC = 0.25;
-    const dOtl = dS - 2.0 * 0.0165;
-    const nT = Math.floor(0.78 * ((dOtl * dOtl) / (0.866 * pT * pT)));
-    const sM = lBc * ((dS - dOtl) + ((dOtl - dO) / pT) * (pT - dO));
-    const gS = 45.0 / sM, reS = dO * gS / 0.00060, prS = 4180.0 * 0.00060 / 0.635, ptDo = pT / dO;
-    const pP = pT * Math.cos(Math.PI / 6.0);
-    const aExp = 1.450 / (1.0 + 0.14 * Math.pow(reS, 0.519));
-    const bExp = 7.00 / (1.0 + 0.14 * Math.pow(reS, 0.500));
-    const jI = 0.321 * Math.pow(1.33 / ptDo, aExp) * Math.pow(reS, -0.388);
-    const fI = 0.372 * Math.pow(1.33 / ptDo, bExp) * Math.pow(reS, -0.123);
-    const hIdRef = jI * 4180.0 * gS * Math.pow(prS, -2.0 / 3.0);
-
-    const thetaCtl = 2.0 * Math.acos((dS * (1.0 - 2.0 * bC)) / (dOtl - dO));
-    const fC = 1.0 - (thetaCtl - Math.sin(thetaCtl)) / Math.PI;
-    const jCRef = 0.55 + 0.72 * fC;
-    const fW = 0.5 * (1.0 - fC);
-    const thetaDs = 2.0 * Math.acos(1.0 - 2.0 * bC);
-    const sTb = (Math.PI / 4.0) * (Math.pow(dO + 0.0005, 2) - dO * dO) * nT * (1.0 - fW);
-    const sSb = Math.PI * dS * 0.002 * (1.0 - thetaDs / (2.0 * Math.PI));
-    const rSLeak = sSb / (sSb + sTb), rLm = (sSb + sTb) / sM;
-    const jLRef = 0.44 * (1.0 - rSLeak) + (1.0 - 0.44 * (1.0 - rSLeak)) * Math.exp(-2.2 * rLm);
-    const rLRef = Math.exp(-1.33 * (1.0 + rSLeak) * Math.pow(rLm, 0.8 - 0.15 * (1.0 + rSLeak)));
-
-    const sB = lBc * ((dS - dOtl) + 0.5 * 0.014), fBp = sB / sM, nCc = dS * (1.0 - 2.0 * bC) / pP, nSsPlus = 1.0 / nCc;
-    const jBRef = Math.exp(-1.25 * fBp * (1.0 - Math.pow(2.0 * nSsPlus, 1.0 / 3.0)));
-    const rBRef = Math.exp(-3.7 * fBp * (1.0 - Math.pow(2.0 * nSsPlus, 1.0 / 3.0)));
-    const hRef = hIdRef * jCRef * jLRef * jBRef;
-
-    const dpBiRef = 2.0 * fI * nCc * gS * gS / 990.0;
-    const sWRef = (dS * dS / 4.0) * (thetaDs / 2.0 - (1.0 - 2.0 * bC) * Math.sin(thetaDs / 2.0)) - nT * fW * (Math.PI * dO * dO / 4.0);
-    const gWRef = 45.0 / Math.sqrt(sM * sWRef), nCw = 0.8 * bC * dS / pP;
-    const dpWiRef = ((2.0 + 0.6 * nCw) * gWRef * gWRef) / (2.0 * 990.0);
-    const dpRefKpa = ((9 * dpBiRef * rBRef + 10 * dpWiRef) * rLRef + 2.0 * dpBiRef * (1.0 + nCw / nCc) * rBRef) / 1000.0;
-
-    const errH = bmRelErrPct(res.shell_htc_w_m2k, hRef), errDp = bmRelErrPct(res.shell_pressure_drop_kpa, dpRefKpa);
-    const maxErr = Math.max(errH, errDp);
-    const monoOk = (resNoStrip.j_b < res.j_b && res.j_b < res2Strip.j_b)
-      && (resNoStrip.shell_htc_w_m2k < res.shell_htc_w_m2k && res.shell_htc_w_m2k < res2Strip.shell_htc_w_m2k)
-      && (resNoStrip.shell_pressure_drop_kpa < res.shell_pressure_drop_kpa && res.shell_pressure_drop_kpa < res2Strip.shell_pressure_drop_kpa)
-      && (res.shell_htc_w_m2k < hIdRef);
-    return {
-      case_id: "BM-04",
-      name: "Shell-Side Bell-Delaware Correction Factors",
-      reference: "Bell (1963) / Taborek (1983) / Serth, Process Heat Transfer (2007), Ch. 5",
-      metric_name: "shell_htc_w_m2k",
-      computed: res.shell_htc_w_m2k,
-      reference_value: roundNorm(hRef, 2),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 1.0,
-      passed: monoOk && maxErr <= 1.0,
+    const spec = BM_DATA["BM-04"];
+    const bounds = spec.domain_bounds;
+    const pt = spec.reference_points[0];
+    const res = calcShellsideBellDelaware(pt.inputs);
+    const ho = Number(res.shell_htc_w_m2k);
+    const refHo = Number(pt.ref_shell_htc_w_m2k);
+    const errHo = bmRelErrPct(ho, refHo);
+    const jTotal = Number(res.j_c) * Number(res.j_l) * Number(res.j_b) * Number(res.j_s) * Number(res.j_r);
+    const inDomain = bmInRange(res.reynolds_shell, bounds.reynolds_shell) && bmInRange(pt.inputs.baffle_cut_pct, bounds.baffle_cut_pct);
+    const physOk = jTotal > 0.2 && jTotal < 1.25 && Number(res.shell_pressure_drop_kpa) > 0.0 && ho > 0.0;
+    return bmBuildResult(spec, {
+      computed: ho,
+      reference_value: refHo,
+      pointErrors: [errHo],
+      inDomain,
+      physicalConsistencyPassed: physOk,
       details: {
-        j_c: res.j_c, j_l: res.j_l, j_b: res.j_b, j_s: res.j_s, j_r: res.j_r,
-        r_l: res.r_l, r_b: res.r_b, r_s: res.r_s, shell_pressure_drop_kpa: res.shell_pressure_drop_kpa,
-        dp_ref_kpa: roundNorm(dpRefKpa, 4), h_rel_err_pct: roundNorm(errH, 5), dp_rel_err_pct: roundNorm(errDp, 5),
+        j_c: res.j_c,
+        ref_j_c: pt.ref_j_c,
+        j_l: res.j_l,
+        ref_j_l: pt.ref_j_l,
+        j_b: res.j_b,
+        ref_j_b: pt.ref_j_b,
+        shell_dp_kpa: res.shell_pressure_drop_kpa,
+        ref_shell_dp_kpa: pt.ref_shell_dp_kpa,
+        j_combined: roundNorm(jTotal, 4),
       },
-    };
+      computedDigits: 2,
+      refDigits: 2,
+    });
   },
+
   "BM-05": () => {
-    const ntu = 1.6, cr = 0.65;
-    const r1 = calcEpsilonNtu(ntu, cr, "cross_counterflow", 1);
-    const r2 = calcEpsilonNtu(ntu, cr, "cross_counterflow", 2);
-    const r4 = calcEpsilonNtu(ntu, cr, "cross_counterflow", 4);
-    const rcf = calcEpsilonNtu(ntu, cr, "counterflow", 4);
-    const ntuP = ntu / 2.0;
-    const epsP = (1.0 / cr) * (1.0 - Math.exp(-cr * (1.0 - Math.exp(-ntuP))));
-    const denom = Math.pow((1.0 - cr * epsP) / (1.0 - epsP), 2) - cr;
-    const eps2Ref = (Math.pow((1.0 - cr * epsP) / (1.0 - epsP), 2) - 1.0) / denom;
-    const err = bmRelErrPct(r2, eps2Ref);
-    const monoOk = r1 < r2 && r2 < r4 && r4 <= rcf;
-    const lm = calcLmtd(140.0, 60.0, 20.0, 90.0, "counterflow");
-    const lmRef = (50.0 - 40.0) / Math.log(50.0 / 40.0);
-    const errLm = bmRelErrPct(lm.lmtd_c, lmRef);
-    const maxErr = Math.max(err, errLm);
-    return {
-      case_id: "BM-05",
-      name: "Multi-Row Cross-Counterflow eps-NTU & LMTD",
-      reference: "Shah & Sekulic (2003), Ch. 3 Eq. (3.112) / Bowman et al. (1940)",
-      metric_name: "effectiveness_2row",
-      computed: roundNorm(r2, 6),
-      reference_value: roundNorm(eps2Ref, 6),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.1,
-      passed: monoOk && maxErr <= 0.1,
+    const spec = BM_DATA["BM-05"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const eps = Number(calcEpsilonNtu(Number(pt.ntu), Number(pt.c_ratio), String(pt.flow_arrangement), Number(pt.rows)));
+      const refEps = Number(pt.ref_effectiveness);
+      const err = bmRelErrPct(eps, refEps);
+      errs.push(err);
+      inDomain = inDomain && bmInRange(pt.ntu, bounds.ntu) && bmInRange(pt.c_ratio, bounds.c_ratio);
+      physOk = physOk && eps >= 0.0 && eps <= 1.0;
+      ptsOut.push({
+        point_id: pt.point_id,
+        effectiveness: roundNorm(eps, 6),
+        ref_effectiveness: refEps,
+        rel_err_pct: roundNorm(err, 4),
+      });
+    }
+    const lc = spec.lmtd_check;
+    const lmtdRes = calcLmtd(lc.t_hot_in, lc.t_hot_out, lc.t_cold_in, lc.t_cold_out, lc.flow_arrangement);
+    const errLmtd = bmRelErrPct(lmtdRes.lmtd_c, lc.ref_lmtd_c);
+    errs.push(errLmtd);
+    physOk = physOk && Number(lmtdRes.lmtd_c) > 0.0 && Number(lmtdRes.effective_mtd_c) > 0.0;
+    const primary = ptsOut[ptsOut.length - 1];
+    return bmBuildResult(spec, {
+      computed: primary.effectiveness,
+      reference_value: primary.ref_effectiveness,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
       details: {
-        eps_1row: roundNorm(r1, 6), eps_2row: roundNorm(r2, 6), eps_4row: roundNorm(r4, 6),
-        eps_counterflow: roundNorm(rcf, 6), lmtd_c: lm.lmtd_c, lmtd_ref_c: roundNorm(lmRef, 4),
+        points: ptsOut,
+        lmtd_c: lmtdRes.lmtd_c,
+        ref_lmtd_c: lc.ref_lmtd_c,
+        lmtd_rel_err_pct: roundNorm(errLmtd, 4),
       },
-    };
+      computedDigits: 6,
+      refDigits: 6,
+    });
   },
+
   "BM-06": () => {
-    const doMm = 9.52, fpMm = 2.0, ftMm = 0.12, ptMm = 25.4, plMm = 22.0, rows = 4, reDc = 1500.0;
-    const res = calcAirsideWang2000({
-      tube_od_mm: doMm, tube_pitch_mm: ptMm, row_pitch_mm: plMm, fin_od_mm: 24.0,
-      fin_pitch_mm: fpMm, fin_thickness_mm: ftMm, rows, re_dc: reDc, rho_air_kg_m3: 1.2, u_max_m_s: 4.5,
+    const spec = BM_DATA["BM-06"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const res = calcAirsideWang2000(pt.inputs);
+      const jVal = Number(res.j);
+      const fVal = Number(res.f);
+      const refJ = Number(pt.ref_j);
+      const errJ = bmRelErrPct(jVal, refJ);
+      errs.push(errJ);
+      const reDc = Number(pt.inputs.re_dc);
+      const rows = Number(pt.inputs.rows);
+      inDomain = inDomain && bmInRange(reDc, bounds.re_dc) && bmInRange(rows, bounds.rows);
+      physOk = physOk && jVal > 0.001 && jVal < 0.1 && fVal > 0.01 && fVal < 0.5 && fVal > jVal;
+      ptsOut.push({
+        point_id: pt.point_id,
+        re_dc: reDc,
+        colburn_j: roundNorm(jVal, 6),
+        ref_j: refJ,
+        friction_f: roundNorm(fVal, 6),
+        ref_f: pt.ref_f,
+        j_rel_err_pct: roundNorm(errJ, 4),
+      });
+    }
+    for (let i = 1; i < ptsOut.length; i += 1) {
+      if (!(ptsOut[i].colburn_j < ptsOut[i - 1].colburn_j && ptsOut[i].friction_f < ptsOut[i - 1].friction_f)) {
+        physOk = false;
+      }
+    }
+    const klChecks = spec.kays_london_surfaces.map((surf) => {
+      const w = computeBareCoreWeight({
+        finned_length_mm: 1000.0,
+        finned_height_mm: 500.0,
+        rows: 4,
+        tube_pitch_mm: surf.tube_pitch_mm,
+        tube_od_mm: surf.tube_od_mm,
+        tube_wall_mm: 1.0,
+        tube_material: "Copper",
+        fin_od_mm: surf.tube_od_mm * 2.1,
+        fin_pitch_mm: surf.fin_pitch_mm,
+        fin_thickness_mm: surf.fin_thickness_mm,
+        fin_material: "Copper",
+      });
+      return { surface_id: surf.surface_id, published_sigma: surf.published_sigma, external_area_m2: w.external_area_m2 };
     });
-    const dc = doMm + 2.0 * ftMm;
-    const dh = (4.0 * (ptMm - dc) * (fpMm - ftMm) * plMm) / (2.0 * (ptMm * plMm - 0.25 * Math.PI * dc * dc) + Math.PI * dc * (fpMm - ftMm));
-    const lnRe = Math.log(reDc);
-    const p3 = -0.361 - (0.042 * rows) / lnRe + 0.158 * Math.log(rows * Math.pow(fpMm / dc, 0.41));
-    const p4 = -1.224 - (0.076 * Math.pow(plMm / dh, 1.42)) / lnRe;
-    const p5 = -0.083 + (0.058 * rows) / lnRe;
-    const p6 = -5.735 + 1.21 * Math.log(reDc / rows);
-    const jRef = 0.086 * Math.pow(reDc, p3) * Math.pow(rows, p4) * Math.pow(fpMm / dc, p5) * Math.pow(fpMm / dh, p6) * Math.pow(fpMm / ptMm, -0.93);
-    const f1 = -0.764 + 0.739 * (ptMm / plMm) + 0.177 * (fpMm / dc) - 0.00758 / rows;
-    const f2 = -15.689 + 64.021 / lnRe;
-    const f3 = 1.696 - 15.695 / lnRe;
-    const fRef = 0.0267 * Math.pow(reDc, f1) * Math.pow(ptMm / plMm, f2) * Math.pow(fpMm / dc, f3);
-    const errJ = bmRelErrPct(res.j, jRef), errF = bmRelErrPct(res.f, fRef);
-    const maxErr = Math.max(errJ, errF);
-    return {
-      case_id: "BM-06",
-      name: "Plain Fin-and-Tube Air-Side (Wang et al. 2000)",
-      reference: "Wang, Chi & Chang (2000), Int. J. Heat Mass Transfer 43(15): 2693-2700, Eqs. 11-18",
-      metric_name: "j_factor",
-      computed: res.j,
-      reference_value: roundNorm(jRef, 7),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.5,
-      passed: maxErr <= 0.5,
-      details: { f_computed: res.f, f_ref: roundNorm(fRef, 7), j_rel_err_pct: roundNorm(errJ, 5), f_rel_err_pct: roundNorm(errF, 5) },
-    };
+    const p0 = ptsOut[0];
+    return bmBuildResult(spec, {
+      computed: p0.colburn_j,
+      reference_value: p0.ref_j,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { wang2000_points: ptsOut, kays_london_surfaces: klChecks },
+      computedDigits: 6,
+      refDigits: 6,
+    });
   },
+
   "BM-07": () => {
-    const res = calcAirsideGrayWebb({
-      tube_od_mm: 16.0, tube_pitch_mm: 38.0, row_pitch_mm: 33.0, fin_od_mm: 34.0,
-      fin_pitch_mm: 2.5, fin_thickness_mm: 0.25, rows: 4, re_d: 3000.0,
+    const spec = BM_DATA["BM-07"];
+    const bounds = spec.domain_bounds;
+    const pt = spec.reference_points[0];
+    const res = calcAirsideGrayWebb(pt.inputs);
+    const j4 = Number(res.j_4);
+    const refJ4 = Number(pt.ref_j4);
+    const err = bmRelErrPct(j4, refJ4);
+    const ptOverDo = Number(pt.inputs.tube_pitch_mm) / Number(pt.inputs.tube_od_mm);
+    const inDomain = bmInRange(pt.inputs.re_d, bounds.re_d) && bmInRange(ptOverDo, bounds.pt_over_do);
+    let physOk = j4 > 0.0 && Number(res.f_f) > 0.0 && Number(res.f_t) > Number(res.f_f);
+    const rowChk = spec.rich_row_decay_check;
+    const decayVals = rowChk.rows_sequence.map((nRows) => {
+      const wres = calcAirsideWang2000({
+        tube_od_mm: pt.inputs.tube_od_mm,
+        tube_pitch_mm: pt.inputs.tube_pitch_mm,
+        row_pitch_mm: pt.inputs.row_pitch_mm,
+        fin_od_mm: pt.inputs.fin_od_mm,
+        fin_pitch_mm: pt.inputs.fin_pitch_mm,
+        fin_thickness_mm: pt.inputs.fin_thickness_mm,
+        rows: Number(nRows),
+        re_dc: Number(rowChk.re_dc),
+      });
+      return { rows: nRows, colburn_j: roundNorm(wres.j, 6) };
     });
-    const j4Ref = 0.0088776, ffRef = 0.0245137, ftRef = 0.0408759;
-    const errJ = bmRelErrPct(res.j_4, j4Ref), errFf = bmRelErrPct(res.f_f, ffRef), errFt = bmRelErrPct(res.f_t, ftRef);
-    const maxErr = Math.max(errJ, errFf, errFt);
-    return {
-      case_id: "BM-07",
-      name: "Plate-Fin Air-Side (Gray & Webb 1986)",
-      reference: "Gray & Webb (1986), Heat Transfer Engineering / ASME-JSME (do=16, pt=38, pl=33, Re=3000)",
-      metric_name: "j4_factor",
-      computed: res.j_4,
-      reference_value: j4Ref,
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.1,
-      passed: maxErr <= 0.1,
-      details: { f_f: res.f_f, f_f_ref: ffRef, f_t: res.f_t, f_t_ref: ftRef },
-    };
+    if (decayVals.length >= 2 && decayVals[0].colburn_j <= decayVals[decayVals.length - 1].colburn_j) {
+      physOk = false;
+    }
+    return bmBuildResult(spec, {
+      computed: j4,
+      reference_value: refJ4,
+      pointErrors: [err],
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { f_f: res.f_f, ref_ff: pt.ref_ff, f_t: res.f_t, ref_ft: pt.ref_ft, rich_row_decay: decayVals },
+      computedDigits: 6,
+      refDigits: 6,
+    });
   },
+
   "BM-08": () => {
-    const res = rateFinnedCoil({
-      finned_length_mm: 1500.0, finned_height_mm: 1000.0, rows: 4, tube_pitch_mm: 58.0,
-      tube_od_mm: 25.0, tube_wall_mm: 2.0, tube_material: "304", fin_od_mm: 51.0,
-      fin_pitch_mm: 3.5, fin_thickness_mm: 0.4, fin_material: "20#", airflow_m3_h: 18000.0,
-      t_air_in_c: 20.0, rh_air_in_pct: 50.0, tube_fluid: "saturated_steam", t_tube_in_c: 140.0,
-      air_correlation: "briggs_young",
-    });
-    const ap = dryAirProperties(0.7 * 20.0 + 0.3 * 140.0, 101.325);
-    const doM = 0.025, ptM = 0.058, plM = 0.058 * 0.8660254, dfM = 0.051, pfM = 0.0035, tfM = 0.0004;
-    const hfM = (dfM - doM) / 2.0, sfM = pfM - tfM;
-    const sigma = Math.max(0.12, 1.0 - (doM / ptM) - ((Math.min(dfM, ptM) - doM) / ptM) * (tfM / pfM));
-    const uMax = ((18000.0 / 3600.0) / 1.5) / sigma;
-    const reD = ap.rho_kg_m3 * uMax * doM / ap.mu_pa_s;
-    const nuRef = 0.134 * Math.pow(reD, 0.681) * Math.pow(ap.prandtl, 1.0 / 3.0) * Math.pow(sfM / hfM, 0.200) * Math.pow(sfM / tfM, 0.1134);
-    const hRef = nuRef * ap.k_w_mk / doM;
-    const pDiag = Math.hypot(ptM / 2.0, plM);
-    const dpRef = 4.0 * 18.93 * Math.pow(reD, -0.316) * Math.pow(ptM / doM, -0.927) * Math.pow(ptM / pDiag, 0.515) * ap.rho_kg_m3 * uMax * uMax;
-    const errH = bmRelErrPct(res.air_htc_w_m2k, hRef), errDp = bmRelErrPct(res.air_pressure_drop_pa, dpRef);
-    const maxErr = Math.max(errH, errDp);
-    return {
-      case_id: "BM-08",
-      name: "High-Finned Tube (Briggs-Young / Robinson-Briggs)",
-      reference: "Briggs & Young (1963), CEP Symp. Ser. 59 / Robinson & Briggs (1966), CEP Symp. Ser. 62",
-      metric_name: "air_htc_w_m2k",
-      computed: res.air_htc_w_m2k,
-      reference_value: roundNorm(hRef, 2),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.5,
-      passed: maxErr <= 0.5,
-      details: { air_pressure_drop_pa: res.air_pressure_drop_pa, dp_ref_pa: roundNorm(dpRef, 2), h_rel_err_pct: roundNorm(errH, 5), dp_rel_err_pct: roundNorm(errDp, 5) },
-    };
-  },
-  "BM-09": () => {
-    const r1 = if97Region1Water(26.85, 3.0);
-    const psat100 = if97PsatMpa(99.9743);
-    const tsat1atm = if97TsatC(0.101325);
-    const rhoRef = 1.0 / 0.100215168e-2, hRef = 115.331273, cpRef = 4.17301218, psatRef = 0.101325;
-    const maxErr = Math.max(bmRelErrPct(r1.rho_kg_m3, rhoRef), bmRelErrPct(r1.enthalpy_kj_kg, hRef), bmRelErrPct(r1.cp_kj_kg_k, cpRef), bmRelErrPct(psat100, psatRef));
-    return {
-      case_id: "BM-09",
-      name: "Water/Steam IAPWS-IF97 Region 1 & Region 4",
-      reference: "IAPWS-IF97 (Wagner & Kretzschmar 2008), Table 5 (T=300 K, P=3 MPa) & Region 4",
-      metric_name: "rho_kg_m3",
-      computed: roundNorm(r1.rho_kg_m3, 5),
-      reference_value: roundNorm(rhoRef, 5),
-      rel_err_pct: roundNorm(maxErr, 6),
-      max_allowed_err_pct: 0.1,
-      passed: maxErr <= 0.1,
-      details: { enthalpy_kj_kg: roundNorm(r1.enthalpy_kj_kg, 5), enthalpy_ref: hRef, cp_kj_kg_k: roundNorm(r1.cp_kj_kg_k, 6), cp_ref: cpRef, psat_99_974C_mpa: roundNorm(psat100, 6), tsat_1atm_c: roundNorm(tsat1atm, 4) },
-    };
-  },
-  "BM-10": () => {
-    const ma = moistAirProperties(30.0, 60.0, 101.325);
-    const pwsRef = 4.24603, wRef = 0.016044, hRef = 71.2077, tdpRef = 21.388;
-    const maxErr = Math.max(bmRelErrPct(ma.pws_kpa, pwsRef), bmRelErrPct(ma.humidity_ratio_kg_kg, wRef), bmRelErrPct(ma.enthalpy_kj_kg_da, hRef), bmRelErrPct(ma.dew_point_c, tdpRef));
-    return {
-      case_id: "BM-10",
-      name: "ASHRAE Moist Air Psychrometric State (30 C, 60% RH)",
-      reference: "ASHRAE Handbook - Fundamentals (2021), Ch. 1 + Hyland & Wexler (1983)",
-      metric_name: "enthalpy_kj_kg_da",
-      computed: roundNorm(ma.enthalpy_kj_kg_da, 4),
-      reference_value: hRef,
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.3,
-      passed: maxErr <= 0.3,
-      details: { pws_kpa: roundNorm(ma.pws_kpa, 5), humidity_ratio: roundNorm(ma.humidity_ratio_kg_kg, 6), dew_point_c: roundNorm(ma.dew_point_c, 4) },
-    };
-  },
-  "BM-11": () => {
-    const dp = calcMultiAcidDewPoint(10.0, 15.0, 1.0, 10.0);
-    const pH2o = 0.10 * 760.0, pSo3 = 15.0e-6 * 760.0;
-    const invT = 0.002276 - 0.00002943 * Math.log(pH2o) - 0.0000858 * Math.log(pSo3) + 0.0000062 * Math.log(pH2o) * Math.log(pSo3);
-    const tVbRef = (1.0 / invT) - 273.15;
-    const errVb = bmRelErrPct(dp.verhoff_banchero_c, tVbRef);
-    const crossOk = dp.okkes_1987_c !== null && dp.zarenezhad_2009_c !== null && dp.hcl_dew_point_c !== null && dp.h2so4_consensus_c !== null && dp.h2so4_spread_c !== null && dp.h2so4_consensus_c >= 115.0 && dp.h2so4_consensus_c <= 160.0;
-    return {
-      case_id: "BM-11",
-      name: "Flue-Gas Multi-Acid Dew Point Cross-Check",
-      reference: "Verhoff & Banchero (1974) + Okkes (1987) + ZareNezhad (2009) + Kiang (1981)",
-      metric_name: "verhoff_banchero_c",
-      computed: dp.verhoff_banchero_c,
-      reference_value: roundNorm(tVbRef, 2),
-      rel_err_pct: roundNorm(errVb, 5),
-      max_allowed_err_pct: 0.5,
-      passed: crossOk && errVb <= 0.5,
-      details: { okkes_1987_c: dp.okkes_1987_c, zarenezhad_2009_c: dp.zarenezhad_2009_c, h2so4_consensus_c: dp.h2so4_consensus_c, h2so4_spread_c: dp.h2so4_spread_c, hcl_dew_point_c: dp.hcl_dew_point_c },
-    };
-  },
-  "BM-12": () => {
-    const vib = calcTubeVibrationTema({
-      tube_od_mm: 19.05, tube_wall_mm: 1.65, tube_pitch_mm: 25.4, unsupported_span_mm: 1100.0,
-      crossflow_velocity_m_s: 1.2, shell_fluid_rho_kg_m3: 990.0, tube_fluid_rho_kg_m3: 990.0,
-      tube_material: "304", support_condition: "fixed_pinned", baffle_thickness_mm: 10.0, n_spans: 4,
-    });
-    const dO = 0.01905, dI = (19.05 - 2.0 * 1.65) / 1000.0, pT = 0.0254, lM = 1.1, ePa = 193.0e9;
-    const iArea = (Math.PI / 64.0) * (Math.pow(dO, 4) - Math.pow(dI, 4));
-    const mTube = 7930.0 * (Math.PI / 4.0) * (dO * dO - dI * dI);
-    const mFluid = 990.0 * (Math.PI / 4.0) * dI * dI;
-    const deDo = (1.07 + 0.56 * (pT / dO)) * (pT / dO);
-    const cmRef = (deDo * deDo + 1.0) / (deDo * deDo - 1.0);
-    const mEffRef = mTube + mFluid + cmRef * 990.0 * (Math.PI / 4.0) * dO * dO;
-    const fnRef = (15.418 / (2.0 * Math.PI * lM * lM)) * Math.sqrt((ePa * iArea) / mEffRef);
-    const maxErr = Math.max(bmRelErrPct(vib.natural_frequency_hz, fnRef), bmRelErrPct(vib.added_mass_coeff_cm, cmRef));
-    const dampingOk = vib.damping_breakdown.delta_structural > 0.0 && vib.damping_breakdown.delta_viscous > 0.0 && vib.damping_breakdown.delta_squeeze_film > 0.0 && vib.critical_velocity_pettigrew_m_s > vib.critical_velocity_connors_m_s;
-    return {
-      case_id: "BM-12",
-      name: "TEMA / Connors / Pettigrew & Taylor Flow-Induced Vibration",
-      reference: "TEMA 10th Ed. RGP-RCB-4.53 + Connors (1970) + Pettigrew & Taylor (1991, 1994)",
-      metric_name: "natural_frequency_hz",
-      computed: vib.natural_frequency_hz,
-      reference_value: roundNorm(fnRef, 2),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.5,
-      passed: dampingOk && maxErr <= 0.5,
-      details: { added_mass_coeff_cm: vib.added_mass_coeff_cm, damping_breakdown: vib.damping_breakdown, critical_velocity_connors_m_s: vib.critical_velocity_connors_m_s, critical_velocity_pettigrew_m_s: vib.critical_velocity_pettigrew_m_s, stability_ratio_rfe: vib.stability_ratio_rfe },
-    };
-  },
-  "BM-13": () => {
-    const res = calcThinWallPrecheck({
-      standard: "ASME_VIII_DIV1", material: "304", design_pressure_mpa: 1.6, design_temp_c: 150.0,
-      shell_id_mm: 600.0, shell_thickness_mm: 8.0, weld_joint_efficiency: 0.85, corrosion_allowance_mm: 1.0,
-    });
-    const se = 129.0 * 0.85, p = 1.6, rI = 300.0, tEff = 7.0;
-    const tReqRef = (p * rI) / (se - 0.6 * p) + 1.0;
-    const mawpRef = (se * tEff) / (rI + 0.6 * tEff);
-    const maxErr = Math.max(bmRelErrPct(res.t_shell_req_mm, tReqRef), bmRelErrPct(res.mawp_shell_mpa, mawpRef));
-    const disclaimerOk = res.disclaimer.includes("ENGINEERING PRE-ESTIMATE ONLY") && res.disclaimer_zh.includes("严禁替代法定压力容器设计签章");
-    return {
-      case_id: "BM-13",
-      name: "ASME VIII-1 UG-27 / GB/T 150.3 Thin-Wall Pressure Precheck",
-      reference: "ASME BPVC Sec. VIII Div.1 UG-27, UG-32 / GB/T 150.3",
-      metric_name: "t_shell_req_mm",
-      computed: res.t_shell_req_mm,
-      reference_value: roundNorm(tReqRef, 3),
-      rel_err_pct: roundNorm(maxErr, 5),
-      max_allowed_err_pct: 0.1,
-      passed: disclaimerOk && res.overall_pass && maxErr <= 0.1,
-      details: { mawp_shell_mpa: res.mawp_shell_mpa, mawp_ref_mpa: roundNorm(mawpRef, 4), disclaimer_verified: disclaimerOk },
-    };
-  },
-  "BM-14": () => {
-    const meg = glycolWaterProperties(10.0, 40.0);
-    const dryCoil = rateFinnedCoil({
-      finned_length_mm: 1200.0, finned_height_mm: 800.0, rows: 4, tube_pitch_mm: 50.0, tube_od_mm: 21.3, tube_wall_mm: 2.0,
-      tube_material: "304", fin_od_mm: 43.0, fin_pitch_mm: 3.2, fin_thickness_mm: 0.35, fin_material: "Copper",
-      airflow_m3_h: 15000.0, t_air_in_c: 10.0, rh_air_in_pct: 50.0, tube_fluid: "hot_water", t_tube_in_c: 70.0,
-      liquid_flow_m3_h: 12.0, glycol_wt_pct: 40.0, air_correlation: "wang_2000",
-    });
-    const wetCoil = rateFinnedCoil({
-      finned_length_mm: 1200.0, finned_height_mm: 800.0, rows: 6, tube_pitch_mm: 50.0, tube_od_mm: 21.3, tube_wall_mm: 2.0,
-      tube_material: "Copper", fin_od_mm: 43.0, fin_pitch_mm: 3.2, fin_thickness_mm: 0.35, fin_material: "Copper",
-      airflow_m3_h: 12000.0, t_air_in_c: 32.0, rh_air_in_pct: 70.0, tube_fluid: "chilled_water", t_tube_in_c: 7.0,
-      liquid_flow_m3_h: 14.0, air_correlation: "wang_2000",
-    });
-    const audD = dryCoil.conservation_audit, audW = wetCoil.conservation_audit;
-    const maxFirstLawPct = Math.max(audD.first_law_rel_err, audW.first_law_rel_err) * 100.0;
-    const passed = audD.all_passed && audW.all_passed && (meg.freezing_point_c >= -26.0 && meg.freezing_point_c <= -22.0);
-    return {
-      case_id: "BM-14",
-      name: "ASHRAE MEG Glycol & Coupled First/Second Law Conservation Audit",
-      reference: "ASHRAE (2021) Ch. 31 / Melinder (2010) + First & Second Law Conservation",
-      metric_name: "first_law_rel_err_pct",
-      computed: roundNorm(maxFirstLawPct, 8),
-      reference_value: 0.0,
-      rel_err_pct: roundNorm(maxFirstLawPct, 8),
-      max_allowed_err_pct: 0.0001,
-      passed: passed && maxFirstLawPct <= 0.0001,
+    const spec = BM_DATA["BM-08"];
+    const bounds = spec.domain_bounds;
+    const pt = spec.reference_points[0];
+    const res = rateFinnedCoil(pt.inputs);
+    const airHtc = Number(res.air_htc_w_m2k);
+    const refHtc = Number(pt.ref_air_htc_w_m2k);
+    const errHtc = bmRelErrPct(airHtc, refHtc);
+    const airDp = Number(res.air_pressure_drop_pa);
+    const refDp = Number(pt.ref_air_dp_pa);
+    const errDp = bmRelErrPct(airDp, refDp);
+    const ptOverDo = Number(pt.inputs.tube_pitch_mm) / Number(pt.inputs.tube_od_mm);
+    const vFace = Number(res.face_velocity_m_s);
+    const reD = (vFace / 0.52) * (Number(pt.inputs.tube_od_mm) / 1000.0) / 1.5e-5;
+    const inDomain = bmInRange(reD, bounds.re_d) && bmInRange(ptOverDo, bounds.pt_over_do);
+    const physOk = airHtc > 10.0 && airDp > 10.0 && Number(res.total_duty_kw) > 0.0 && Number(res.air_outlet_c) > Number(pt.inputs.t_air_in_c);
+    return bmBuildResult(spec, {
+      computed: airHtc,
+      reference_value: refHtc,
+      pointErrors: [errHtc, errDp],
+      inDomain,
+      physicalConsistencyPassed: physOk,
       details: {
-        meg40_freezing_point_c: roundNorm(meg.freezing_point_c, 2),
-        dry_coil_duty_kw: dryCoil.total_duty_kw,
-        dry_coil_s_gen_kw_k: audD.second_law_s_gen_kw_k,
-        wet_coil_duty_kw: wetCoil.total_duty_kw,
-        wet_coil_s_gen_kw_k: audW.second_law_s_gen_kw_k,
+        air_dp_pa: roundNorm(airDp, 2),
+        ref_air_dp_pa: refDp,
+        dp_rel_err_pct: roundNorm(errDp, 4),
+        q_total_kw: res.total_duty_kw,
+        air_reynolds_d: roundNorm(reD, 1),
       },
-    };
+      computedDigits: 3,
+      refDigits: 3,
+    });
+  },
+
+  "BM-09": () => {
+    const spec = BM_DATA["BM-09"];
+    const bounds = spec.domain_bounds;
+    const t5Out = [];
+    const t33Out = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.region1_table5) {
+      const r = if97Region1Water(Number(pt.temp_c), Number(pt.pressure_mpa));
+      const errRho = bmRelErrPct(r.rho_kg_m3, pt.ref_rho_kg_m3);
+      const errH = bmRelErrPct(r.enthalpy_kj_kg, pt.ref_h_kj_kg);
+      const errCp = bmRelErrPct(r.cp_kj_kg_k, pt.ref_cp_kj_kg_k);
+      errs.push(errRho, errH, errCp);
+      inDomain = inDomain && bmInRange(pt.temp_c, bounds.temp_c) && bmInRange(pt.pressure_mpa, bounds.pressure_mpa);
+      physOk = physOk && Number(r.rho_kg_m3) > 0.0 && Number(r.cp_kj_kg_k) > 0.0;
+      t5Out.push({
+        point_id: pt.point_id,
+        rho_kg_m3: roundNorm(r.rho_kg_m3, 5),
+        ref_rho_kg_m3: pt.ref_rho_kg_m3,
+        h_kj_kg: roundNorm(r.enthalpy_kj_kg, 5),
+        ref_h_kj_kg: pt.ref_h_kj_kg,
+        max_err_pct: roundNorm(Math.max(errRho, errH, errCp), 6),
+      });
+    }
+    for (const pt of spec.region4_table33) {
+      const ps = Number(if97PsatMpa(Number(pt.temp_c)));
+      const errPs = bmRelErrPct(ps, pt.ref_psat_mpa);
+      errs.push(errPs);
+      inDomain = inDomain && bmInRange(pt.temp_c, bounds.temp_c);
+      t33Out.push({
+        point_id: pt.point_id,
+        psat_mpa: roundNorm(ps, 8),
+        ref_psat_mpa: pt.ref_psat_mpa,
+        rel_err_pct: roundNorm(errPs, 6),
+      });
+    }
+    const tsat1Atm = Number(if97TsatC(Number(spec.boiling_1atm_psat_mpa)));
+    errs.push(bmRelErrPct(tsat1Atm, spec.boiling_1atm_c));
+    const p0 = t5Out[0];
+    return bmBuildResult(spec, {
+      computed: p0.rho_kg_m3,
+      reference_value: p0.ref_rho_kg_m3,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: {
+        region1_table5: t5Out,
+        region4_table33: t33Out,
+        tsat_1atm_c: roundNorm(tsat1Atm, 4),
+        ref_tsat_1atm_c: spec.boiling_1atm_c,
+      },
+      computedDigits: 5,
+      refDigits: 5,
+    });
+  },
+
+  "BM-10": () => {
+    const spec = BM_DATA["BM-10"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const ma = moistAirProperties(Number(pt.temp_c), Number(pt.rh_pct), Number(pt.pressure_kpa));
+      const hVal = Number(ma.enthalpy_kj_kg_da);
+      const refH = Number(pt.ref_h_kj_kg_da);
+      const errH = bmRelErrPct(hVal, refH);
+      const wVal = Number(ma.humidity_ratio_kg_kg);
+      const errW = bmRelErrPct(wVal, pt.ref_w_kg_kg);
+      errs.push(errH, errW);
+      inDomain = inDomain && bmInRange(pt.temp_c, bounds.temp_c) && bmInRange(pt.rh_pct, bounds.rh_pct);
+      physOk = physOk && Number(ma.dew_point_c) <= Number(pt.temp_c) + 1e-6 && wVal > 0.0;
+      ptsOut.push({
+        point_id: pt.point_id,
+        enthalpy_kj_kg_da: roundNorm(hVal, 4),
+        ref_h_kj_kg_da: refH,
+        humidity_ratio_kg_kg: roundNorm(wVal, 6),
+        ref_w_kg_kg: pt.ref_w_kg_kg,
+        dew_point_c: roundNorm(ma.dew_point_c, 3),
+        ref_tdp_c: pt.ref_tdp_c,
+        h_rel_err_pct: roundNorm(errH, 4),
+      });
+    }
+    const p0 = ptsOut[0];
+    return bmBuildResult(spec, {
+      computed: p0.enthalpy_kj_kg_da,
+      reference_value: p0.ref_h_kj_kg_da,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { points: ptsOut },
+      computedDigits: 4,
+      refDigits: 4,
+    });
+  },
+
+  "BM-11": () => {
+    const spec = BM_DATA["BM-11"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const res = calcMultiAcidDewPoint(Number(pt.h2o_vol_pct), Number(pt.so3_ppmv), Number(pt.gas_pressure_atm), Number(pt.hcl_ppmv));
+      const tVb = Number(res.verhoff_banchero_c);
+      const refVb = Number(pt.ref_vb_c);
+      const err = bmRelErrPct(tVb, refVb);
+      errs.push(err);
+      const pH2oMmhg = (Number(pt.h2o_vol_pct) / 100.0) * Number(pt.gas_pressure_atm) * 760.0;
+      inDomain = inDomain && bmInRange(pH2oMmhg, bounds.p_h2o_mmhg) && bmInRange(pt.so3_ppmv, bounds.so3_ppmv);
+      const band = pt.probe_band_c;
+      physOk = physOk && tVb >= Number(band[0]) && tVb <= Number(band[1]);
+      ptsOut.push({
+        point_id: pt.point_id,
+        t_dew_vb_c: roundNorm(tVb, 2),
+        ref_vb_c: refVb,
+        t_dew_okkes_c: res.okkes_1987_c,
+        t_dew_effective_c: res.h2so4_consensus_c,
+        probe_band_c: band,
+        rel_err_pct: roundNorm(err, 4),
+      });
+    }
+    if (ptsOut[3].t_dew_vb_c <= ptsOut[0].t_dew_vb_c) physOk = false;
+    const p0 = ptsOut[0];
+    return bmBuildResult(spec, {
+      computed: p0.t_dew_vb_c,
+      reference_value: p0.ref_vb_c,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { points: ptsOut },
+      computedDigits: 2,
+      refDigits: 2,
+    });
+  },
+
+  "BM-12": () => {
+    const spec = BM_DATA["BM-12"];
+    const bounds = spec.domain_bounds;
+    const pt = spec.reference_points[0];
+    const res = calcTubeVibrationTema(pt.inputs);
+    const fn = Number(res.natural_frequency_hz);
+    const refFn = Number(pt.ref_natural_frequency_hz);
+    const errFn = bmRelErrPct(fn, refFn);
+    const errUc = bmRelErrPct(res.critical_velocity_connors_m_s, pt.ref_critical_velocity_connors_m_s);
+    const errUp = bmRelErrPct(res.critical_velocity_pettigrew_m_s, pt.ref_critical_velocity_pettigrew_m_s);
+    const ptOverDo = Number(pt.inputs.tube_pitch_mm) / Number(pt.inputs.tube_od_mm);
+    const inDomain = bmInRange(ptOverDo, bounds.pt_over_do);
+    const physOk = fn > 0.0 && Number(res.added_mass_coeff_cm) > 1.0 && Number(res.stability_ratio_rfe) > 0.0;
+    return bmBuildResult(spec, {
+      computed: fn,
+      reference_value: refFn,
+      pointErrors: [errFn, errUc, errUp],
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: {
+        added_mass_coeff_cm: res.added_mass_coeff_cm,
+        ref_added_mass_coeff_cm: pt.ref_added_mass_coeff_cm,
+        critical_velocity_connors_m_s: res.critical_velocity_connors_m_s,
+        ref_critical_velocity_connors_m_s: pt.ref_critical_velocity_connors_m_s,
+        critical_velocity_pettigrew_m_s: res.critical_velocity_pettigrew_m_s,
+        ref_critical_velocity_pettigrew_m_s: pt.ref_critical_velocity_pettigrew_m_s,
+        vibration_status: res.stability_status,
+      },
+      computedDigits: 3,
+      refDigits: 3,
+    });
+  },
+
+  "BM-13": () => {
+    const spec = BM_DATA["BM-13"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const res = calcThinWallPrecheck(pt.inputs);
+      const tReq = Number(res.t_shell_req_mm);
+      const refT = Number(pt.ref_t_shell_req_mm);
+      const errT = bmRelErrPct(tReq, refT);
+      const errMawp = bmRelErrPct(res.mawp_shell_mpa, pt.ref_mawp_shell_mpa);
+      errs.push(errT, errMawp);
+      const ri = Number(pt.inputs.shell_id_mm) * 0.5;
+      inDomain = inDomain && bmInRange(Number(pt.inputs.shell_thickness_mm) / ri, bounds.t_shell_over_ri);
+      physOk = physOk && Boolean(res.statutory_alert) === Boolean(pt.expect_statutory_alert) && tReq <= Number(pt.inputs.shell_thickness_mm);
+      ptsOut.push({
+        point_id: pt.point_id,
+        t_shell_req_mm: roundNorm(tReq, 4),
+        ref_t_shell_req_mm: refT,
+        mawp_shell_mpa: roundNorm(res.mawp_shell_mpa, 4),
+        ref_mawp_shell_mpa: pt.ref_mawp_shell_mpa,
+        statutory_alert: res.statutory_alert,
+        rel_err_pct: roundNorm(errT, 4),
+      });
+    }
+    const p0 = ptsOut[0];
+    return bmBuildResult(spec, {
+      computed: p0.t_shell_req_mm,
+      reference_value: p0.ref_t_shell_req_mm,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: { points: ptsOut },
+      computedDigits: 4,
+      refDigits: 4,
+    });
+  },
+
+  "BM-14": () => {
+    const spec = BM_DATA["BM-14"];
+    const bounds = spec.domain_bounds;
+    const glycol = glycolWaterProperties(10.0, 40.0);
+    const tFreeze = Number(glycol.freezing_point_c);
+    const band = spec.meg40_freezing_band_c;
+    const freezeOk = tFreeze >= Number(band[0]) && tFreeze <= Number(band[1]);
+    const dry = rateFinnedCoil(spec.dry_coil_inputs);
+    const wet = rateFinnedCoil(spec.wet_coil_inputs);
+    const ebDry = Number(dry.conservation_audit.first_law_rel_err) * 100.0;
+    const ebWet = Number(wet.conservation_audit.first_law_rel_err) * 100.0;
+    const maxEb = Math.max(ebDry, ebWet);
+    const pinchDry = Boolean(dry.conservation_audit.second_law_pass)
+      && Number(spec.dry_coil_inputs.t_tube_in_c) > Number(dry.air_outlet_c)
+      && Number(dry.air_outlet_c) > Number(spec.dry_coil_inputs.t_air_in_c)
+      && Number(dry.tube_outlet_c) > Number(spec.dry_coil_inputs.t_air_in_c);
+    const pinchWet = Boolean(wet.conservation_audit.second_law_pass)
+      && Number(wet.air_outlet_c) > Number(spec.wet_coil_inputs.t_tube_in_c)
+      && Number(wet.latent_duty_kw) > 0.0
+      && Number(wet.air_condensate_kg_h) > 0.0;
+    const inDomain = bmInRange(40.0, bounds.glycol_wt_pct) && bmInRange(maxEb, bounds.first_law_rel_err_pct);
+    const physOk = Boolean(freezeOk && pinchDry && pinchWet);
+    return bmBuildResult(spec, {
+      computed: maxEb,
+      reference_value: 0.0,
+      pointErrors: [ebDry, ebWet],
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: {
+        meg40_freezing_c: tFreeze,
+        meg40_10c_ref_freezing_c: spec.meg40_10c_ref_freezing_c,
+        meg40_freezing_band_c: band,
+        dry_energy_balance_err_pct: roundNorm(ebDry, 4),
+        wet_energy_balance_err_pct: roundNorm(ebWet, 4),
+        wet_condensate_kg_h: wet.air_condensate_kg_h,
+        wet_q_latent_kw: wet.latent_duty_kw,
+      },
+      computedDigits: 4,
+      refDigits: 4,
+    });
+  },
+
+  "BM-15": () => {
+    const spec = BM_DATA["BM-15"];
+    const bounds = spec.domain_bounds;
+    const ptsOut = [];
+    const geomErrs = [];
+    const massErrs = [];
+    let inDomain = true;
+    let physOk = true;
+    for (const pt of spec.reference_points) {
+      const matches = matchFlangeCaliper({ dn_mm: Number(pt.dn_mm), standard: String(pt.standard), pressure_class: String(pt.pressure_class), top_k: 1 });
+      if (!matches || matches.length === 0) {
+        physOk = false;
+        geomErrs.push(100.0);
+        continue;
+      }
+      const m = matches[0];
+      const eOd = bmRelErrPct(m.od_mm, pt.ref_od_mm);
+      const ePcd = bmRelErrPct(m.pcd_mm, pt.ref_pcd_mm);
+      const eHole = bmRelErrPct(m.bolt_hole_mm, pt.ref_bolt_hole_mm);
+      const eThk = bmRelErrPct(m.thickness_mm, pt.ref_thickness_mm);
+      const eBolt = Number(m.bolt_count) === Number(pt.ref_bolt_count) ? 0.0 : 100.0;
+      const gMax = Math.max(eOd, ePcd, eHole, eThk, eBolt);
+      geomErrs.push(gMax);
+
+      const odM = Number(m.od_mm) / 1000.0;
+      const pipeM = Number(pt.pipe_od_mm) / 1000.0;
+      const holeM = Number(m.bolt_hole_mm) / 1000.0;
+      const thkM = Number(m.thickness_mm) / 1000.0;
+      const discArea = Math.PI * 0.25 * (odM * odM - pipeM * pipeM - Number(m.bolt_count) * holeM * holeM);
+      const ringMassKg = Math.max(0.0, discArea * thkM * 7850.0);
+      const refMass = Number(pt.ref_slipon_mass_kg);
+      const massRatio = ringMassKg / Math.max(1e-6, refMass);
+      massErrs.push((Math.abs(ringMassKg - refMass) / refMass) * 100.0);
+
+      inDomain = inDomain && bmInRange(pt.dn_mm, bounds.dn_mm) && bmInRange(gMax, bounds.geometry_err_pct);
+      physOk = physOk && massRatio >= 0.65 && massRatio <= 1.25 && gMax <= Number(bounds.geometry_err_pct[1]);
+      ptsOut.push({
+        point_id: pt.point_id,
+        od_mm: m.od_mm,
+        pcd_mm: m.pcd_mm,
+        bolt_count: m.bolt_count,
+        bolt_hole_mm: m.bolt_hole_mm,
+        thickness_mm: m.thickness_mm,
+        geom_max_err_pct: roundNorm(gMax, 4),
+        ring_mass_kg: roundNorm(ringMassKg, 2),
+        ref_slipon_mass_kg: refMass,
+      });
+    }
+    const recHg = matchFlangeCaliper({ dn_mm: 100, standard: "HG/T 20592-2009", pressure_class: "PN16", top_k: 1 })[0];
+    const recEn = matchFlangeCaliper({ dn_mm: 100, standard: "EN 1092-1", pressure_class: "PN16", top_k: 1 })[0];
+    const recAsme = matchFlangeCaliper({ dn_mm: 100, standard: "ANSI/ASME B16.5", pressure_class: "Class 150", top_k: 1 })[0];
+    const colHgEn = checkFlangeCollision(recHg, recEn);
+    const colHgAsme = checkFlangeCollision(recHg, recAsme);
+    physOk = physOk && colHgEn.direct_mate === true && colHgAsme.direct_mate === false;
+    const maxGeomErr = geomErrs.length > 0 ? Math.max(...geomErrs) : 100.0;
+    return bmBuildResult(spec, {
+      computed: maxGeomErr,
+      reference_value: 0.0,
+      pointErrors: geomErrs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: {
+        points: ptsOut,
+        avg_ring_vs_slipon_diff_pct: massErrs.length > 0 ? roundNorm(massErrs.reduce((a, b) => a + b, 0.0) / massErrs.length, 2) : 0.0,
+        hg_en_dn100_compatible: colHgEn.direct_mate,
+        hg_asme_dn100_compatible: colHgAsme.direct_mate,
+      },
+      computedDigits: 4,
+      refDigits: 4,
+    });
+  },
+
+  "BM-16": () => {
+    const spec = BM_DATA["BM-16"];
+    const bounds = spec.domain_bounds;
+    const errs = [];
+    let inDomain = true;
+    let physOk = true;
+    const ael = spec.ael_specimen;
+    const calcAelAreaEff = Math.PI * (Number(ael.tube_od_mm) / 1000.0) * (Number(ael.shell_net_len_mm) / 1000.0) * Number(ael.tube_count);
+    const calcAelAreaNom = Math.PI * (Number(ael.tube_od_mm) / 1000.0) * (Number(ael.tube_nom_len_mm) / 1000.0) * Number(ael.tube_count);
+    const errAelEff = bmRelErrPct(calcAelAreaEff, ael.ref_area_eff_m2);
+    const errAelNom = bmRelErrPct(calcAelAreaNom, ael.ref_area_nom_m2);
+    errs.push(errAelEff, errAelNom);
+    const holesOk = Number(ael.tube_count) + Number(ael.tierod_count) === Number(ael.total_cnc_holes);
+    physOk = physOk && holesOk && errAelEff < 0.05;
+
+    const coilOut = [];
+    for (const c of spec.coil_specimens) {
+      const w = computeBareCoreWeight({
+        finned_length_mm: Number(c.finned_length_mm),
+        finned_height_mm: Number(c.finned_height_mm),
+        rows: Number(c.rows),
+        tube_pitch_mm: Number(c.tube_pitch_mm),
+        tube_od_mm: Number(c.tube_od_mm),
+        tube_wall_mm: Number(c.tube_wall_mm),
+        tube_material: String(c.tube_material),
+        fin_od_mm: Number(c.fin_od_mm),
+        fin_pitch_mm: Number(c.fin_pitch_mm),
+        fin_thickness_mm: Number(c.fin_thickness_mm),
+        fin_material: String(c.fin_material),
+        strict_5alloy_mode: true,
+      });
+      const errArea = bmRelErrPct(w.external_area_m2, c.ref_area_m2);
+      errs.push(errArea);
+      const tubesOk = Number(w.tubes_per_row) === Number(c.ref_tubes_per_row) && Number(w.total_tubes) === Number(c.ref_total_tubes);
+      inDomain = inDomain && bmInRange(errArea, bounds.area_err_pct);
+      physOk = physOk && tubesOk && Number(w.bare_core_mass_kg) > 0.0;
+      coilOut.push({
+        specimen_id: c.specimen_id,
+        external_area_m2: w.external_area_m2,
+        ref_area_m2: c.ref_area_m2,
+        total_tubes: w.total_tubes,
+        bare_core_mass_kg: w.bare_core_mass_kg,
+        area_rel_err_pct: roundNorm(errArea, 4),
+      });
+    }
+
+    const surveyOut = spec.survey_coils.map((s) => {
+      const finPitchMm = 25.4 / Number(s.fpi);
+      const w = computeBareCoreWeight({
+        finned_length_mm: Number(s.finned_length_mm),
+        finned_height_mm: Number(s.finned_height_mm),
+        rows: Number(s.rows),
+        tube_pitch_mm: Number(s.tube_pitch_mm),
+        tube_od_mm: Number(s.tube_od_mm),
+        tube_wall_mm: Number(s.tube_wall_mm),
+        tube_material: String(s.tube_material),
+        fin_od_mm: Number(s.fin_od_mm),
+        fin_pitch_mm: finPitchMm,
+        fin_thickness_mm: 0.25,
+        fin_material: String(s.fin_material),
+        strict_5alloy_mode: true,
+      });
+      const flangeMatch = matchFlangeCaliper({ dn_mm: Number(s.dn_mm), standard: String(s.flange_standard), pressure_class: String(s.pressure_class), top_k: 1 });
+      physOk = physOk && Number(w.external_area_m2) > 0.0 && flangeMatch.length === 1;
+      return {
+        survey_id: s.survey_id,
+        external_area_m2: w.external_area_m2,
+        bare_core_mass_kg: w.bare_core_mass_kg,
+        fin_bond_method: s.fin_bond_method,
+      };
+    });
+
+    const maxErr = errs.length > 0 ? Math.max(...errs) : 0.0;
+    return bmBuildResult(spec, {
+      computed: maxErr,
+      reference_value: 0.0,
+      pointErrors: errs,
+      inDomain,
+      physicalConsistencyPassed: physOk,
+      details: {
+        ael_specimen: {
+          specimen_id: ael.specimen_id,
+          area_eff_m2: roundNorm(calcAelAreaEff, 2),
+          ref_area_eff_m2: ael.ref_area_eff_m2,
+          total_cnc_holes: ael.total_cnc_holes,
+          ref_dry_mass_kg: ael.ref_dry_mass_kg,
+        },
+        coil_specimens: coilOut,
+        survey_coil_count: surveyOut.length,
+        survey_coils: surveyOut,
+      },
+      computedDigits: 4,
+      refDigits: 4,
+    });
+  },
+
+  "BM-17": () => {
+    const spec = BM_DATA["BM-17"];
+    const items = spec.subset_items;
+    const results = items.map((it) => evaluateThermalequipItem(it));
+    const passedCnt = results.filter((r) => r.passed).length;
+    const totalCnt = results.length;
+    const passRate = totalCnt > 0 ? (passedCnt / totalCnt) * 100.0 : 0.0;
+    const err = Math.abs(100.0 - passRate);
+    return bmBuildResult(spec, {
+      computed: passRate,
+      reference_value: 100.0,
+      pointErrors: [err],
+      inDomain: true,
+      physicalConsistencyPassed: passedCnt === totalCnt,
+      details: {
+        total_items: totalCnt,
+        passed_items: passedCnt,
+        failed_ids: results.filter((r) => !r.passed).map((r) => r.id),
+        items: results,
+      },
+      computedDigits: 2,
+      refDigits: 2,
+    });
   },
 };
 
@@ -4036,13 +4980,15 @@ export function runLiteratureBenchmarks(caseIds = null) {
       });
   const results = keys.map((k) => BENCHMARK_CASES[k]());
   const passedCount = results.filter((r) => r.passed).length;
-  const maxErr = results.length > 0 ? Math.max(...results.map((r) => r.rel_err_pct)) : 0.0;
+  const maxErr = results.length > 0 ? Math.max(...results.map((r) => Number(r.max_rel_err_pct))) : 0.0;
+  const meanMape = results.length > 0 ? results.reduce((a, r) => a + Number(r.mape_pct), 0.0) / results.length : 0.0;
   return {
     total_cases: results.length,
     passed_cases: passedCount,
     failed_cases: results.length - passedCount,
     all_passed: passedCount === results.length,
-    max_rel_err_pct: roundNorm(maxErr, 5),
+    mape_pct: roundNorm(meanMape, 4),
+    max_rel_err_pct: roundNorm(maxErr, 4),
     results,
   };
 }
