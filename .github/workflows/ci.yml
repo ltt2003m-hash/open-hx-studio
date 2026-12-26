@@ -73,15 +73,8 @@ jobs:
           PY
       - name: Verify open-hx mcp & open-hx-mcp JSON-RPC stdio server
         run: |
-          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx mcp | python - <<'PY'
-          import json, sys
-          rows = [json.loads(line) for line in sys.stdin if line.strip()]
-          assert len(rows) == 2
-          assert rows[0]["result"]["serverInfo"]["version"] == "1.1.0"
-          tools = rows[1]["result"]["tools"]
-          assert len(tools) >= 18, f"Expected >= 18 MCP tools, got {len(tools)}"
-          PY
-          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx-mcp | python -c "import sys, json; rows=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(rows)==2 and len(rows[1]['result']['tools'])>=18"
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx mcp | python -c "import sys, json; rows=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(rows)==2 and rows[0]['result']['serverInfo']['version']=='1.1.0' and len(rows[1]['result']['tools'])>=18"
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | open-hx-mcp | python -c "import sys, json; rows=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(rows)==2 and rows[0]['result']['serverInfo']['version']=='1.1.0' and len(rows[1]['result']['tools'])>=18"
       - name: Verify Python wheel/sdist build & packaging hygiene
         run: |
           rm -rf dist build *.egg-info
