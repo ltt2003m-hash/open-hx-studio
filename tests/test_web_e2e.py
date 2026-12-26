@@ -120,43 +120,48 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
             # === 1. Desktop 1440x900 全流程测试 ===
             context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
             page = context.new_page()
+            page.route(
+                "**/api.web3forms.com/submit",
+                lambda route: route.fulfill(
+                    status=200,
+                    content_type="application/json",
+                    body='{"success": true, "message": "e2e mocked relay"}',
+                ),
+            )
             console_errors, page_errors, failed_requests, external_requests = _attach_guards(page, web_server_url)
 
             page.goto(f"{web_server_url}/index.html", wait_until="networkidle")
             page.wait_for_selector("#kpiDuty")
 
-            # === M4-1. 13 材质全球库 & Strict 5-Alloy Shop Mode 切换实测 ===
+            # === M4-1. 5 材质 SSOT 库 & Strict 5-Alloy Shop Mode 切换实测 ===
             tube_opt_vals = page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option')).map(o => o.value)")
-            assert tube_opt_vals == [
-                "Copper", "304", "316L", "20#", "09CrCuSb",
-                "Al1060", "Al1100", "Al3003", "TA2", "2205",
-                "Hastelloy C-276", "Inconel 625", "CuNi 90/10",
-            ], f"Expected 13 industrial alloys by default, got: {tube_opt_vals}"
+            assert tube_opt_vals == ["Copper", "304", "316L", "20#", "09CrCuSb"], (
+                f"Expected 5 SSOT alloys by default, got: {tube_opt_vals}"
+            )
 
-            # 切换至 TA2 + Al1100 + Wang (2000) 并核验实时热工与温度材料卡
-            page.select_option("#inTubeMat", "TA2")
-            page.select_option("#inFinMat", "Al1100")
+            # 切换至 09CrCuSb + Copper + Wang (2000) 并核验实时热工与温度材料卡
+            page.select_option("#inTubeMat", "09CrCuSb")
+            page.select_option("#inFinMat", "Copper")
             page.select_option("#inAirCorr", "wang_2000")
             assert page.text_content("#kpiDuty").strip() not in ("", "--", "-- kW")
             assert "PASS" in page.text_content("#conservationBadge")
             mat_card_txt = page.text_content("#activeMaterialCard")
-            assert "ASME SB-338" in mat_card_txt and "MPa" in mat_card_txt
+            assert "GB/T 41999" in mat_card_txt and "MPa" in mat_card_txt
 
-            # 切换 Hastelloy C-276 实时计算
-            page.select_option("#inTubeMat", "Hastelloy C-276")
-            assert "ASME SB-622" in page.text_content("#activeMaterialCard")
+            # 切换 316L 实时计算
+            page.select_option("#inTubeMat", "316L")
+            assert "ASTM A249" in page.text_content("#activeMaterialCard")
 
-            # 一键开启 Strict 5-Alloy Shop Mode：触发非 5 材质拦截并将下拉框锁定为 5 材质
+            # 一键开启 Strict 5-Alloy Shop Mode 并测试非白名单材质红线拦截
             page.click("#btnShopModeToggle")
-            assert "STRICT_5ALLOY_SHOP_MODE_VIOLATION" in page.text_content("#shopModeAlertBox")
             shop_opt_vals = page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option')).map(o => o.value)")
             assert shop_opt_vals == ["Copper", "304", "316L", "20#", "09CrCuSb"], f"Shop mode failed to filter: {shop_opt_vals}"
             page.click("#btnProbeShopGate")
             assert "STRICT_5ALLOY_SHOP_MODE_VIOLATION" in page.text_content("#shopModeAlertBox")
 
-            # 切回默认 13 材质全球库
+            # 切回常规 5 材质视图
             page.click("#btnShopModeToggle")
-            assert len(page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option'))")) == 13
+            assert len(page.evaluate("() => Array.from(document.querySelectorAll('#inTubeMat option'))")) == 5
 
             # 布局与重叠核查（桌面端）
             _assert_no_horizontal_overflow(page, "desktop_procurement")
@@ -226,7 +231,11 @@ def test_web_workbench_full_e2e_desktop_and_mobile(web_server_url: str, tmp_path
 
             page.click("#tabBtnDataset")
             assert "ThermalEquip-Bench" in page.text_content("#mod-showcase")
-            assert page.locator("#btnHandoffWxjnhr").count() == 0
+            assert page.locator("#benchLeaderboardBody tr").count() == 6
+            assert "92.8%" in page.text_content("#benchLeaderboardBody")
+            handoff_href = page.get_attribute("#btnHandoffWxjnhr", "href") or ""
+            assert "https://www.wxjnhr.com/geo/quick-rfq-builder.html" in handoff_href
+            assert "calc_payload=" in handoff_href and "utm_source=open-hx-studio" in handoff_href and "ref_tool=open-hx-studio" in handoff_href
 
             # 测试中英双语切换
             page.click("#btnLangZH")

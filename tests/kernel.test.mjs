@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 
 import {
   FLANGE_RECORDS,
-  INDUSTRIAL_13_KEYS,
   SHOP_5ALLOY_KEYS,
+  SSOT_5ALLOY_KEYS,
   auditCompetingQuotes,
   calcLmtd,
   calcMultiAcidDewPoint,
@@ -114,25 +114,26 @@ test("OpenHX-Studio Browser ESM Kernel", async (t) => {
     assert.ok(generateCoilScad(spec, rec).includes("flange_thickness"));
   });
 
-  await t.test("supports 13 industrial alloys and enforces Strict 5-Alloy Shop Mode switch", () => {
-    const all13 = listMaterials({ strict_5alloy_mode: false });
-    assert.equal(all13.length, 13);
-    assert.deepEqual(all13.map((m) => m.key), INDUSTRIAL_13_KEYS);
+  await t.test("enforces 5-alloy SSOT library and Strict 5-Alloy Shop Mode switch", () => {
+    const all5 = listMaterials({ strict_5alloy_mode: false });
+    assert.equal(all5.length, 5);
+    assert.deepEqual(all5.map((m) => m.key), SSOT_5ALLOY_KEYS);
     const shop5 = listMaterials({ strict_5alloy_mode: true });
     assert.deepEqual(shop5.map((m) => m.key), SHOP_5ALLOY_KEYS);
 
-    const p625 = getMaterialPropsAtTemp("Inconel 625", 300.0);
-    assert.equal(p625.key, "Inconel 625");
-    assert.equal(p625.k_w_mk, 13.8);
-    assert.equal(p625.e_gpa, 190.0);
-    assert.equal(p625.allowable_stress_mpa, 224.0);
+    const p316 = getMaterialPropsAtTemp("316L", 300.0);
+    assert.equal(p316.key, "316L");
+    assert.equal(p316.k_w_mk, 18.6);
+    assert.equal(p316.e_gpa, 175.0);
+    assert.equal(p316.allowable_stress_mpa, 91.0);
 
     const zh = rateFinnedCoil({ tube_material: "ND钢", fin_material: "紫铜", fin_bond_method: "整体轧制" });
     assert.ok(zh.total_duty_kw > 0);
-    const tiCoil = rateFinnedCoil({ tube_material: "TA2", fin_material: "Al1100", fin_bond_method: "integral_rolled" });
-    assert.ok(tiCoil.total_duty_kw > 0);
+    const cuCoil = rateFinnedCoil({ tube_material: "304", fin_material: "Copper", fin_bond_method: "integral_rolled" });
+    assert.ok(cuCoil.total_duty_kw > 0);
 
-    for (const nonShop of ["Aluminum", "铝", "铝翅片", "1060铝", "1100", "Al3003", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy", "Inconel 625", "CuNi 90/10"]) {
+    for (const nonShop of ["Aluminum", "铝", "铝翅片", "1060铝", "1100", "Al3003", "TA2", "钛", "2205", "双相钢", "哈氏合金", "Hastelloy", "Inconel 625", "CuNi 90/10", "Bronze-C95400"]) {
+      assert.throws(() => rateFinnedCoil({ fin_material: nonShop, strict_5alloy_mode: false }), /Unsupported/);
       assert.throws(() => rateFinnedCoil({ fin_material: nonShop, strict_5alloy_mode: true }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
       assert.throws(() => rateFinnedCoil({ tube_material: nonShop, strict_5alloy_mode: true }), /STRICT_5ALLOY_SHOP_MODE_VIOLATION/);
       assert.throws(() => computeBareCoreWeight({

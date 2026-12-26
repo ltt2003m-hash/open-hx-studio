@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use OpenHX-Studio in engineering research, thermal validation, or CAD/CAM automation, please cite it as below."
 title: "OpenHX-Studio: Deterministic Heat Exchanger Physics, ISO 10303-21 STEP & Workshop CAD Workbench"
-version: 1.0.0
+version: 1.1.0
 date-released: 2026-12-26
 url: "https://github.com/ltt2003m-hash/open-hx-studio"
 repository-code: "https://github.com/ltt2003m-hash/open-hx-studio"

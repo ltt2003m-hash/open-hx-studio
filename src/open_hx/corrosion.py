@@ -233,72 +233,28 @@ def select_corrosion_material(
     t_hcl = dp["hcl_dew_point_c"]
 
     if t_hcl is not None and (twall - t_hcl) <= 10.0:
-        if strict_5alloy_mode:
-            recommended = "PREHEAT_REQUIRED_HCL_VETO"
-            risk_zone = "HCL_CONDENSATION_METALLURGICAL_VETO"
-            rationale = (
-                f"Condensing HCl risk (T_dp,HCl={t_hcl:.1f} C) attacks 09CrCuSb ND steel, 304, 316L, and TP2 copper. "
-                f"Preheat inlet air so wall temperature exceeds {t_hcl + 15.0:.0f} C."
-            )
-        else:
-            recommended = "Hastelloy C-276"
-            risk_zone = "HCL_CONDENSATION_SUPERALLOY_ZONE"
-            rationale = (
-                f"Condensing HCl risk (T_dp,HCl={t_hcl:.1f} C) attacks carbon/ND steel, 304, 316L, and copper; "
-                f"specify Hastelloy C-276 (UNS N10276) or preheat wall above {t_hcl + 15.0:.0f} C."
-            )
+        recommended = "PREHEAT_REQUIRED_HCL_VETO"
+        risk_zone = "HCL_CONDENSATION_METALLURGICAL_VETO"
+        rationale = (
+            f"Condensing HCl risk (T_dp,HCl={t_hcl:.1f} C) attacks 09CrCuSb ND steel, 304, 316L, and TP2 copper. "
+            f"Preheat inlet air so wall temperature exceeds {t_hcl + 15.0:.0f} C."
+        )
     elif seawater_service or cl_ppm > 5000.0:
-        if strict_5alloy_mode:
-            recommended = "SUS316L"
-            risk_zone = "SEAWATER_EXCEEDS_5ALLOY_LIMIT"
-            rationale = (
-                f"Seawater / high-chloride ({cl_ppm:.0f} ppm Cl-) exceeds standard 5-alloy corrosion envelope; "
-                "SUS316L shown as baseline only — reduce chloride concentration or consult specialty marine metallurgy."
-            )
-        elif fluoride_present:
-            recommended = "Inconel 625 / Hastelloy C-276"
-            risk_zone = "SEAWATER_FLUORIDE_SUPERALLOY_ZONE"
-            rationale = (
-                f"Seawater/high-chloride ({cl_ppm:.0f} ppm Cl-) combined with fluorides/HF attacks titanium (TA2); "
-                "specify Inconel 625 (UNS N06625) or Hastelloy C-276."
-            )
-        elif ammonia_present:
-            recommended = "TA2 (Titanium Gr.2)"
-            risk_zone = "SEAWATER_AMMONIA_TITANIUM_ZONE"
-            rationale = (
-                f"Seawater/high-chloride ({cl_ppm:.0f} ppm Cl-) with ammonia excludes CuNi 90/10 (SCC risk); "
-                "specify TA2 (ASME SB-338 Gr.2, Cl- > 20000 ppm)."
-            )
-        else:
-            recommended = "TA2 (Titanium Gr.2) / CuNi 90/10"
-            risk_zone = "SEAWATER_MARINE_ALLOY_ZONE"
-            rationale = (
-                f"Seawater / high-chloride service ({cl_ppm:.0f} ppm Cl-) requires marine metallurgy: "
-                "TA2 (ASME SB-338 Gr.2, v <= 6.0 m/s) or CuNi 90/10 (C70600, anti-biofouling, v <= 2.5 m/s)."
-            )
+        recommended = "SUS316L"
+        risk_zone = "SEAWATER_EXCEEDS_5ALLOY_LIMIT"
+        rationale = (
+            f"Seawater / high-chloride ({cl_ppm:.0f} ppm Cl-) exceeds standard 5-alloy corrosion envelope; "
+            "SUS316L shown as baseline only — reduce chloride concentration or consult specialty marine metallurgy."
+        )
     elif dp["verhoff_banchero_c"] is None:
         if fluoride_present:
-            if strict_5alloy_mode:
-                recommended = "SUS316L"
-                risk_zone = "FLUORIDE_EXCEEDS_5ALLOY_LIMIT"
-                rationale = "Fluoride-bearing gas/liquid stream exceeds the 5-alloy shop envelope; SUS316L shown as baseline only — mitigate HF/fluorides before contact."
-            else:
-                recommended = "Inconel 625 / Hastelloy C-276"
-                risk_zone = "FLUORIDE_SUPERALLOY_ZONE"
-                rationale = "Fluoride/HF-bearing stream requires Ni-Cr-Mo alloy (Inconel 625 or Hastelloy C-276); avoid titanium (TA2)."
+            recommended = "SUS316L"
+            risk_zone = "FLUORIDE_EXCEEDS_5ALLOY_LIMIT"
+            rationale = "Fluoride-bearing gas/liquid stream exceeds the 5-alloy SSOT shop envelope; SUS316L shown as baseline only — mitigate HF/fluorides before contact."
         elif cl_ppm > 250.0:
-            if strict_5alloy_mode:
-                recommended = "SUS316L"
-                risk_zone = "HIGH_CHLORIDE_EXCEEDS_5ALLOY_LIMIT"
-                rationale = f"Chlorides ({cl_ppm:.0f} ppm) exceed SUS316L 250 ppm threshold; lower temperature/chloride or pretreat water."
-            elif cl_ppm <= 2000.0 and twall <= 315.0:
-                recommended = "2205 Duplex Stainless Steel"
-                risk_zone = "HIGH_CHLORIDE_DUPLEX_ZONE"
-                rationale = f"Elevated chlorides ({cl_ppm:.0f} ppm, 250..2000 ppm) favor 2205 Duplex (UNS S32205) for chloride-SCC resistance."
-            else:
-                recommended = "TA2 (Titanium Gr.2)"
-                risk_zone = "HIGH_CHLORIDE_TITANIUM_ZONE"
-                rationale = f"High chlorides ({cl_ppm:.0f} ppm) exceed duplex stainless limit; specify TA2 (Titanium Gr.2)."
+            recommended = "SUS316L"
+            risk_zone = "HIGH_CHLORIDE_EXCEEDS_5ALLOY_LIMIT"
+            rationale = f"Chlorides ({cl_ppm:.0f} ppm) exceed SUS316L 250 ppm threshold; lower temperature/chloride or pretreat water."
         elif margin <= 10.0:
             recommended = "SUS316L" if cl_ppm > 50.0 else "SUS304 / SUS316L"
             risk_zone = "WATER_CONDENSATION_ZONE"
@@ -310,10 +266,10 @@ def select_corrosion_material(
             recommended = "SUS316L"
             risk_zone = "DRY_HIGH_CHLORIDE"
             rationale = "Sulfur-free dry gas with elevated chlorides (>50 ppm): select SUS316L."
-        elif twall > 450.0 and not strict_5alloy_mode:
-            recommended = "Inconel 625"
-            risk_zone = "HIGH_TEMP_SUPERALLOY_ZONE"
-            rationale = f"Wall temp ({twall:.1f} C) exceeds 316L 450 C ceiling; specify Inconel 625 (up to 649 C)."
+        elif twall > 450.0:
+            recommended = "SUS316L"
+            risk_zone = "TEMP_EXCEEDS_316L_LIMIT"
+            rationale = f"Wall temp ({twall:.1f} C) exceeds 316L 450 C limit in the 5-alloy SSOT envelope; reduce gas temperature before tube contact."
         elif twall <= 180.0 and not ammonia_present:
             recommended = "TP2 Copper / SUS304 / 20# Carbon Steel"
             risk_zone = "CLEAN_DRY_AIR_OR_STEAM"
@@ -324,14 +280,9 @@ def select_corrosion_material(
             rationale = "Sulfur-free dry stream above 180 C (or ammonia-bearing); SUS304 or 20# carbon steel suitable."
     elif margin <= 20.0:
         if twall > 400.0:
-            if strict_5alloy_mode:
-                recommended = "SUS316L"
-                risk_zone = "HIGH_TEMP_H2SO4_EXCEEDS_ND_LIMIT"
-                rationale = f"Wall temp ({twall:.1f} C) exceeds 09CrCuSb 400 C limit under sulfur gas; SUS316L shown up to 450 C with acid-margin monitoring."
-            else:
-                recommended = "Inconel 625"
-                risk_zone = "HIGH_TEMP_SULFUR_SUPERALLOY_ZONE"
-                rationale = f"Wall temp ({twall:.1f} C) exceeds 09CrCuSb 400 C limit under sulfur gas; specify Inconel 625 (up to 649 C)."
+            recommended = "SUS316L"
+            risk_zone = "HIGH_TEMP_H2SO4_EXCEEDS_ND_LIMIT"
+            rationale = f"Wall temp ({twall:.1f} C) exceeds 09CrCuSb 400 C limit under sulfur gas; SUS316L shown up to 450 C with acid-margin monitoring."
         elif cl_ppm > 150.0:
             recommended = "09CrCuSb (ND Steel)"
             risk_zone = "SEVERE_H2SO4_AND_CHLORIDE"
@@ -357,14 +308,9 @@ def select_corrosion_material(
             rationale = "Moderate margin (+20..+35 C) above H2SO4 dew point; 09CrCuSb ND steel or SUS316L recommended."
     else:
         if twall > 450.0:
-            if strict_5alloy_mode:
-                recommended = "SUS316L"
-                risk_zone = "TEMP_EXCEEDS_316L_LIMIT"
-                rationale = f"Wall temp ({twall:.1f} C) exceeds 316L 450 C limit in the 5-alloy shop envelope; reduce gas temperature before tube contact."
-            else:
-                recommended = "Inconel 625"
-                risk_zone = "HIGH_TEMP_SUPERALLOY_ZONE"
-                rationale = f"Wall temp ({twall:.1f} C) exceeds 316L 450 C limit; specify Inconel 625 (up to 649 C)."
+            recommended = "SUS316L"
+            risk_zone = "TEMP_EXCEEDS_316L_LIMIT"
+            rationale = f"Wall temp ({twall:.1f} C) exceeds 316L 450 C limit in the 5-alloy shop envelope; reduce gas temperature before tube contact."
         elif cl_ppm > 50.0:
             recommended = "SUS316L"
             risk_zone = "DRY_HIGH_CHLORIDE"

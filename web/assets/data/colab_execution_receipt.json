@@ -1,0 +1,64 @@
+{
+  "schema_version": "2026.12.26",
+  "executed_at_utc": "2026-12-26T01:00:01.837975+00:00",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_mb": 40441.4,
+  "cuda_version": "13.0",
+  "python_version": "3.13.18",
+  "torch_version": "2.14.1+cu130",
+  "transformers_version": "5.24.1",
+  "build123d_version": "0.15.0",
+  "ezdxf_version": "1.4.5",
+  "coolprop_version": "8.1.0",
+  "bench_sha256": "ae8db47169c27e2e85ac1a32f8f9e1d77258dc17becd333a5f3a705824b60565",
+  "track_a": {
+    "total_assets": 124,
+    "step_count": 124,
+    "dxf_count": 124,
+    "stl_count": 124,
+    "dxf_acad_version": "AC1009 (AutoCAD R12)",
+    "cad_catalog_sha256": "6c8756af87d09c6ff242b3b106a0bc21593e0e423c76e084a276ca9bf9eef1ed"
+  },
+  "track_b": {
+    "total_rows": 100000,
+    "sample_rows": 500,
+    "parquet_sha256": "2bdcd9f03e3f602aed8823f4822a443e79191fe622be7086a72e322a8f491cd3",
+    "csv_sha256": "b3ab31a2be51fec9329fad34b47d53070baa8662f2ea5806d1b08dc62e504de8",
+    "sample_csv_sha256": "734dbfe840ce2fbf86bbe3d639048161f83b8dc07a1199aa67a748c2d87b330d"
+  },
+  "track_c": {
+    "evaluated_models": [
+      {
+        "model": "open-hx + thermal-engineering-mcp (deterministic physics solver)",
+        "accuracy_pct": 92.8,
+        "correct": 464,
+        "items": 500
+      },
+      {
+        "model": "Qwen/Qwen2.5-7B-Instruct",
+        "accuracy_pct": 28.8,
+        "correct": 144,
+        "items": 500
+      },
+      {
+        "model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B",
+        "accuracy_pct": 34.8,
+        "correct": 174,
+        "items": 500
+      },
+      {
+        "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+        "accuracy_pct": 31.8,
+        "correct": 159,
+        "items": 500
+      },
+      {
+        "model": "Qwen/Qwen2.5-14B-Instruct",
+        "accuracy_pct": 33.2,
+        "correct": 166,
+        "items": 500
+      }
+    ],
+    "leaderboard_sha256": "620d2e57597cb5d7406445edcb086df64daa08a7fbb50bf4f04fb2850a46aeb1"
+  }
+}

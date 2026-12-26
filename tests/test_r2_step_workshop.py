@@ -186,11 +186,13 @@ def test_welding_wps_dissimilar_er309l_and_whitelist():
     assert saw_nd["filler_metal"] == "ER50-ND"
     assert saw_nd["deposition_efficiency"] == 0.97
 
-    ta2_wps = calc_welding_wps_card("TA2", "TA2", 25.0, 40)
-    assert ta2_wps["filler_metal"] == "ERTi-2"
-    al_wps = calc_welding_wps_card("Al1100", "Al1100", 21.3, 40)
-    assert al_wps["filler_metal"] == "ER1100"
+    cu_wps = calc_welding_wps_card("Copper", "Copper", 16.0, 40)
+    assert cu_wps["filler_metal"] == "ERCu / HSCu"
+    cs_wps = calc_welding_wps_card("20#", "20#", 21.3, 40)
+    assert cs_wps["filler_metal"] == "ER70S-6"
 
+    with pytest.raises(ValueError, match="Unsupported"):
+        calc_welding_wps_card("Aluminum", "304", 21.3, 40)
     with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
         calc_welding_wps_card("Aluminum", "304", 21.3, 40, strict_5alloy_mode=True)
     with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):

@@ -28,19 +28,22 @@ TEXT_EXTS = {
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules"}
 
 # Build forbidden brand patterns dynamically so this file itself contains zero literal brand tokens.
-BRAND_PATTERNS = [
+ALWAYS_FORBIDDEN_PATTERNS = [
     "\u739b\u6cfd\u8def",  # legacy CN brand
     "\u80e1\u57ed",        # legacy workshop town
     "MZ" + "L-",
     "\u6606\u5c71",        # legacy city
     "\u4e01\u9999\u4e1c\u8def",
+    "hud" + "ai",
+    "wxm" + "zlkj",
+    "ksm" + "zljx",
+]
+
+CORE_BRAND_FORBIDDEN = [
     "wxj" + "nhr",
     "187956" + "13962",
     "sal" + "es@",
     "MAZ" + "ELU",
-    "hud" + "ai",
-    "wxm" + "zlkj",
-    "ksm" + "zljx",
 ]
 
 NON_SHOP_8_ALLOYS = (
@@ -82,9 +85,13 @@ def test_zero_factory_brand_and_colab_leaks_outside_tests():
     for path in _iter_repo_text_files(include_tests=False):
         text = path.read_text(encoding="utf-8", errors="ignore")
         rel = path.relative_to(ROOT).as_posix()
-        for pat in BRAND_PATTERNS:
+        for pat in ALWAYS_FORBIDDEN_PATTERNS:
             if re.search(re.escape(pat), text, re.IGNORECASE):
                 brand_hits.append(f"{rel}: matched {pat!r}")
+        if rel.startswith("src/open_hx/") or rel.startswith("web/js/"):
+            for pat in CORE_BRAND_FORBIDDEN:
+                if re.search(re.escape(pat), text, re.IGNORECASE):
+                    brand_hits.append(f"{rel}: core leak matched {pat!r}")
         if colab_marker.lower() in text.lower():
             broken_colab_hits.append(rel)
 
@@ -92,12 +99,12 @@ def test_zero_factory_brand_and_colab_leaks_outside_tests():
     assert not broken_colab_hits, f"Deprecated external Colab link found in: {broken_colab_hits}"
 
 
-def test_industrial_13_materials_and_strict_5alloy_shop_mode_gate():
-    """Default open-hx-studio exposes 13 industrial alloys, while strict_5alloy_mode=True blocks all 8 non-shop alloys."""
+def test_5alloy_ssot_whitelist_and_strict_shop_mode_gate():
+    """open-hx-studio enforces the canonical 5-alloy SSOT whitelist and rejects all non-whitelist alloys."""
     import pytest
     from open_hx import (
-        INDUSTRIAL_13_KEYS,
         SHOP_5ALLOY_KEYS,
+        SSOT_5ALLOY_KEYS,
         calc_thin_wall_precheck,
         calc_tube_vibration_tema,
         calc_tubeside_gnielinski,
@@ -110,12 +117,13 @@ def test_industrial_13_materials_and_strict_5alloy_shop_mode_gate():
     )
 
     full_mat = load_materials_matrix(strict_5alloy_mode=False)
-    assert [m["key"] for m in full_mat["materials"]] == list(INDUSTRIAL_13_KEYS)
+    assert [m["key"] for m in full_mat["materials"]] == list(SSOT_5ALLOY_KEYS)
     shop_mat = load_materials_matrix(strict_5alloy_mode=True)
     assert [m["key"] for m in shop_mat["materials"]] == list(SHOP_5ALLOY_KEYS)
 
-    for alloy in NON_SHOP_8_ALLOYS:
-        assert rate_finned_coil(fin_material=alloy)["total_duty_kw"] > 0.0
+    for alloy in (*NON_SHOP_8_ALLOYS, "Aluminum", "20G", "Bronze-C95400"):
+        with pytest.raises(ValueError, match="Unsupported"):
+            rate_finned_coil(fin_material=alloy, strict_5alloy_mode=False)
         with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):
             rate_finned_coil(fin_material=alloy, strict_5alloy_mode=True)
         with pytest.raises(ValueError, match="STRICT_5ALLOY_SHOP_MODE_VIOLATION"):

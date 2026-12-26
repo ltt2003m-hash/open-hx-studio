@@ -5,7 +5,7 @@ OpenHX-Studio is engineered around **five-surface capability parity** with **zer
 ```text
 +---------------------------------------------------------------------------------+
 |            Unified v1.1.0 Physics, Materials & B-Rep Specification              |
-|  13-Alloy Global Library (T-dependent k,E,alpha,S) + Strict 5-Alloy Shop Mode   |
+|  5-Alloy SSOT Library (T-dependent k,E,alpha,S) + Strict 5-Alloy Shop Mode     |
 |  IAPWS-IF97 R1/R4 + ASHRAE Ch.1/31 + Wang(2000) + Kern + Pettigrew & Taylor     |
 |  Preheater <0.1 MPa & <100 kPa Guard | Non-Statutory Pressure Estimate Notice   |
 +-----------------------+-----------------------------------+---------------------+
@@ -14,7 +14,7 @@ OpenHX-Studio is engineered around **five-surface capability parity** with **zer
 +---------------------------------------+   +-------------------------------------+
 | src/open_hx/                          |   | web/js/                             |
 |  - fluid_props.py (IF97, ASHRAE, MEG) |   |  - hx_kernel.mjs (incl. 14 bench)   |
-|  - materials.py + materials_industrial|   |  - materials_data.mjs (13 alloys)   |
+|  - materials.py + materials_industrial|   |  - materials_data.mjs (5 SSOT)    |
 |  - benchmarks.py (14/14 BM-01..BM-14) |   |  - flange_data.mjs (160 records)    |
 |  - thermo.py (Wang/GW/BY/BD/Kern/FIV) |   |  - cad_export.mjs (R12 DXF/STL/SVG) |
 |  - corrosion.py (Verhoff/Okkes/ZN/K)  |   |  - step_export.mjs (AP214 B-Rep)    |
@@ -25,7 +25,7 @@ OpenHX-Studio is engineered around **five-surface capability parity** with **zer
             |               |               +-------------------------------------+
             v               v               | web/index.html + app.js + vendor/   |
 +-------------------+ +-----------------+   |  - Self-hosted Three.js (Zero CDN)  |
-| open-hx CLI       | | open-hx mcp     |   |  - 13-Alloy / Strict 5-Alloy Switch |
+| open-hx CLI       | | open-hx mcp     |   |  - 5-Alloy SSOT / Strict Shop Mode |
 | (20+ subcommands) | | 19 JSON-RPC 2.0 |   |  - 14/14 Live Literature Benchmarks |
 +-------------------+ +-----------------+   |  - OCCT B-Rep Summary & Section PNGs|
                                             +-------------------------------------+

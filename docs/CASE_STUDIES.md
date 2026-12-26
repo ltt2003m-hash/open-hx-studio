@@ -51,16 +51,16 @@ open-hx weight --length 1500 --height 900 --rows 4 --tube-pitch 50 --tube-od 21.
 open-hx export-step --target coil --length 1500 --height 900 --rows 4 --tube-pitch 50 --tube-od 21.3 --out /tmp/case1_dryer.step
 ```
 
-### Case 2: Seawater / Brine Cooler (`TA2` Titanium Tube + `Al1100` Fin, Wang 2000 & Strict Shop Mode Contrast)
+### Case 2: Industrial Chilled-Water Finned Coil (`Copper` Tube + `Copper` Fin, Wang 2000 & Strict Shop Gate Contrast)
 
-**Scenario**: Coastal/high-chloride industrial cooling coil using **Titanium Grade 2 (`TA2`, `ASME SB-338 Gr.2`)** tubes ($\text{Cl}^- \to 25,000\text{ ppm}$ seawater rated) and **`Al1100`** plate fins evaluated with **Wang et al. (2000)** (`--air-corr wang_2000`), demonstrating the 13-alloy global library vs. `Strict 5-Alloy Shop Mode` interception (`--strict-5alloy`).
+**Scenario**: Clean-air industrial cooling coil using **TP2 Copper (`ASTM B75 / C12200`)** tubes and **`Copper`** plate fins evaluated with **Wang et al. (2000)** (`--air-corr wang_2000`), verifying wet-coil psychrometrics alongside `Strict 5-Alloy Shop Mode` rejection (`--strict-5alloy`) for out-of-whitelist materials.
 
 ```bash
-# Default 13-Alloy Global Library (succeeds with conservation_audit.all_passed = true)
-open-hx rate --length 1600 --height 1000 --rows 4 --tube-pitch 38 --tube-od 16.0 --tube-wall 1.0 --tube-mat TA2 --fin-od 34.0 --fin-pitch 2.5 --fin-thk 0.25 --fin-mat Al1100 --fin-bond plate_collar --airflow 16500 --t-air-in 32 --rh-air-in 70 --fluid chilled_water --t-tube-in 7 --liquid-flow 18 --air-corr wang_2000
+# 5-Alloy SSOT Library (succeeds with conservation_audit.all_passed = true)
+open-hx rate --length 1600 --height 1000 --rows 4 --tube-pitch 38 --tube-od 16.0 --tube-wall 1.0 --tube-mat Copper --fin-od 34.0 --fin-pitch 2.5 --fin-thk 0.25 --fin-mat Copper --fin-bond plate_collar --airflow 16500 --t-air-in 32 --rh-air-in 70 --fluid chilled_water --t-tube-in 7 --liquid-flow 18 --air-corr wang_2000
 
-# Strict 5-Alloy Shop Mode (exits with code 2 and STRICT_5ALLOY_SHOP_MODE_VIOLATION)
-open-hx rate --tube-mat TA2 --fin-mat Al1100 --strict-5alloy
+# Out-of-whitelist material rejection under Strict 5-Alloy Shop Mode (exit code 2)
+open-hx rate --tube-mat Bronze-C95400 --fin-mat Copper --strict-5alloy
 ```
 
 ### Case 3: Flue-Gas Air Preheater (`09CrCuSb` ND Steel, Multi-Acid Dew-Point & `< 100 kPa` Redline)

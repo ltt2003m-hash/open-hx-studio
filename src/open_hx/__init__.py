@@ -32,7 +32,6 @@ from .flange import (
     render_flange_collision_svg,
 )
 from .materials import (
-    INDUSTRIAL_13_KEYS,
     SHOP_5ALLOY_KEYS,
     SSOT_5ALLOY_KEYS,
     check_material_corrosion_compatibility,
@@ -129,7 +128,6 @@ __all__ = [
     "load_materials_matrix",
     "select_corrosion_material",
     "check_regulatory_scope",
-    "INDUSTRIAL_13_KEYS",
     "SHOP_5ALLOY_KEYS",
     "SSOT_5ALLOY_KEYS",
     "load_industrial_materials",

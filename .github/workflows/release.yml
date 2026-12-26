@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - "v*"
+      - "r*"
   workflow_dispatch:
 
 permissions:
@@ -52,10 +52,10 @@ jobs:
 
   github-release:
     needs: build-artifacts
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/r')
     runs-on: ubuntu-latest
     steps:
-      - name: Download PyPI artifacts
+      - name: Download Python distribution artifacts
         uses: actions/download-artifact@v4
         with:
           name: open-hx-studio-pypi
@@ -71,29 +71,9 @@ jobs:
           files: dist/*
           generate_release_notes: true
 
-  publish-pypi:
-    needs: github-release
-    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PYPI_PUBLISH == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/p/open-hx-studio
-    permissions:
-      id-token: write
-    steps:
-      - name: Download PyPI artifacts only
-        uses: actions/download-artifact@v4
-        with:
-          name: open-hx-studio-pypi
-          path: dist-pypi
-      - name: Publish Python wheel & sdist to PyPI (OIDC)
-        uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist-pypi/
-
   publish-npm:
     needs: github-release
-    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_NPM_PUBLISH == 'true'
+    if: startsWith(github.ref, 'refs/tags/r') && vars.ENABLE_NPM_PUBLISH == 'true'
     runs-on: ubuntu-latest
     env:
       NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -26,17 +26,17 @@ jobs:
           pip install -e ".[dev]"
           python -m playwright install chromium
           sudo python -m playwright install-deps chromium || true
-      - name: Run full pytest suite (physics, benchmarks, 13-alloy/5-alloy, parity, compliance, E2E)
+      - name: Run full pytest suite (physics, benchmarks, 5-alloy SSOT, parity, compliance, E2E)
         run: python -m pytest -v
       - name: Run Node ESM tests
         run: node --test tests/kernel.test.mjs
-      - name: Verify CLI commands, benchmarks, 13/5 alloys, AP214 STEP, CNC G-Code, R12 DXF & Watertight STL
+      - name: Verify CLI commands, benchmarks, 5-alloy SSOT, AP214 STEP, CNC G-Code, R12 DXF & Watertight STL
         run: |
           open-hx --version
           open-hx benchmark --format json > /tmp/bench.json
           open-hx materials --format json > /tmp/mats_all.json
           open-hx materials --strict-5alloy --format json > /tmp/mats_shop.json
-          open-hx rate --tube-mat TA2 --fin-mat Al1100 --air-correlation wang_2000 > /tmp/rate.json
+          open-hx rate --tube-mat 304 --fin-mat Copper --air-correlation wang_2000 > /tmp/rate.json
           open-hx dewpoint --h2o 10 --so3 15 > /tmp/dew.json
           open-hx flange --dn 100 --standard GOST > /tmp/flange_info.json
           open-hx collision --dn 100 --std-a GOST --std-b EN > /tmp/collision.json
@@ -62,7 +62,7 @@ jobs:
 
           bench = json.loads(Path("/tmp/bench.json").read_text())
           assert bench["all_passed"] is True and bench["total_cases"] >= 14
-          assert json.loads(Path("/tmp/mats_all.json").read_text())["count"] == 13
+          assert json.loads(Path("/tmp/mats_all.json").read_text())["count"] == 5
           assert json.loads(Path("/tmp/mats_shop.json").read_text())["count"] == 5
           assert validate_r12_dxf(Path("/tmp/coil.dxf").read_text())["valid"]
           assert check_stl_watertight(Path("/tmp/coil.stl").read_text())["watertight"]

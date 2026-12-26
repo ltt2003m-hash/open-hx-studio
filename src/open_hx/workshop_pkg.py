@@ -285,40 +285,12 @@ def calc_welding_wps_card(
 
     ss_set = {"304", "316L"}
     cs_set = {"20#", "09CrCuSb"}
-    al_set = {"Al1060", "Al1100", "Al3003"}
-    ni_set = {"Hastelloy C-276", "Inconel 625"}
     dissimilar = m_tube != m_base
     dissimilar_ss_cs = (m_tube in ss_set and m_base in cs_set) or (m_tube in cs_set and m_base in ss_set)
 
     if dissimilar_ss_cs:
         filler = "ER309L"
         wps_note = "异种钢过渡焊接(不锈钢<->碳钢/ND钢)：强制选用 ER309L (23Cr-12Ni) 焊丝，严控稀释率 <= 25%，层间温度 <= 150 C，防止马氏体脆化。"
-    elif m_tube == "TA2" or m_base == "TA2":
-        if m_tube == "TA2" and m_base == "TA2":
-            filler = "ERTi-2"
-            wps_note = "工业纯钛 TA2 同质焊接：高纯氩(99.999%)双面及拖罩保护，焊道严格控制银白/淡黄色无氧化。"
-        else:
-            filler = "ERTi-2 (Explosion-Clad / Mechanical Roll)"
-            wps_note = "钛与异种钢不可直接熔焊（防脆性 Fe-Ti 金属间化合物）：须采用钛复合板过渡焊接或胀接+密封焊。"
-    elif m_tube in al_set or m_base in al_set:
-        if m_tube in al_set and m_base in al_set:
-            filler = "ER4043" if "Al3003" in (m_tube, m_base) else "ER1100"
-            wps_note = "铝合金焊接/钎焊：AC-TIG 交流高频引弧或真空/氮气保护钎焊，焊前严格去除氧化膜。"
-        else:
-            filler = "Brazed Transition / Mechanical Expand"
-            wps_note = "铝与钢/铜异种连接严禁直接熔焊：须采用钎焊过渡或机械胀接工艺。"
-    elif "Hastelloy C-276" in (m_tube, m_base):
-        filler = "ERNiCrMo-4"
-        wps_note = "哈氏合金 C-276 焊接：选用 ERNiCrMo-4 焊丝，低线能量、层间温度 <= 100 C 防碳化物析出。"
-    elif "Inconel 625" in (m_tube, m_base):
-        filler = "ERNiCrMo-3"
-        wps_note = "Inconel 625 镍基合金（含异种过渡）焊接：选用 ERNiCrMo-3 焊丝，高纯氩背面保护，防热裂纹。"
-    elif "2205" in (m_tube, m_base):
-        filler = "ER2209" if (m_tube == "2205" and m_base == "2205") else "ER2209 / ER309L"
-        wps_note = "2205 双相不锈钢焊接：选用 ER2209 过镍焊材维持 40-60% 奥氏体/铁素体相比例，控制热输入 0.5-1.5 kJ/mm，层间温度 <= 150 C。"
-    elif "CuNi 90/10" in (m_tube, m_base):
-        filler = "ERCuNi"
-        wps_note = "CuNi 90/10 白铜焊接：选用含钛脱氧 ERCuNi (70/30 Cu-Ni) 焊丝，高纯氩保护。"
     elif m_tube == "Copper" and m_base == "Copper":
         filler = "ERCu / HSCu"
         wps_note = "紫铜同质焊接：焊前预热 150~250 C，采用高纯氩保护，防未熔合与气孔。"
@@ -345,21 +317,8 @@ def calc_welding_wps_card(
     deposited_kg = weld_area_m2 * w_len * rho
     consumable_kg = round(deposited_kg / eff, 2)
 
-    needs_ar_purge = (
-        m_tube in ss_set
-        or m_base in ss_set
-        or m_tube in ni_set
-        or m_base in ni_set
-        or "TA2" in (m_tube, m_base)
-        or "2205" in (m_tube, m_base)
-        or filler == "ER309L"
-    )
-    if m_tube in al_set or m_base in al_set:
-        shielding_gas = "Ar (99.995% AC-TIG) 12-18 L/min" if proc == "TIG" else "Nitrogen / Vacuum Brazing Atmosphere"
-    elif "TA2" in (m_tube, m_base):
-        shielding_gas = "Ar (99.999% + Trailing Shield) 15-22 L/min"
-    else:
-        shielding_gas = "Ar (99.99%) 10-15 L/min" if proc == "TIG" else "Fused/Agglomerated Flux (300-350 C x 2h bake)"
+    needs_ar_purge = m_tube in ss_set or m_base in ss_set or filler == "ER309L"
+    shielding_gas = "Ar (99.99%) 10-15 L/min" if proc == "TIG" else "Fused/Agglomerated Flux (300-350 C x 2h bake)"
     back_purge = "Ar 5-8 L/min" if (proc == "TIG" and needs_ar_purge) else "N/A"
     current_a = "95-145 A (DCEN)" if proc == "TIG" else "320-460 A (DCEP)"
     voltage_v = "11-15 V" if proc == "TIG" else "28-32 V"
@@ -368,14 +327,10 @@ def calc_welding_wps_card(
         preheat_c = "100-150 C (if thk >= 16mm)"
     elif m_tube == "Copper":
         preheat_c = "150-250 C"
-    elif "TA2" in (m_tube, m_base) or m_tube in ni_set or m_base in ni_set or "2205" in (m_tube, m_base):
-        preheat_c = "Ambient (>= 15 C; NO preheat)"
     else:
         preheat_c = "Ambient (>= 10 C)"
 
-    if "Hastelloy C-276" in (m_tube, m_base) or "Inconel 625" in (m_tube, m_base):
-        interpass_c = "<= 100 C"
-    elif needs_ar_purge:
+    if needs_ar_purge:
         interpass_c = "<= 150 C"
     else:
         interpass_c = "<= 250 C"
@@ -561,14 +516,6 @@ def generate_cnc_drilling_gcode(
         "09CrCuSb": (900.0, 110.0),
         "304": (520.0, 65.0),
         "316L": (520.0, 65.0),
-        "Al1060": (2200.0, 240.0),
-        "Al1100": (2100.0, 230.0),
-        "Al3003": (1950.0, 210.0),
-        "TA2": (380.0, 50.0),
-        "2205": (400.0, 52.0),
-        "Hastelloy C-276": (260.0, 38.0),
-        "Inconel 625": (240.0, 35.0),
-        "CuNi 90/10": (1100.0, 130.0),
     }
     base_s, base_f = mat_params[mat]
 
@@ -771,8 +718,6 @@ def generate_pressure_test_record(
 
     is_micro = p_mpa < 0.1
     has_austenitic_ss = "304" in (m_tube, m_shell) or "316L" in (m_tube, m_shell)
-    has_duplex_or_ni = any(m in ("2205", "Hastelloy C-276", "Inconel 625") for m in (m_tube, m_shell))
-    has_ti_or_cuni = any(m in ("TA2", "CuNi 90/10") for m in (m_tube, m_shell))
     inspection_claim = "按合同约定"
 
     if mode == "hydrostatic":
@@ -780,12 +725,6 @@ def generate_pressure_test_record(
         if has_austenitic_ss:
             medium = "洁净工业水 (不锈钢设备 Cl- <= 25 mg/L)"
             chloride_limit = "Cl- <= 25 mg/L"
-        elif has_duplex_or_ni:
-            medium = "洁净工业水 (双相钢/镍基合金设备 Cl- <= 50 mg/L)"
-            chloride_limit = "Cl- <= 50 mg/L"
-        elif has_ti_or_cuni:
-            medium = "洁净工业水 (钛/铜镍耐氯离子设备 Cl- <= 200 mg/L)"
-            chloride_limit = "Cl- <= 200 mg/L"
         else:
             medium = "洁净工业水 (常温 >= 5 C)"
             chloride_limit = "N/A (CS/ND/Copper)"

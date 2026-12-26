@@ -1,4 +1,4 @@
-"""OpenHX-Studio 13-Alloy Global Industrial Standard Library & Strict 5-Alloy Shop Mode Gate."""
+"""OpenHX-Studio Strict 5-Alloy SSOT Industrial Material Library & Temperature-Dependent Curves."""
 
 from __future__ import annotations
 
@@ -12,21 +12,6 @@ DATA_5STD_PATH = Path(__file__).resolve().parent / "data" / "materials_5std.json
 
 SHOP_5ALLOY_KEYS: Tuple[str, ...] = ("Copper", "304", "316L", "20#", "09CrCuSb")
 SSOT_5ALLOY_KEYS: Tuple[str, ...] = SHOP_5ALLOY_KEYS
-INDUSTRIAL_13_KEYS: Tuple[str, ...] = (
-    "Copper",
-    "304",
-    "316L",
-    "20#",
-    "09CrCuSb",
-    "Al1060",
-    "Al1100",
-    "Al3003",
-    "TA2",
-    "2205",
-    "Hastelloy C-276",
-    "Inconel 625",
-    "CuNi 90/10",
-)
 
 _RAW_DB: Dict[str, Any] = json.loads(DATA_INDUSTRIAL_PATH.read_text(encoding="utf-8"))
 _MATERIALS_BY_KEY: Dict[str, Dict[str, Any]] = {m["key"]: m for m in _RAW_DB["materials"]}
@@ -48,9 +33,6 @@ _ALIAS_MAP.update(
         "SA106": "20#",
         "SA516": "20#",
         "SA51670": "20#",
-        "CUNI9010": "CuNi 90/10",
-        "ALLOYC276": "Hastelloy C-276",
-        "ALLOY625": "Inconel 625",
     }
 )
 
@@ -106,10 +88,11 @@ def resolve_material_key(
     if canon is None:
         if strict_5alloy_mode:
             raise ValueError(
-                f"Unsupported {field_name} {material!r}. Allowed Strict 5-Alloy Shop Mode: {', '.join(SHOP_5ALLOY_KEYS)}."
+                f"STRICT_5ALLOY_SHOP_MODE_VIOLATION: Unsupported {field_name} {material!r}. "
+                f"Allowed Strict 5-Alloy Shop Mode: {', '.join(SHOP_5ALLOY_KEYS)}."
             )
         raise ValueError(
-            f"Unsupported {field_name} {material!r}. Allowed 13-alloy industrial library: {', '.join(INDUSTRIAL_13_KEYS)}."
+            f"Unsupported {field_name} {material!r}. Allowed 5-alloy SSOT library: {', '.join(SHOP_5ALLOY_KEYS)}."
         )
 
     if strict_5alloy_mode and canon not in SHOP_5ALLOY_KEYS:
@@ -121,12 +104,9 @@ def resolve_material_key(
 
 
 def load_industrial_materials(strict_5alloy_mode: bool = False) -> Dict[str, Any]:
-    """Load the 13-alloy industrial standard matrix (default) or Strict 5-Alloy Shop whitelist."""
+    """Load the 5-alloy SSOT industrial standard matrix (Copper, 304, 316L, 20#, 09CrCuSb)."""
     _require_bool(strict_5alloy_mode, "strict_5alloy_mode")
-    if strict_5alloy_mode:
-        mats = [dict(m) for m in _RAW_DB["materials"] if m["is_shop_5alloy"]]
-    else:
-        mats = [dict(m) for m in _RAW_DB["materials"]]
+    mats = [dict(m) for m in _RAW_DB["materials"] if m["key"] in SHOP_5ALLOY_KEYS]
     fin_mats = [
         {
             "key": m["key"],
@@ -144,7 +124,7 @@ def load_industrial_materials(strict_5alloy_mode: bool = False) -> Dict[str, Any
         "schema_version": _RAW_DB["schema_version"],
         "strict_5alloy_mode": strict_5alloy_mode,
         "shop_5alloy_keys": list(SHOP_5ALLOY_KEYS),
-        "industrial_13_keys": list(INDUSTRIAL_13_KEYS),
+        "ssot_5alloy_keys": list(SSOT_5ALLOY_KEYS),
         "materials": mats,
         "fin_materials": fin_mats,
         "fin_processes": [dict(p) for p in _RAW_DB["fin_processes"]],
@@ -152,7 +132,7 @@ def load_industrial_materials(strict_5alloy_mode: bool = False) -> Dict[str, Any
 
 
 def list_materials(*, strict_5alloy_mode: bool = False) -> List[Dict[str, Any]]:
-    """Return list of the 13 industrial materials (or 5 shop alloys when strict_5alloy_mode=True)."""
+    """Return list of the 5 SSOT industrial materials."""
     return load_industrial_materials(strict_5alloy_mode=strict_5alloy_mode)["materials"]
 
 
@@ -256,13 +236,13 @@ def format_materials_markdown(
     strict_5alloy_mode: bool = False,
     temp_c: Optional[float] = None,
 ) -> str:
-    """Render 13-alloy industrial or 5-alloy shop mode specification table in Markdown."""
+    """Render 5-alloy SSOT industrial specification table in Markdown."""
     t_eval = 20.0 if temp_c is None else _require_finite(temp_c, "temp_c")
     mats = list_materials(strict_5alloy_mode=strict_5alloy_mode)
     mode_lbl = (
         "Strict 5-Alloy Shop Mode (5 Shop Alloys)"
         if strict_5alloy_mode
-        else "Global 13-Alloy Industrial Library (13 Standard Alloys)"
+        else "Canonical 5-Alloy SSOT Industrial Library (5 Standard Alloys)"
     )
     lines = [
         f"# OpenHX-Studio Material Library — {mode_lbl}",

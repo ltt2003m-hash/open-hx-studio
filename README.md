@@ -1,6 +1,6 @@
 # OpenHX-Studio
 
-**Deterministic Heat-Exchanger Physics Engine (14/14 Literature Benchmarks, Max Err `0.02599%`), Real OCCT 8.0.1 B-Rep CAD (`BRepCheck_Analyzer: VALID`), 13-Alloy Global Library + Strict 5-Alloy Shop Mode, Workshop CAM Pack & Pure-Browser 3D Workbench**
+**Deterministic Heat-Exchanger Physics Engine (14/14 Literature Benchmarks, Max Err `0.02599%`), Real OCCT 8.0.1 B-Rep CAD (`BRepCheck_Analyzer: VALID`), 5-Alloy SSOT Library + Strict 5-Alloy Shop Mode, Workshop CAM Pack & Pure-Browser 3D Workbench**
 
 [![CI](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-GitHub_Pages-0ea5e9)](https://ltt2003m-hash.github.io/open-hx-studio/)
@@ -17,10 +17,10 @@
 
 <p align="center">
   <a href="https://ltt2003m-hash.github.io/open-hx-studio/">
-    <img src="docs/assets/workbench_procurement.png" alt="OpenHX-Studio Zero-CDN 3D Heat Exchanger Workbench — 13-Alloy Library, Strict 5-Alloy Shop Mode & OCCT Verified Badges" width="880" />
+    <img src="docs/assets/workbench_procurement.png" alt="OpenHX-Studio Zero-CDN 3D Heat Exchanger Workbench — 5-Alloy SSOT Library, Strict 5-Alloy Shop Mode & OCCT Verified Badges" width="880" />
   </a>
   <br />
-  <sub>Pure-Browser Zero-CDN 3D WebGL Workbench (EN / 中文 · SI ↔ IP · 13-Alloy / 5-Alloy Shop Toggle) · <a href="https://ltt2003m-hash.github.io/open-hx-studio/">Launch Live Workbench</a> · <a href="web/assets/demo/open_hx_studio_demo.gif">Animated Overview GIF</a></sub>
+  <sub>Pure-Browser Zero-CDN 3D WebGL Workbench (EN / 中文 · SI ↔ IP · 5-Alloy SSOT / Strict Shop Toggle) · <a href="https://ltt2003m-hash.github.io/open-hx-studio/">Launch Live Workbench</a> · <a href="web/assets/demo/open_hx_studio_demo.gif">Animated Overview GIF</a></sub>
 </p>
 
 ---
@@ -78,49 +78,50 @@ Run all 14 literature benchmarks anytime via CLI (`open-hx benchmark`), Python (
 
 ---
 
-## 13-Alloy Global Industrial Library & One-Click `Strict 5-Alloy Shop Mode`
+## 5-Alloy SSOT Industrial Library & One-Click `Strict 5-Alloy Shop Mode`
 
-OpenHX-Studio decouples open-source international alloy data from shop-floor manufacturing constraints:
-- **Default Open-Source Mode (`strict_5alloy_mode=False`)**: Exposes **13 international industrial materials** with authoritative standards, density $\rho$, $T_{\max}$, temperature-dependent $k(T), E(T), \alpha(T), S(T)$ curves, velocity limits, and corrosion boundaries (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10`).
-- **One-Click `Strict 5-Alloy Shop Mode` (`--strict-5alloy` / `strict_5alloy_mode=True` / Web Topbar Toggle)**: Immediately filters and locks all calculations, STEP/CAM exports, and dropdowns to the 5 shop alloys (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`), raising `STRICT_5ALLOY_SHOP_MODE_VIOLATION` if any non-5 alloy is requested.
+OpenHX-Studio enforces a verified industrial alloy library with full temperature-dependent curves and explicit shop-floor gating:
+- **Canonical 5-Alloy SSOT Whitelist (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`)**: Full standards traceability (`ASTM B75`, `ASTM A249`, `GB/T 8163`, `ASME SA-106`, `GB/T 41999`), density $\rho$, $T_{\max}$, temperature-interpolated $k(T), E(T), \alpha(T), S(T)$ curves, velocity erosion bounds, and multi-acid corrosion envelopes (`src/open_hx/data/materials_industrial.json`, `web/js/materials_data.mjs`).
+- **One-Click `Strict 5-Alloy Shop Mode` (`--strict-5alloy` / `strict_5alloy_mode=True` / Web Topbar Toggle)**: Locks dropdowns, solvers, and STEP/CAM exports to the 5 shop alloys and raises `STRICT_5ALLOY_SHOP_MODE_VIOLATION` if any non-whitelist material is requested.
 - **6 Verified Fin-Bonding Processes**: `tension_wound` (`缠绕`), `plate_collar` (`套片`), `g_embedded` (`镶嵌`), `integral_rolled` (`整体轧制`), `hf_welded` (`高频焊`), `brazed` (`钎焊`).
 - **Non-Statutory Pressure Vessel Pre-Check Disclaimer**: All ASME Sec VIII Div.1 / GB/T 150.3 calculations are **engineering pre-estimates only** (`ENGINEERING PRE-ESTIMATE ONLY — DOES NOT REPLACE STATUTORY PRESSURE VESSEL DESIGN STAMP`), excluding external-pressure/vacuum buckling, nozzle reinforcement, and fatigue. Preheaters enforce `< 0.1 MPa` and `< 100 kPa` hard gates.
 
 ---
 
-## Three Seamless Workbench Personas
+## Three Seamless Workbench Personas & Official Manufacturing Handoff
 
 | 1. Procurement Quick-Start (Zero Technical Barrier) | 2. R&D Physics Sweep & Boundary Validation | 3. Workshop STEP B-Rep & CAM Pack |
 | :---: | :---: | :---: |
 | <img src="docs/assets/workbench_procurement.png" alt="Procurement Quick-Start Workbench" width="280" /> | <img src="docs/assets/workbench_rnd_sweep.png" alt="R&D Physics Sweep Workbench" width="280" /> | <img src="docs/assets/workbench_cnc_wps.png" alt="Workshop CAM & CNC Toolpath Workbench" width="280" /> |
-| 13-Alloy Library + one-click `Strict 5-Alloy Shop Mode`, 5 scenario presets, 4 traffic-light verdicts, 5-std flange caliper lookup, bare-core mass anti-downgrade audit, and offline `.JSON`/`.TXT` spec export. | **Bell-Delaware**, **Kern**, **Gnielinski / Colebrook**, **Wang (2000) / Gray-Webb / Briggs-Young**, **TEMA / Pettigrew & Taylor FIV**, **ASME/GB** pre-check, 1D/2D sweeps & 14/14 live literature benchmarks. | Zero-dependency **ISO 10303-21 AP214 `.step`**, strict `AC1009` R12 `.dxf`, 2-manifold `.stl`, 6 m 1D cutting-stock nesting, `ER309L` WPS cards, NN+2-opt CNC `.nc` G-Code, pressure test & caliper gauge cards. |
+| 5-Alloy SSOT + one-click `Strict 5-Alloy Shop Mode`, 5 scenario presets, 4 traffic-light verdicts, 5-std flange caliper lookup, bare-core mass anti-downgrade audit, Web3Forms/MAZELU RFQ handoff & offline `.JSON`/`.TXT` export. | **Bell-Delaware**, **Kern**, **Gnielinski / Colebrook**, **Wang (2000) / Gray-Webb / Briggs-Young**, **TEMA / Pettigrew & Taylor FIV**, **ASME/GB** pre-check, 1D/2D sweeps & 14/14 live literature benchmarks. | Zero-dependency **ISO 10303-21 AP214 `.step`**, strict `AC1009` R12 `.dxf`, 2-manifold `.stl`, 6 m 1D cutting-stock nesting, `ER309L` WPS cards, NN+2-opt CNC `.nc` G-Code, pressure test & caliper gauge cards. |
 
 - **Live Zero-CDN Web Workbench**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/)
 - **Repository Telemetry Ledger**: [https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html](https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html)
+- **Official Manufacturing Partner (`MAZELU Heat Exchange`)**: [https://www.wxjnhr.com/](https://www.wxjnhr.com/) · [Quick RFQ Builder Payload Handoff](https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&ref_tool=open-hx-studio) · `sales@wxjnhr.com`
 
 ---
 
 ## Quickstart by Role
 
 ### 1. Zero-Install Browser Mode (Procurement & Field Inspection)
-Open [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (or serve `web/` over any local static HTTP server). Toggle **EN | 中文**, **SI | IP**, and **13-Alloy Library ↔ Strict 5-Alloy Shop Mode**, inspect the 4 traffic lights, run the **14-case Literature Benchmarks**, inspect **OCCT B-Rep & Section Cuts**, and download `.step`, `.dxf`, `.stl`, `.svg`, or an offline RFQ specification pack.
+Open [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/) (or serve `web/` over any local static HTTP server). Toggle **EN | 中文**, **SI | IP**, and **5-Alloy SSOT ↔ Strict 5-Alloy Shop Mode**, inspect the 4 traffic lights, run the **14-case Literature Benchmarks**, inspect **OCCT B-Rep & Section Cuts**, browse **7 Blender 4.5.3 Cycles OPTIX 1920x1080 cutaway WebP plates**, and download `.step`, `.dxf`, `.stl`, `.svg`, or handoff directly to the MAZELU RFQ Builder.
 
 ### 2. CLI & Python API (R&D Engineers & Shop CAM)
 
 ```bash
-pip install open-hx-studio
-# Or install with optional OCCT B-Rep verification kernel:
-pip install "open-hx-studio[occt]"
+pip install "git+https://github.com/ltt2003m-hash/open-hx-studio.git"
+# Or install locally with optional OCCT B-Rep verification kernel:
+pip install -e ".[dev,occt]"
 
 # Run all 14 authoritative literature & standard benchmarks
 open-hx benchmark --format md
 
-# Inspect 13-alloy industrial library (or lock to Strict 5-Alloy Shop Mode)
+# Inspect 5-alloy SSOT library with temperature-dependent k(T), E(T), alpha(T), S(T)
 open-hx materials --temp 150
 open-hx materials --strict-5alloy
 
 # Finned-coil rating (Wang 2000 / Briggs-Young / Gray-Webb) + conservation audit
-open-hx rate --length 1500 --height 900 --rows 4 --tube-mat TA2 --fin-mat Al1100 --air-corr wang_2000
+open-hx rate --length 1500 --height 900 --rows 4 --tube-mat 304 --fin-mat Copper --air-corr wang_2000
 open-hx rate --length 1500 --height 900 --rows 4 --tube-mat 304 --fin-mat 304 --fin-bond hf_welded --strict-5alloy
 
 # Bell-Delaware shell-side + TEMA/Pettigrew & Taylor FIV + ASME/GB pre-check
@@ -150,26 +151,33 @@ Expose all 19 deterministic thermal, benchmark, alloy library, vibration, thin-w
 }
 ```
 
-### 4. Browser / Node.js ESM (`npm install open-hx-studio`)
+### 4. Browser / Node.js ESM (`web/js/hx_kernel.mjs`)
 
 ```js
 import { rateFinnedCoil, runLiteratureBenchmarks, loadMaterialsMatrix } from "open-hx-studio";
 
 const bench = runLiteratureBenchmarks(); // 14/14 PASS, max_rel_err_pct <= 0.02599%
-const alloys = loadMaterialsMatrix(false); // 13 industrial alloys
-const res = rateFinnedCoil({ tube_material: "TA2", fin_material: "Al1100", air_correlation: "wang_2000" });
+const alloys = loadMaterialsMatrix(false); // 5-alloy SSOT library
+const res = rateFinnedCoil({ tube_material: "304", fin_material: "Copper", air_correlation: "wang_2000" });
 ```
 
 ---
 
-## Anti-Hallucination Benchmark (`ThermalEquip-Bench`)
+## Anti-Hallucination Benchmark (`ThermalEquip-Bench`) & Colab A100 Verification
 
-Evaluated on the 500-item `ThermalEquip-Bench` suite:
+Measured on the immutable **500-item `ThermalEquip-Bench`** (`NVIDIA A100-SXM4-40GB` + live API verification; receipt: [colab_execution_receipt.json](web/assets/data/colab_execution_receipt.json), full scores: [leaderboard.json](web/assets/data/leaderboard.json)):
 
-| Solver / Model | Track A: Flange (150) | Track B: Thermal (150) | Track C: Regulatory (100) | Track D: Material (100) | Overall (500) |
+| Solver / Model | Flange (150) | Thermal (150) | Regulatory (100) | Material (100) | Overall (500) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| **Unassisted LLM Baseline (Zero-Shot)** | `38.00%` | `41.33%` | `63.00%` | `70.00%` | **`50.40%`** |
-| **OpenHX-Studio Deterministic Grounding** | `100.00%` | `100.00%` | `100.00%` | `100.00%` | **`100.00%`** |
+| **`open-hx + thermal-engineering-mcp` (Deterministic Solver)** | `92.00%` | **`100.00%`** | `88.00%` | `88.00%` | **`92.80%` (`464/500`)** |
+| `deepseek-chat` (500-item live API, zero-shot) | `37.33%` | `42.00%` | `60.00%` | `71.00%` | `50.00%` (`250/500`) |
+| `deepseek-ai/DeepSeek-R1-Distill-Qwen-7B` | `28.00%` | `26.00%` | `46.00%` | `47.00%` | `34.80%` (`174/500`) |
+| `Qwen/Qwen2.5-14B-Instruct` | `26.67%` | `6.67%` | `46.00%` | `70.00%` | `33.20%` (`166/500`) |
+| `Qwen/Qwen2.5-Coder-7B-Instruct` | `40.00%` | `6.00%` | `33.00%` | `56.00%` | `31.80%` (`159/500`) |
+| `Qwen/Qwen2.5-7B-Instruct` | `30.00%` | `6.00%` | `43.00%` | `47.00%` | `28.80%` (`144/500`) |
+
+- **Colab A100 CAD & Thermophysical Generation**: `124` watertight `.step`, `124` `AC1009` R12 `.dxf`, and `124` `.stl` assemblies (`build123d 0.15.0` + `ezdxf 1.4.5`, [cad_catalog.json](web/assets/data/cad_catalog.json)) plus **`100,000`-row `CoolProp 8.1.0`** dataset ([coolprop_100k_summary.json](web/assets/data/coolprop_100k_summary.json)).
+- **Non-Video Engineering Cutaway Plates**: 7 `1920x1080` WebP plates (`48 KB–241 KB`, [flow_plates_manifest.json](web/assets/flow_plates/flow_plates_manifest.json)), locally rendered at `3840x2160` with **Blender 4.5.3 LTS Cycles OPTIX** (honest local fallback while Google Flow account region awaits eligible login).
 
 ---
 

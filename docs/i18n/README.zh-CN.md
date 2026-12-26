@@ -1,6 +1,6 @@
 # OpenHX-Studio（简体中文）
 
-**工业换热器确定性物理内核（14/14 权威文献基准，最大误差 `0.02599%`）· 真 OCCT 8.0.1 B-Rep 实体实测（`BRepCheck_Analyzer: VALID`）· 13 材质全球库与一键 Strict 5-Alloy 车间模式 · 纯浏览器 3D 工作台**
+**工业换热器确定性物理内核（14/14 权威文献基准，最大误差 `0.02599%`）· 真 OCCT 8.0.1 B-Rep 实体实测（`BRepCheck_Analyzer: VALID`）· 5 材质 SSOT 工业库与 `Strict 5-Alloy 车间模式` · 纯浏览器 3D 工作台**
 
 [![CI](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/ltt2003m-hash/open-hx-studio/actions/workflows/ci.yml)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-GitHub_Pages-0ea5e9)](https://ltt2003m-hash.github.io/open-hx-studio/)
@@ -17,7 +17,7 @@
     <img src="../assets/workbench_procurement.png" alt="OpenHX-Studio 零 CDN 三维换热器工作台" width="880" />
   </a>
   <br />
-  <sub>纯浏览器零 CDN 3D WebGL 工作台（EN / 中文 · SI ↔ IP · 13 材质库 / Strict 5-Alloy 车间切换）· <a href="https://ltt2003m-hash.github.io/open-hx-studio/">在线启动工作台</a> · <a href="../../web/assets/demo/open_hx_studio_demo.gif">查看动态演示 GIF</a></sub>
+  <sub>纯浏览器零 CDN 3D WebGL 工作台（EN / 中文 · SI ↔ IP · 5 材质 SSOT / Strict 5-Alloy 车间切换）· <a href="https://ltt2003m-hash.github.io/open-hx-studio/">在线启动工作台</a> · <a href="../../web/assets/demo/open_hx_studio_demo.gif">查看动态演示 GIF</a></sub>
 </p>
 
 ---
@@ -57,11 +57,12 @@
 
 ---
 
-## 13 材质全球库与一键 `Strict 5-Alloy Shop Mode`
+## 5 材质 SSOT 工业库与一键 `Strict 5-Alloy Shop Mode`
 
-- **默认开源全工业库 (`strict_5alloy_mode=False`)**：提供 **13 种国际标准材质**（`Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10`），内置随温度变化的 $k(T), E(T), \alpha(T), S(T)$ 曲线与氯离子/海水/硫酸/氟化物耐蚀边界。
-- **一键 `Strict 5-Alloy Shop Mode`（`--strict-5alloy` / `strict_5alloy_mode=True` / Web 顶部开关）**：立即过滤并锁定为车间 5 材质（`Copper`, `304`, `316L`, `20#`, `09CrCuSb`），尝试非 5 材质即刻抛出 `STRICT_5ALLOY_SHOP_MODE_VIOLATION` 拦截。
+- **5 材质 SSOT 工业库 (`Copper`, `304`, `316L`, `20#`, `09CrCuSb`)**：内置随温度变化的 $k(T), E(T), \alpha(T), S(T)$ 曲线与氯离子/硫酸/氨介质耐蚀边界。
+- **一键 `Strict 5-Alloy Shop Mode`（`--strict-5alloy` / `strict_5alloy_mode=True` / Web 顶部开关）**：锁定车间 5 材质白名单，尝试非白名单材质即刻抛出 `STRICT_5ALLOY_SHOP_MODE_VIOLATION` 拦截。
 - **非签章声明与常微压红线**：ASME Sec VIII Div.1 / GB/T 150.3 壁厚校核仅供**工程预估校核参考，严禁替代法定压力容器设计签章与监检**；烟气空预器严格守恒 `< 0.1 MPa` 与 `< 100 kPa` 双重硬红线；WPS 与试压文件统一标注 `"按合同约定"`。
+- **官方制造合作伙伴 (`MAZELU Heat Exchange`)**：[https://www.wxjnhr.com/](https://www.wxjnhr.com/) · [携带计算载荷直达报价器](https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&ref_tool=open-hx-studio) · `sales@wxjnhr.com`
 
 ---
 
@@ -72,7 +73,7 @@ pip install open-hx-studio
 pip install "open-hx-studio[occt]"   # 可选：启用真实 OCCT B-Rep 验货内核
 
 open-hx benchmark --format md        # 运行 14 组权威文献基准
-open-hx materials --temp 150         # 查看 13 材质随温物性与耐蚀边界
+open-hx materials --temp 150         # 查看 5 材质 SSOT 随温物性与耐蚀边界
 open-hx materials --strict-5alloy    # 切换至车间 5 材质红线模式
 
 # 完整测试（含真实 OCCT B-Rep 门禁与 Playwright 桌面/移动端 E2E）

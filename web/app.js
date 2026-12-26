@@ -7,8 +7,8 @@ import { OrbitControls } from "./vendor/OrbitControls.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import {
   FLANGE_RECORDS,
-  INDUSTRIAL_13_KEYS,
   SHOP_5ALLOY_KEYS,
+  SSOT_5ALLOY_KEYS,
   analyzeOperatingEnvelope,
   auditCompetingQuotes,
   cToF,
@@ -78,7 +78,7 @@ import {
 let unitSystem = "SI"; // "SI" | "IP"
 let lang = "en"; // "en" | "zh"
 let activePersona = "procurement"; // "procurement" | "rnd" | "workshop"
-let strict5AlloyMode = false; // false = 13-alloy global library; true = Strict 5-Alloy Shop Mode locked
+let strict5AlloyMode = false; // 5-alloy SSOT mode; strict5AlloyMode=true activates explicit shop-gate banner & error checks
 let shopModeViolationMsg = "";
 let explodeMode = false;
 let wireMode = false;
@@ -142,17 +142,17 @@ const I18N = {
     p_rnd_sub: "Bell-Delaware · TEMA FIV · ASME/GB · Sweep & Exp",
     p_ws_title: "3. Workshop Manufacturing",
     p_ws_sub: "AP214 STEP · 6m Nesting · ER309L WPS · CNC .nc",
-    qs_kicker: "30-SECOND BUYER QUICK-START · 13-MATERIAL GLOBAL LIBRARY & STRICT 5-ALLOY SHOP MODE",
+    qs_kicker: "30-SECOND BUYER QUICK-START · 5-ALLOY SSOT LIBRARY & STRICT 5-ALLOY SHOP MODE",
     qs_title: "Click a Common Scenario to Auto-Fill Verified Parameters & Read Plain-Language Verdicts",
-    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or export an offline RFQ spec sheet.",
-    btn_shop_mode_off: "13-Alloy Library (Shop Mode: OFF)",
+    qs_desc: "Step 1: Pick a preset below (or enter tape-measure A×B dimensions & flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or handoff to MAZELU RFQ Builder.",
+    btn_shop_mode_off: "5-Alloy SSOT (Shop Mode: OFF)",
     btn_shop_mode_on: "Strict 5-Alloy Shop Mode: ON",
     btn_shop_bar_off: "Enable Strict 5-Alloy Shop Mode",
-    btn_shop_bar_on: "Return to 13-Alloy Global Library",
-    shop_mode_desc_off: "Default open-source mode: all 13 international industrial alloys with T-dependent k(T), E(T), alpha(T), S(T) & corrosion limits.",
-    shop_mode_desc_on: "Strict 5-Alloy Shop Mode ACTIVE: locked to Copper, 304, 316L, 20#, 09CrCuSb; non-shop alloys are blocked.",
+    btn_shop_bar_on: "Unlock Standard 5-Alloy View",
+    shop_mode_desc_off: "Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) & corrosion limits.",
+    shop_mode_desc_on: "Strict 5-Alloy Shop Mode ACTIVE: locked to Copper, 304, 316L, 20#, 09CrCuSb; non-whitelist alloys are blocked.",
     btn_probe_shop: "Test Non-5 Alloy Gate",
-    mat_lib_h3: "Industrial Alloy Library (13 Alloys) · Temperature-Dependent k(T), E(T), alpha(T), S(T) & Corrosion Limits",
+    mat_lib_h3: "5-Alloy SSOT Industrial Library · Temperature-Dependent k(T), E(T), alpha(T), S(T) & Corrosion Limits",
     mat_lib_sub: "Click any alloy row to apply as tube material or probe Strict 5-Alloy Shop Mode compliance.",
     lbl_mat_temp: "Eval T (C)",
     preset_steam: "1. Industrial Dryer Steam Heater (304 / 304)",
@@ -343,19 +343,20 @@ const I18N = {
     occt_kpi_coil: "7-SOLID FLANGED COIL",
     ds_h3_left: "100K CoolProp Deterministic Physics Dataset & Reproducibility",
     ds_h3_right: "Live Multi-LLM ThermalEquip-Bench (500 Items) & Sample Rows",
-    m6_kicker: "MODULE 06 · OFFLINE BUYER SPECIFICATION SHEET & RFQ EXPORT",
-    m6_title: "Generate Offline RFQ Package (.JSON / .TXT) or Copy Bilingual Buyer Specification Sheet",
-    m6_desc: "Maintained by OpenHX-Studio contributors (MIT License). Equipment Engineering & Sizing Only (atmospheric < 0.1 MPa). 100% offline & privacy-preserving: generates structured .JSON/.TXT specification packs with zero external network posts.",
-    m6_out: "Live Calculation Payload & Offline RFQ Receipt",
+    m6_kicker: "MODULE 06 · BUYER SPECIFICATION SHEET & MANUFACTURING RFQ HANDOFF",
+    m6_title: "Submit Custom RFQ, Handoff Payload to MAZELU Heat Exchange, or Export Offline Pack (.JSON / .TXT)",
+    m6_desc: "Maintained by OpenHX-Studio contributors (MIT License) with official manufacturing partner MAZELU Heat Exchange (wxjnhr.com · sales@wxjnhr.com). Equipment Engineering & Sizing Only (atmospheric < 0.1 MPa). Supports direct Web3Forms relay, one-click payload handoff, and offline .JSON/.TXT fallback.",
+    m6_out: "Live Calculation Payload & RFQ Delivery Receipt",
     lbl_rfq_contact: "Buyer / Engineer Contact *",
     lbl_rfq_company: "Project / Plant Name",
     lbl_rfq_market: "Destination Region",
     lbl_rfq_series: "Target Equipment Series",
     lbl_rfq_notes: "Additional Field Notes (A×B×C×D / Handing / Flange)",
-    btn_rfq_submit: "Generate Offline RFQ Pack (.JSON/.TXT)",
+    btn_rfq_submit: "Submit RFQ & Generate Pack (.JSON/.TXT)",
+    btn_rfq_handoff: "Handoff to MAZELU RFQ Builder",
     btn_rfq_copy: "Copy Bilingual Spec Sheet",
     btn_rfq_gh: "Copy GitHub Issue Markdown",
-    rfq_ready: "Ready: Click Generate Offline RFQ Pack for instant .JSON/.TXT downloads, or copy the bilingual spec sheet.",
+    rfq_ready: "Ready: Submit RFQ (Web3Forms + offline .JSON/.TXT pack) or launch MAZELU Quick RFQ Builder with live geometry payload.",
     // Select options
     opt_steam: "Saturated Steam (IAPWS-IF97)",
     opt_chw: "Chilled Water / Glycol (Wet & Dry)",
@@ -404,17 +405,17 @@ const I18N = {
     p_rnd_sub: "Bell-Delaware · TEMA 振动 · 承压预校 · 扫描/试验",
     p_ws_title: "3. 车间制造工艺包",
     p_ws_sub: "AP214 STEP · 6m下料 · ER309L焊卡 · CNC .nc",
-    qs_kicker: "普通采购 30 秒零门槛向导 · 全工业 13 材质库与一键 Strict 5-Alloy 车间模式",
+    qs_kicker: "普通采购 30 秒零门槛向导 · 5 材质 SSOT 工业库与 Strict 5-Alloy 车间门禁",
     qs_title: "点击下方典型采购场景自动填好参数，一眼看懂 4 格红绿灯结论",
-    qs_desc: "第 1 步：点选场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改）；第 2 步：看 4 张红绿灯体检卡避坑；第 3 步：直接下载 STEP/DXF/STL/SVG 图纸或离线采购技术单。",
-    btn_shop_mode_off: "13 材质库 (车间模式: 关)",
+    qs_desc: "第 1 步：点选场景（或按卷尺量出的长 A×高 B、卡尺法兰尺寸修改）；第 2 步：看 4 张红绿灯体检卡避坑；第 3 步：直接下载 STEP/DXF/STL/SVG 图纸或一键直达 MAZELU 官方报价器。",
+    btn_shop_mode_off: "5 材质 SSOT (车间红线: 关)",
     btn_shop_mode_on: "严格 5 材质车间模式: 开",
     btn_shop_bar_off: "开启 Strict 5-Alloy 车间模式",
-    btn_shop_bar_on: "切换回 13 材质开源库",
-    shop_mode_desc_off: "默认开源全工业库：支持 13 种国际标准材质，实时计算随温变化的 k(T), E(T), alpha(T), S(T) 与耐蚀边界。",
-    shop_mode_desc_on: "已开启严格 5 材质车间红线模式：仅允许紫铜、304、316L、20#、09CrCuSb，其余材质自动拦截。",
+    btn_shop_bar_on: "切回常规 5 材质视图",
+    shop_mode_desc_off: "标准 5 材质 SSOT 库（Copper / 304 / 316L / 20# / 09CrCuSb）：实时计算随温变化的 k(T), E(T), alpha(T), S(T) 与耐蚀边界。",
+    shop_mode_desc_on: "已开启严格 5 材质车间红线模式：仅允许紫铜、304、316L、20#、09CrCuSb，非白名单材质自动拦截。",
     btn_probe_shop: "测试非 5 材质拦截",
-    mat_lib_h3: "全工业标准材料库 (13 种材质) · 随温 k(T), E(T), alpha(T), S(T) 与耐蚀边界",
+    mat_lib_h3: "5 材质 SSOT 工业标准库 · 随温 k(T), E(T), alpha(T), S(T) 与耐蚀边界",
     mat_lib_sub: "点击任意材质行即可应用为基管材质，或在车间模式下触发严格 5 材质合规门禁检验。",
     lbl_mat_temp: "评估温度 (C)",
     preset_steam: "① 工业烘房蒸汽加热器 (全 304 不锈钢)",
@@ -605,19 +606,20 @@ const I18N = {
     occt_kpi_coil: "7 实体带法兰盘管",
     ds_h3_left: "10 万条 CoolProp 确定性物性集与复现入口",
     ds_h3_right: "ThermalEquip-Bench 多模型实测榜单与样本明细",
-    m6_kicker: "模块 06 · 离线采购技术规格包与结构化 RFQ 导出",
-    m6_title: "一键生成离线 RFQ 规格包 (.JSON / .TXT) 或复制中英双语技术清单",
-    m6_desc: "由 OpenHX-Studio 开源社区维护 (MIT 开源协议)。专注工业换热器工程选型（常压 <0.1 MPa）。100% 纯离线本地生成结构化 .JSON/.TXT 技术规格包，零外部网络请求。",
-    m6_out: "实时结构化参数包与离线回执",
+    m6_kicker: "模块 06 · 采购技术规格单与 MAZELU 制造伙伴直达询价",
+    m6_title: "提交结构化 RFQ、直达 MAZELU Heat Exchange 报价器或导出离线包 (.JSON / .TXT)",
+    m6_desc: "由 OpenHX-Studio 开源社区维护 (MIT 开源协议)，官方制造合作伙伴：MAZELU Heat Exchange (wxjnhr.com · sales@wxjnhr.com)。仅作常压 <0.1 MPa 设备工程选型，支持 Web3Forms 提交、一键携带计算载荷跳转官方报价器与纯离线 .JSON/.TXT 回执下载。",
+    m6_out: "实时结构化参数包与询价回执",
     lbl_rfq_contact: "采购 / 工程师联系方式 *",
     lbl_rfq_company: "项目 / 工厂名称 (选填)",
     lbl_rfq_market: "项目所在地区",
     lbl_rfq_series: "意向设备系列",
     lbl_rfq_notes: "现场补充说明 (A×B×C×D / 面对进风面左右向 / 法兰)",
-    btn_rfq_submit: "生成离线 RFQ 规格包 (.JSON/.TXT)",
+    btn_rfq_submit: "提交询价并生成规格包 (.JSON/.TXT)",
+    btn_rfq_handoff: "携带参数直达 MAZELU 报价器",
     btn_rfq_copy: "一键复制双语技术清单",
     btn_rfq_gh: "复制 GitHub Issue Markdown",
-    rfq_ready: "就绪：点击生成离线 RFQ 规格包即可下载 .JSON/.TXT，或一键复制双语技术清单。",
+    rfq_ready: "就绪：点击提交询价（含离线 .JSON/.TXT 回执下载）或一键携带实时几何参数直达 MAZELU 报价器。",
     // Select options
     opt_steam: "饱和蒸汽 (IAPWS-IF97)",
     opt_chw: "冷水 / 乙二醇防冻液 (湿/干工况)",
@@ -1071,37 +1073,37 @@ function updateShopModeUi() {
     topBtn.classList.toggle("shop-active", strict5AlloyMode);
     topBtn.setAttribute("aria-pressed", strict5AlloyMode ? "true" : "false");
     topBtn.textContent = zh
-      ? (strict5AlloyMode ? "严格 5 材质车间模式: 开" : "13 材质库 (车间模式: 关)")
-      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode: ON" : "13-Alloy Library (Shop Mode: OFF)");
+      ? (strict5AlloyMode ? "严格 5 材质车间模式: 开" : "5 材质 SSOT (车间红线: 关)")
+      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode: ON" : "5-Alloy SSOT (Shop Mode: OFF)");
   }
   if (barBtn) {
     barBtn.classList.toggle("shop-active", strict5AlloyMode);
     barBtn.setAttribute("aria-pressed", strict5AlloyMode ? "true" : "false");
     barBtn.textContent = zh
-      ? (strict5AlloyMode ? "切换回 13 材质开源库" : "开启 Strict 5-Alloy 车间模式")
-      : (strict5AlloyMode ? "Return to 13-Alloy Global Library" : "Enable Strict 5-Alloy Shop Mode");
+      ? (strict5AlloyMode ? "切回常规 5 材质视图" : "开启 Strict 5-Alloy 车间模式")
+      : (strict5AlloyMode ? "Unlock Standard 5-Alloy View" : "Enable Strict 5-Alloy Shop Mode");
   }
   if (bar) bar.classList.toggle("shop-active", strict5AlloyMode);
   if (pill) {
     pill.className = `badge-pill ${strict5AlloyMode ? "badge-warn" : "badge-ok"}`;
     pill.textContent = zh
-      ? (strict5AlloyMode ? "STRICT 5-ALLOY SHOP MODE (5 材质锁定)" : "OPEN-SOURCE 13-ALLOY LIBRARY (13 材质)")
-      : (strict5AlloyMode ? "STRICT 5-ALLOY SHOP MODE ACTIVE" : "OPEN-SOURCE 13-ALLOY LIBRARY");
+      ? (strict5AlloyMode ? "STRICT 5-ALLOY SHOP MODE (5 材质锁定)" : "5-ALLOY SSOT LIBRARY (5 材质白名单)")
+      : (strict5AlloyMode ? "STRICT 5-ALLOY SHOP MODE ACTIVE" : "5-ALLOY SSOT LIBRARY");
   }
   if (desc) {
     desc.textContent = zh
       ? (strict5AlloyMode
-          ? "已开启严格 5 材质车间红线模式：仅允许紫铜、304、316L、20#、09CrCuSb，其余材质自动拦截。"
-          : "默认开源全工业库：支持 13 种国际标准材质，实时计算随温变化的 k(T), E(T), alpha(T), S(T) 与耐蚀边界。")
+          ? "已开启严格 5 材质车间红线模式：仅允许紫铜、304、316L、20#、09CrCuSb，非白名单材质自动拦截。"
+          : "标准 5 材质 SSOT 库（Copper / 304 / 316L / 20# / 09CrCuSb）：实时计算随温变化的 k(T), E(T), alpha(T), S(T) 与耐蚀边界。")
       : (strict5AlloyMode
-          ? "Strict 5-Alloy Shop Mode ACTIVE: locked to Copper, 304, 316L, 20#, 09CrCuSb; non-shop alloys are blocked."
-          : "Default open-source mode: all 13 international industrial alloys with T-dependent k(T), E(T), alpha(T), S(T) & corrosion limits.");
+          ? "Strict 5-Alloy Shop Mode ACTIVE: locked to Copper, 304, 316L, 20#, 09CrCuSb; non-whitelist alloys are blocked."
+          : "Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) & corrosion limits.");
   }
   if (heroBadge) {
     heroBadge.className = `badge-pill ${strict5AlloyMode ? "badge-warn" : "badge-ok"}`;
     heroBadge.textContent = zh
-      ? (strict5AlloyMode ? "Strict 5-Alloy 车间模式" : "13 材质全球工业库")
-      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode" : "13-Alloy Global Library");
+      ? (strict5AlloyMode ? "Strict 5-Alloy 车间模式" : "5 材质 SSOT 白名单")
+      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode" : "5-Alloy SSOT Whitelist");
   }
   if (alertBox) {
     alertBox.innerHTML = shopModeViolationMsg
@@ -1121,13 +1123,13 @@ function setStrict5AlloyMode(nextMode) {
   if (activePersona === "workshop") recomputeWorkshopAll();
   showToast(
     lang === "zh"
-      ? (strict5AlloyMode ? "已切换为 Strict 5-Alloy Shop Mode（车间 5 材质锁定）。" : "已解锁全工业 13 材质标准库。")
-      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode enabled (5 shop alloys locked)." : "Open-source 13-alloy industrial library active.")
+      ? (strict5AlloyMode ? "已切换为 Strict 5-Alloy Shop Mode（车间 5 材质锁定）。" : "已切回常规 5 材质 SSOT 库。")
+      : (strict5AlloyMode ? "Strict 5-Alloy Shop Mode enabled (5 shop alloys locked)." : "5-Alloy SSOT industrial library active.")
   );
 }
 
-function probeShopModeGate(candidateKey = "TA2") {
-  const probeAlloy = SHOP_5ALLOY_KEYS.includes(candidateKey) ? "TA2" : candidateKey;
+function probeShopModeGate(candidateKey = "Bronze-C95400") {
+  const probeAlloy = SHOP_5ALLOY_KEYS.includes(candidateKey) ? "Bronze-C95400" : candidateKey;
   try {
     rateFinnedCoil({
       ...(lastState.specA || {}),
@@ -1157,9 +1159,7 @@ function renderActiveMaterialCard(s) {
       chloride_ppm: clPpm,
       strict_5alloy_mode: strict5AlloyMode,
     });
-    const modeTag = tProps.is_shop_5alloy
-      ? `<span class="badge-pill badge-ok">5-ALLOY SHOP</span>`
-      : `<span class="badge-pill badge-warn">GLOBAL-13 ONLY</span>`;
+    const modeTag = `<span class="badge-pill badge-ok">5-ALLOY SSOT</span>`;
     const compatBadge = compat.compatible
       ? `<span class="badge-pill badge-ok">${zh ? "耐蚀边界通过" : "Corrosion OK"}</span>`
       : `<span class="badge-pill badge-danger">${zh ? "耐蚀越界预警" : "Corrosion Alert"}</span>`;
@@ -1199,7 +1199,7 @@ function renderMaterialsMatrix() {
   const matList = loadMaterialsMatrix(strict5AlloyMode).materials;
   body.innerHTML = matList.map((m) => {
     const p = getMaterialPropsAtTemp(m.key, evalTemp, { clamp_temp: true, strict_5alloy_mode: strict5AlloyMode });
-    const modeLabel = m.is_shop_5alloy ? "5-SHOP" : "13-GLOBAL";
+    const modeLabel = "5-SSOT";
     const modeStyle = m.is_shop_5alloy ? "color:#a7f3d0;" : "color:#7dd3fc;";
     return `
       <tr>
@@ -2185,7 +2185,7 @@ function buildBuyerSpecText() {
   return [
     "=== OpenHX-Studio Buyer Technical Specification Sheet / 工业换热器采购技术确认单 ===",
     `Equipment Series / 设备系列: ${series}`,
-    `Material Mode / 材质模式: ${p.strict_5alloy_mode ? "Strict 5-Alloy Shop Mode" : "13-Alloy Global Library"}`,
+    `Material Mode / 材质模式: ${p.strict_5alloy_mode ? "Strict 5-Alloy Shop Mode" : "5-Alloy SSOT Library"}`,
     `Core Envelope / 翅片芯体尺寸 (A×B×Rows): ${p.envelope_mm.length ?? "-"} × ${p.envelope_mm.height ?? "-"} mm, ${p.envelope_mm.rows ?? "-"} Rows`,
     `Tube & Fin / 管材与翅片: OD ${p.envelope_mm.tube_od ?? "-"} × Wall ${p.envelope_mm.tube_wall ?? "-"} mm (${p.envelope_mm.tube_material}) | Fin OD ${p.envelope_mm.fin_od ?? "-"} mm, Pitch ${p.envelope_mm.fin_pitch ?? "-"} mm (${p.envelope_mm.fin_material}, ${p.envelope_mm.fin_bond})`,
     `Thermal Duty / 核算换热量: ${p.duty_kw ?? "-"} kW (${p.air_correlation})`,
@@ -2197,9 +2197,17 @@ function buildBuyerSpecText() {
 }
 
 function updatePayloadPreview() {
+  const payload = buildCalculationPayload();
   const pre = $("rfqPayloadPreview");
-  if (!pre) return;
-  pre.textContent = JSON.stringify(buildCalculationPayload(), null, 2);
+  if (pre) pre.textContent = JSON.stringify(payload, null, 2);
+  const handoff = $("btnHandoffWxjnhr");
+  if (handoff) {
+    const u = new URL("https://www.wxjnhr.com/geo/quick-rfq-builder.html");
+    u.searchParams.set("calc_payload", JSON.stringify(payload));
+    u.searchParams.set("utm_source", "open-hx-studio");
+    u.searchParams.set("ref_tool", "open-hx-studio");
+    handoff.href = u.toString();
+  }
 }
 
 // === CAD 与工艺包文件下载绑定 ===
@@ -2337,9 +2345,11 @@ function bindExports() {
   };
 }
 
-// === 纯离线 RFQ 规格包生成（零外部网络请求） ===
+// === Web3Forms 直连投递 + MAZELU 官方报价器联动 + 纯离线规格包兜底 ===
+const WEB3FORMS_ACCESS_KEY = "938f8241-1abf-44d0-8da5-da3386c53661";
+
 function bindRfqLoop() {
-  $("rfqForm").addEventListener("submit", (e) => {
+  $("rfqForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const contact = $("rfqContact").value.trim() || "offline-buyer";
     const company = $("rfqCompany").value.trim() || "-";
@@ -2360,7 +2370,36 @@ function bindRfqLoop() {
       `Calculation JSON: ${JSON.stringify(payload)}`,
     ].join("\n");
 
-    const transport = "offline_zero_cdn_pack";
+    let transport = "web3forms_direct";
+    let statusLabel = lang === "zh" ? "Web3Forms 询价单已投递" : "Submitted via Web3Forms";
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const resp = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: `[OpenHX-Studio] ${refId} | ${series} (${market})`,
+          from_name: company !== "-" ? company : contact,
+          email: contact,
+          message: brief,
+          ref_id: refId,
+          utm_source: "open-hx-studio",
+        }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.success === false) {
+        transport = "offline_txt_fallback";
+        statusLabel = lang === "zh" ? "已生成离线规格包 (Web3Forms 未确认)" : "Offline Pack Ready (Relay Unconfirmed)";
+      }
+    } catch (_) {
+      transport = "offline_txt_fallback";
+      statusLabel = lang === "zh" ? "已生成离线规格包 (离线兜底)" : "Offline Receipt Ready (Fallback)";
+    }
+
     const receiptObj = {
       ref_id: refId,
       transport,
@@ -2372,8 +2411,7 @@ function bindRfqLoop() {
       calculation: payload,
     };
 
-    recordLocalEvent("offline_rfq_export", { ref_id: refId, series, market, transport });
-    const statusLabel = lang === "zh" ? "纯离线规格包已就绪" : "Offline Receipt Ready";
+    recordLocalEvent("rfq_submit", { ref_id: refId, series, market, transport });
     $("rfqReceiptBox").innerHTML = `
       <div class="alert-item alert-ok">
         <strong>${escapeHtml(refId)}</strong> (${escapeHtml(statusLabel)}).
@@ -2563,7 +2601,7 @@ function update3DParametricCoil() {
   const hdrW = Math.max(70, s.tube_od_mm * 3.0) * scale;
   const exp = explodeMode ? 0.22 : 0.0;
 
-  // 全 13 种工业材质金属渲染色彩
+  // 5 材质 SSOT 工业金属渲染色彩
   const matColors = {
     Copper: 0xd97706,
     "304": 0x94a3b8,
@@ -2932,38 +2970,55 @@ async function loadDatasetAndBenchmark(datasetPaths) {
         ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
       }
     }
+    let receipt = null;
+    if (datasetPaths["colab_execution_receipt.json"]) {
+      const rResp = await fetch(datasetPaths["colab_execution_receipt.json"], { cache: "no-store" });
+      if (rResp.ok) receipt = await rResp.json();
+    }
+    let lbData = null;
+    if (datasetPaths["leaderboard.json"]) {
+      const lResp = await fetch(datasetPaths["leaderboard.json"], { cache: "no-store" });
+      if (lResp.ok) lbData = await lResp.json();
+    }
+    const lbRows = Array.isArray(lbData?.leaderboard) ? lbData.leaderboard : [];
+    const lbBody = $("benchLeaderboardBody");
+    if (lbBody && lbRows.length > 0) {
+      lbBody.innerHTML = lbRows.map((row) => {
+        const cats = row.by_category || {};
+        const fmtCat = (k) => (cats[k]?.accuracy_pct !== undefined ? `${cats[k].accuracy_pct}%` : "--");
+        return `
+          <tr>
+            <td><strong>${escapeHtml(row.model || row.name)}</strong></td>
+            <td>${escapeHtml(fmtCat("flange_compatibility"))}</td>
+            <td>${escapeHtml(fmtCat("thermal_calculation"))}</td>
+            <td>${escapeHtml(fmtCat("regulatory_boundaries"))}</td>
+            <td>${escapeHtml(fmtCat("material_and_process"))}</td>
+            <td><strong>${escapeHtml(row.accuracy_pct ?? "--")}% (${escapeHtml(row.correct ?? "-")}/${escapeHtml(row.evaluated_items ?? 500)})</strong></td>
+          </tr>
+        `;
+      }).join("");
+    }
     if (datasetPaths["colab_1800cu_repro.json"]) {
       const cResp = await fetch(datasetPaths["colab_1800cu_repro.json"], { cache: "no-store" });
       if (cResp.ok) {
         const c = await cResp.json();
         const tb = c.thermalequip_bench_500 || {};
-        const lb = Array.isArray(c.leaderboard) ? c.leaderboard : (Array.isArray(tb.leaderboard) ? tb.leaderboard : null);
-        const lbBody = $("benchLeaderboardBody");
-        if (lbBody) {
-          if (lb && lb.length > 0) {
-            lbBody.innerHTML = lb.map((row) => `
-              <tr>
-                <td><strong>${escapeHtml(row.model || row.name)}</strong></td>
-                <td>${escapeHtml(row.track_a_pct ?? row.track_a ?? "--")}%</td>
-                <td>${escapeHtml(row.track_b_pct ?? row.track_b ?? "--")}%</td>
-                <td>${escapeHtml(row.track_c_pct ?? row.track_c ?? "--")}%</td>
-                <td>${escapeHtml(row.track_d_pct ?? row.track_d ?? "--")}%</td>
-                <td><strong>${escapeHtml(row.overall_pct ?? row.overall ?? "--")}%</strong></td>
-              </tr>
-            `).join("");
-          } else {
-            lbBody.innerHTML = [
-              ["DeepSeek-Chat (Zero-Shot Baseline)", "38.00%", "41.33%", "63.00%", "70.00%", "50.40%"],
-              ["OpenHX + MCP Deterministic Solver", "-", "-", "-", "-", `${tb.deterministic_grounding_overall_pct ?? 100}%`],
-            ].map(([m, a, b, cVal, d, o]) => `<tr><td><strong>${escapeHtml(m)}</strong></td><td>${escapeHtml(a)}</td><td>${escapeHtml(b)}</td><td>${escapeHtml(cVal)}</td><td>${escapeHtml(d)}</td><td><strong>${escapeHtml(o)}</strong></td></tr>`).join("");
-          }
-        }
+        const execTarget = receipt
+          ? `${receipt.gpu_name} (CUDA ${receipt.cuda_version} · build123d ${receipt.build123d_version} · CoolProp ${receipt.coolprop_version})`
+          : (c.execution_target || "In-Repo Python + Node ESM");
+        const cadSummary = receipt?.track_a
+          ? `${receipt.track_a.step_count} AP214 STEP / ${receipt.track_a.dxf_count} AC1009 R12 DXF / ${receipt.track_a.stl_count} STL`
+          : "AP214 STEP / R12 DXF / STL";
+        const solverTop = lbRows[0]
+          ? `${lbRows[0].accuracy_pct}% (${lbRows[0].correct}/${lbRows[0].evaluated_items}) · Track B Thermal ${lbRows[0].by_category?.thermal_calculation?.accuracy_pct ?? 100}%`
+          : `${tb.deterministic_grounding_overall_pct ?? 100}% overall`;
         $("benchSummaryBody").innerHTML = [
-          ["Execution Target", c.execution_target || c.colab_gpu || "In-Repo Python + Node ESM"],
-          ["Benchmark Size", `${tb.sample_size} deterministic items`],
+          ["Colab A100 Execution", execTarget],
+          ["Track A CAD Bundle", cadSummary],
+          ["Benchmark Suite", `${lbData?.sample_size ?? tb.sample_size ?? 500} deterministic items (${lbRows.length || 6} models evaluated)`],
           ["Whitelist Alloys", (tb.materials_whitelist || []).join(", ")],
           ["Cross-Lang Parity", `<= ${tb.python_js_parity_abs_tol ?? 1e-6} abs/rel tol`],
-          ["Deterministic Grounding", `${tb.deterministic_grounding_overall_pct ?? 100}% overall (${tb.deterministic_grounding_track_b_pct ?? 100}% Track B)`],
+          ["MCP Solver Grounded", solverTop],
         ].map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join("");
       }
     }
@@ -3079,7 +3134,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnLangZH").onclick = () => applyLanguage("zh");
   $("btnShopModeToggle")?.addEventListener("click", () => setStrict5AlloyMode(!strict5AlloyMode));
   $("btnShopModeBar")?.addEventListener("click", () => setStrict5AlloyMode(!strict5AlloyMode));
-  $("btnProbeShopGate")?.addEventListener("click", () => probeShopModeGate("TA2"));
+  $("btnProbeShopGate")?.addEventListener("click", () => probeShopModeGate("Bronze-C95400"));
   $("inMatEvalTemp")?.addEventListener("input", () => {
     renderMaterialsMatrix();
     if (lastState.s) renderActiveMaterialCard(lastState.s);

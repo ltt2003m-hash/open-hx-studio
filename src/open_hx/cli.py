@@ -331,7 +331,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_bm.add_argument("--format", choices=["json", "md", "csv"], default="json")
     p_bm.add_argument("--out", type=Path, default=None)
 
-    p_mat = sub.add_parser("materials", help="List 13-alloy industrial standard library or Strict 5-Alloy Shop Mode whitelist")
+    p_mat = sub.add_parser("materials", help="List 5-alloy SSOT industrial standard library or Strict 5-Alloy Shop Mode whitelist")
     p_mat.add_argument("--strict-5alloy", action="store_true", help="Restrict output to Strict 5-Alloy Shop Mode")
     p_mat.add_argument("--material", default=None, help="Optional single material name or alias")
     p_mat.add_argument("--temp", type=float, default=None, help="Evaluate k(T), E(T), alpha(T), S(T) at temp_c")

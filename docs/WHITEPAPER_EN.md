@@ -63,19 +63,17 @@ Evaluates fluid-elastic instability (**TEMA 10th Ed. RGP-RCB-4.53**, **Connors 1
 
 ---
 
-## 4. Multi-Acid Dew-Point Cross-Check & 13-Alloy Library + `Strict 5-Alloy Shop Mode`
+## 4. Multi-Acid Dew-Point Cross-Check & 5-Alloy SSOT Library + `Strict 5-Alloy Shop Mode`
 
 - **Multi-Acid Dew Point**: Cross-validates **Verhoff & Banchero (1974)**, **Okkes (1987)**, and **ZareNezhad (2009)** for $\text{H}_2\text{SO}_4$ (reporting `h2so4_consensus_c` and `h2so4_spread_c` with `ACID_DP_MODEL_SPREAD_HIGH` warning when spread $> 12^\circ\text{C}$) plus **Kiang (1981)** for $\text{HCl}$.
-- **13-Alloy Global Industrial Library (`strict_5alloy_mode=False`, default)**: Full temperature-dependent $k(T), E(T), \alpha(T), S(T)$ curves and corrosion limits for:
-  - **5 Shop Alloys**: `Copper` (`ASTM B75`), `304` (`ASTM A249`), `316L` (`ASTM A249`), `20#` (`GB/T 8163 / ASME SA-106`), `09CrCuSb` (`GB/T 41999`, $<0.1\text{ MPa}$ $\text{H}_2\text{SO}_4$ dew-point steel).
-  - **8 Global Industrial Alloys**: `Al1060`, `Al1100`, `Al3003` (`ASTM B209`), `TA2` (`ASME SB-338 Gr.2`, seawater/high-chloride), `2205` (`ASTM A789`, duplex SCC-resistant), `Hastelloy C-276` (`ASME SB-622`), `Inconel 625` (`ASME SB-444`), and `CuNi 90/10` (`ASME SB-111`, marine anti-biofouling).
-- **`Strict 5-Alloy Shop Mode` (`strict_5alloy_mode=True` / `--strict-5alloy` / Web Toggle)**: Immediately locks every solver, CAD exporter, and workshop module to the 5 shop alloys and raises `ValueError("STRICT_5ALLOY_SHOP_MODE_VIOLATION: ...")` on any non-5 alloy.
+- **Canonical 5-Alloy SSOT Industrial Library**: Full temperature-dependent $k(T), E(T), \alpha(T), S(T)$ curves and corrosion limits for the 5 qualified shop alloys: `Copper` (`ASTM B75`), `304` (`ASTM A249`), `316L` (`ASTM A249`), `20#` (`GB/T 8163 / ASME SA-106`), and `09CrCuSb` (`GB/T 41999`, $<0.1\text{ MPa}$ $\text{H}_2\text{SO}_4$ dew-point steel).
+- **`Strict 5-Alloy Shop Mode` (`strict_5alloy_mode=True` / `--strict-5alloy` / Web Toggle)**: Explicitly locks every solver, CAD exporter, and workshop module to the 5 shop alloys and raises `ValueError("STRICT_5ALLOY_SHOP_MODE_VIOLATION: ...")` on any non-whitelist material.
 
 ---
 
 ## 5. Thin-Wall Internal-Pressure Pre-Check (`ASME Sec VIII Div.1` & `GB/T 150.3`)
 
-Uses temperature-interpolated allowable stress $S(T)$ curves across all 13 materials (`ASME_VIII_DIV1` UG-27/UG-32/UG-34 and `GB_T_150` mean-diameter formulas). Preheaters enforce hard `< 0.1 MPa` and `< 100 kPa` blocks. Every output carries the mandatory non-statutory pre-estimate disclaimer.
+Uses temperature-interpolated allowable stress $S(T)$ curves across all 5 SSOT materials (`ASME_VIII_DIV1` UG-27/UG-32/UG-34 and `GB_T_150` mean-diameter formulas). Preheaters enforce hard `< 0.1 MPa` and `< 100 kPa` blocks. Every output carries the mandatory non-statutory pre-estimate disclaimer.
 
 ---
 

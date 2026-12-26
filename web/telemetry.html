@@ -110,7 +110,7 @@
   </footer>
 
   <script type="module">
-    import { INDUSTRIAL_13_KEYS, SHOP_5ALLOY_KEYS, runLiteratureBenchmarks } from "./js/hx_kernel.mjs";
+    import { SHOP_5ALLOY_KEYS, SSOT_5ALLOY_KEYS, runLiteratureBenchmarks } from "./js/hx_kernel.mjs";
     const REPO = "ltt2003m-hash/open-hx-studio";
     let lang = "en";
     try {
@@ -234,7 +234,7 @@
       const benchRep = runLiteratureBenchmarks();
       const benchRows = [
         [zh ? "文献基准通过率" : "Literature Benchmarks", `${benchRep.passed_cases}/${benchRep.total_cases} PASS (max ${benchRep.max_rel_err_pct}%)`],
-        [zh ? "全局工业材料库" : "Global Alloy Library", `${INDUSTRIAL_13_KEYS.length} Alloys (${INDUSTRIAL_13_KEYS.join(", ")})`],
+        [zh ? "5 材质 SSOT 白名单" : "5-Alloy SSOT Library", `${SSOT_5ALLOY_KEYS.length} Alloys (${SSOT_5ALLOY_KEYS.join(", ")})`],
         [zh ? "Strict 5-Alloy 模式" : "Strict 5-Alloy Shop Mode", SHOP_5ALLOY_KEYS.join(", ")],
       ];
       document.getElementById("teleBenchBody").innerHTML = benchRows

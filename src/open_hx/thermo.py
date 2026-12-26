@@ -1087,7 +1087,7 @@ def rate_finned_coil(
     strict_domain_check: bool = False,
     strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
-    """蒸汽/热水/表冷翅片管换热器空气侧与管内耦合热工水力校核（含 ASHRAE 变温物性、13 材质 k(T)/alpha(T) 与第一/二定律守恒校核）。"""
+    """蒸汽/热水/表冷翅片管换热器空气侧与管内耦合热工水力校核（含 ASHRAE 变温物性、5 材质 SSOT k(T)/alpha(T) 与第一/二定律守恒校核）。"""
     if not isinstance(air_correlation, str) or not isinstance(equipment_type, str):
         raise ValueError("air_correlation and equipment_type must be strings.")
     if not isinstance(strict_domain_check, bool) or not isinstance(strict_5alloy_mode, bool):
@@ -2274,7 +2274,7 @@ def calc_thin_wall_precheck(
     strict_domain_check: bool = False,
     strict_5alloy_mode: bool = False,
 ) -> Dict[str, Any]:
-    """ASME Sec VIII Div.1 / GB/T 150 薄壁内压预校核（13 材质温度相关 S(T)/E(T)/alpha(T)，严禁替代法定压力容器设计签章，不含外压失稳）。"""
+    """ASME Sec VIII Div.1 / GB/T 150 薄壁内压预校核（5 材质 SSOT 温度相关 S(T)/E(T)/alpha(T)，严禁替代法定压力容器设计签章，不含外压失稳）。"""
     if not isinstance(standard, str) or not isinstance(material, str) or not isinstance(head_type, str) or not isinstance(equipment_type, str):
         raise ValueError("standard, material, head_type, and equipment_type must be strings.")
     if not isinstance(strict_domain_check, bool) or not isinstance(strict_5alloy_mode, bool):

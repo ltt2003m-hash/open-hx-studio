@@ -6,7 +6,6 @@
 import { FLANGE_RECORDS } from "./flange_data.mjs";
 import {
   FIN_PROCESSES,
-  INDUSTRIAL_13_KEYS,
   INDUSTRIAL_MATERIALS,
   SHOP_5ALLOY_KEYS,
   SSOT_5ALLOY_KEYS,
@@ -165,7 +164,6 @@ export const FIN_DENSITIES_KG_M3 = {
 };
 
 export {
-  INDUSTRIAL_13_KEYS,
   SHOP_5ALLOY_KEYS,
   SSOT_5ALLOY_KEYS,
   INDUSTRIAL_MATERIALS,
@@ -2110,58 +2108,22 @@ export function selectCorrosionMaterial({
 
   let recommended, riskZone, rationale;
   if (tHcl !== null && (twall - tHcl) <= 10.0) {
-    if (strict_5alloy_mode) {
-      recommended = "PREHEAT_REQUIRED_HCL_VETO";
-      riskZone = "HCL_CONDENSATION_METALLURGICAL_VETO";
-      rationale = `Condensing HCl risk (T_dp,HCl=${tHcl.toFixed(1)} C) attacks 09CrCuSb ND steel, 304, 316L, and TP2 copper. Preheat inlet air so wall temperature exceeds ${(tHcl + 15.0).toFixed(0)} C.`;
-    } else {
-      recommended = "Hastelloy C-276";
-      riskZone = "HCL_CONDENSATION_SUPERALLOY_ZONE";
-      rationale = `Condensing HCl risk (T_dp,HCl=${tHcl.toFixed(1)} C) attacks carbon/ND steel, 304, 316L, and copper; specify Hastelloy C-276 (UNS N10276) or preheat wall above ${(tHcl + 15.0).toFixed(0)} C.`;
-    }
+    recommended = "PREHEAT_REQUIRED_HCL_VETO";
+    riskZone = "HCL_CONDENSATION_METALLURGICAL_VETO";
+    rationale = `Condensing HCl risk (T_dp,HCl=${tHcl.toFixed(1)} C) attacks 09CrCuSb ND steel, 304, 316L, and TP2 copper. Preheat inlet air so wall temperature exceeds ${(tHcl + 15.0).toFixed(0)} C.`;
   } else if (seawater_service || clPpm > 5000.0) {
-    if (strict_5alloy_mode) {
-      recommended = "SUS316L";
-      riskZone = "SEAWATER_EXCEEDS_5ALLOY_LIMIT";
-      rationale = `Seawater / high-chloride (${clPpm.toFixed(0)} ppm Cl-) exceeds standard 5-alloy corrosion envelope; SUS316L shown as baseline only — reduce chloride concentration or consult specialty marine metallurgy.`;
-    } else if (fluoride_present) {
-      recommended = "Inconel 625 / Hastelloy C-276";
-      riskZone = "SEAWATER_FLUORIDE_SUPERALLOY_ZONE";
-      rationale = `Seawater/high-chloride (${clPpm.toFixed(0)} ppm Cl-) combined with fluorides/HF attacks titanium (TA2); specify Inconel 625 (UNS N06625) or Hastelloy C-276.`;
-    } else if (ammonia_present) {
-      recommended = "TA2 (Titanium Gr.2)";
-      riskZone = "SEAWATER_AMMONIA_TITANIUM_ZONE";
-      rationale = `Seawater/high-chloride (${clPpm.toFixed(0)} ppm Cl-) with ammonia excludes CuNi 90/10 (SCC risk); specify TA2 (ASME SB-338 Gr.2, Cl- > 20000 ppm).`;
-    } else {
-      recommended = "TA2 (Titanium Gr.2) / CuNi 90/10";
-      riskZone = "SEAWATER_MARINE_ALLOY_ZONE";
-      rationale = `Seawater / high-chloride service (${clPpm.toFixed(0)} ppm Cl-) requires marine metallurgy: TA2 (ASME SB-338 Gr.2, v <= 6.0 m/s) or CuNi 90/10 (C70600, anti-biofouling, v <= 2.5 m/s).`;
-    }
+    recommended = "SUS316L";
+    riskZone = "SEAWATER_EXCEEDS_5ALLOY_LIMIT";
+    rationale = `Seawater / high-chloride (${clPpm.toFixed(0)} ppm Cl-) exceeds standard 5-alloy corrosion envelope; SUS316L shown as baseline only — reduce chloride concentration or consult specialty marine metallurgy.`;
   } else if (dp.verhoff_banchero_c === null) {
     if (fluoride_present) {
-      if (strict_5alloy_mode) {
-        recommended = "SUS316L";
-        riskZone = "FLUORIDE_EXCEEDS_5ALLOY_LIMIT";
-        rationale = "Fluoride-bearing gas/liquid stream exceeds the 5-alloy shop envelope; SUS316L shown as baseline only — mitigate HF/fluorides before contact.";
-      } else {
-        recommended = "Inconel 625 / Hastelloy C-276";
-        riskZone = "FLUORIDE_SUPERALLOY_ZONE";
-        rationale = "Fluoride/HF-bearing stream requires Ni-Cr-Mo alloy (Inconel 625 or Hastelloy C-276); avoid titanium (TA2).";
-      }
+      recommended = "SUS316L";
+      riskZone = "FLUORIDE_EXCEEDS_5ALLOY_LIMIT";
+      rationale = "Fluoride-bearing gas/liquid stream exceeds the 5-alloy SSOT shop envelope; SUS316L shown as baseline only — mitigate HF/fluorides before contact.";
     } else if (clPpm > 250.0) {
-      if (strict_5alloy_mode) {
-        recommended = "SUS316L";
-        riskZone = "HIGH_CHLORIDE_EXCEEDS_5ALLOY_LIMIT";
-        rationale = `Chlorides (${clPpm.toFixed(0)} ppm) exceed SUS316L 250 ppm threshold; lower temperature/chloride or pretreat water.`;
-      } else if (clPpm <= 2000.0 && twall <= 315.0) {
-        recommended = "2205 Duplex Stainless Steel";
-        riskZone = "HIGH_CHLORIDE_DUPLEX_ZONE";
-        rationale = `Elevated chlorides (${clPpm.toFixed(0)} ppm, 250..2000 ppm) favor 2205 Duplex (UNS S32205) for chloride-SCC resistance.`;
-      } else {
-        recommended = "TA2 (Titanium Gr.2)";
-        riskZone = "HIGH_CHLORIDE_TITANIUM_ZONE";
-        rationale = `High chlorides (${clPpm.toFixed(0)} ppm) exceed duplex stainless limit; specify TA2 (Titanium Gr.2).`;
-      }
+      recommended = "SUS316L";
+      riskZone = "HIGH_CHLORIDE_EXCEEDS_5ALLOY_LIMIT";
+      rationale = `Chlorides (${clPpm.toFixed(0)} ppm) exceed SUS316L 250 ppm threshold; lower temperature/chloride or pretreat water.`;
     } else if (margin <= 10.0) {
       recommended = clPpm > 50.0 ? "SUS316L" : "SUS304 / SUS316L";
       riskZone = "WATER_CONDENSATION_ZONE";
@@ -2170,10 +2132,10 @@ export function selectCorrosionMaterial({
       recommended = "SUS316L";
       riskZone = "DRY_HIGH_CHLORIDE";
       rationale = "Sulfur-free dry gas with elevated chlorides (>50 ppm): select SUS316L.";
-    } else if (twall > 450.0 && !strict_5alloy_mode) {
-      recommended = "Inconel 625";
-      riskZone = "HIGH_TEMP_SUPERALLOY_ZONE";
-      rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 316L 450 C ceiling; specify Inconel 625 (up to 649 C).`;
+    } else if (twall > 450.0) {
+      recommended = "SUS316L";
+      riskZone = "TEMP_EXCEEDS_316L_LIMIT";
+      rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 316L 450 C ceiling in the 5-alloy SSOT envelope; reduce gas temperature before tube contact.`;
     } else if (twall <= 180.0 && !ammonia_present) {
       recommended = "TP2 Copper / SUS304 / 20# Carbon Steel";
       riskZone = "CLEAN_DRY_AIR_OR_STEAM";
@@ -2185,15 +2147,9 @@ export function selectCorrosionMaterial({
     }
   } else if (margin <= 20.0) {
     if (twall > 400.0) {
-      if (strict_5alloy_mode) {
-        recommended = "SUS316L";
-        riskZone = "HIGH_TEMP_H2SO4_EXCEEDS_ND_LIMIT";
-        rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 09CrCuSb 400 C limit under sulfur gas; SUS316L shown up to 450 C with acid-margin monitoring.`;
-      } else {
-        recommended = "Inconel 625";
-        riskZone = "HIGH_TEMP_SULFUR_SUPERALLOY_ZONE";
-        rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 09CrCuSb 400 C limit under sulfur gas; specify Inconel 625 (up to 649 C).`;
-      }
+      recommended = "SUS316L";
+      riskZone = "HIGH_TEMP_H2SO4_EXCEEDS_ND_LIMIT";
+      rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 09CrCuSb 400 C limit under sulfur gas; SUS316L shown up to 450 C with acid-margin monitoring.`;
     } else if (clPpm > 150.0) {
       recommended = "09CrCuSb (ND Steel)";
       riskZone = "SEVERE_H2SO4_AND_CHLORIDE";
@@ -2215,15 +2171,9 @@ export function selectCorrosionMaterial({
     }
   } else {
     if (twall > 450.0) {
-      if (strict_5alloy_mode) {
-        recommended = "SUS316L";
-        riskZone = "TEMP_EXCEEDS_316L_LIMIT";
-        rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 316L 450 C limit in the 5-alloy shop envelope; reduce gas temperature before tube contact.`;
-      } else {
-        recommended = "Inconel 625";
-        riskZone = "HIGH_TEMP_SUPERALLOY_ZONE";
-        rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 316L 450 C limit; specify Inconel 625 (up to 649 C).`;
-      }
+      recommended = "SUS316L";
+      riskZone = "TEMP_EXCEEDS_316L_LIMIT";
+      rationale = `Wall temp (${twall.toFixed(1)} C) exceeds 316L 450 C limit in the 5-alloy shop envelope; reduce gas temperature before tube contact.`;
     } else if (clPpm > 50.0) {
       recommended = "SUS316L";
       riskZone = "DRY_HIGH_CHLORIDE";

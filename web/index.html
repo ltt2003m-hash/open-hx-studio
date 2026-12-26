@@ -30,7 +30,7 @@
       </nav>
 
       <div class="controls-bar">
-        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">13-Alloy Library (Shop Mode: OFF)</button>
+        <button type="button" id="btnShopModeToggle" class="btn shop-mode-btn" aria-pressed="false" data-i18n="btn_shop_mode_off">5-Alloy SSOT (Shop Mode: OFF)</button>
         <div class="unit-toggle" role="group" aria-label="Language">
           <button type="button" id="btnLangEN" class="active">EN</button>
           <button type="button" id="btnLangZH">中文</button>
@@ -75,7 +75,7 @@
           <span class="badge-pill badge-ok" id="stepQuickBadge">STEP AP214 READY</span>
           <span class="badge-pill badge-ok" id="occtHeroBadge">OCP BRepCheck_Analyzer: VALID</span>
           <span class="badge-pill badge-ok" id="litBenchHeroBadge">14/14 Benchmarks PASS</span>
-          <span class="badge-pill badge-ok" id="shopModeHeroBadge">13-Alloy Global Library</span>
+          <span class="badge-pill badge-ok" id="shopModeHeroBadge">5-Alloy SSOT Whitelist</span>
         </div>
 
         <div class="export-bar">
@@ -130,7 +130,7 @@
     <div id="personaProcurement" class="persona-panel active">
       <!-- Buyer 30-Second Quick-Start Presets + Traffic-Light Summary -->
       <section class="card buyer-quickstart" aria-label="Buyer Quick-Start Guide">
-        <div class="kicker" data-i18n="qs_kicker">30-SECOND BUYER QUICK-START &middot; 13-MATERIAL GLOBAL LIBRARY &amp; STRICT 5-ALLOY SHOP MODE</div>
+        <div class="kicker" data-i18n="qs_kicker">30-SECOND BUYER QUICK-START &middot; 5-ALLOY SSOT LIBRARY &amp; STRICT 5-ALLOY SHOP MODE</div>
         <h2 data-i18n="qs_title">Click a Common Scenario to Auto-Fill Verified Parameters &amp; Read Plain-Language Verdicts</h2>
         <p class="muted" style="margin:4px 0 0;" data-i18n="qs_desc">
           Step 1: Pick a preset below (or enter tape-measure A&times;B dimensions &amp; flange caliper values). Step 2: Check the 4 traffic-light verdicts. Step 3: Download STEP/DXF/STL/SVG or export an offline RFQ spec sheet.
@@ -174,8 +174,8 @@
         <h2 data-i18n="m1_title">Air-Side Wang (2000) / Briggs-Young / Gray-Webb, Tube-Side Gnielinski / Colebrook &amp; IAPWS-IF97</h2>
         <div id="shopModeBar" class="shop-mode-bar">
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="badge-pill badge-ok" id="shopModeStatusPill">OPEN-SOURCE 13-ALLOY LIBRARY</span>
-            <span class="muted" style="font-size:12px;" id="shopModeDescText" data-i18n="shop_mode_desc_off">Default open-source mode: all 13 international industrial alloys with T-dependent k(T), E(T), alpha(T), S(T) &amp; corrosion limits.</span>
+            <span class="badge-pill badge-ok" id="shopModeStatusPill">5-ALLOY SSOT LIBRARY</span>
+            <span class="muted" style="font-size:12px;" id="shopModeDescText" data-i18n="shop_mode_desc_off">Canonical 5-Alloy SSOT library (Copper, 304, 316L, 20#, 09CrCuSb) with T-dependent k(T), E(T), alpha(T), S(T) &amp; corrosion limits.</span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn shop-mode-btn" id="btnShopModeBar" aria-pressed="false" data-i18n="btn_shop_bar_off">Enable Strict 5-Alloy Shop Mode</button>
@@ -238,7 +238,7 @@
                 <input id="inFinThk" type="number" value="0.35" step="0.05" min="0.1" max="2.0" />
               </div>
               <div class="field">
-                <label for="inTubeMat" data-i18n="lbl_tube_mat">Base Tube Material (13 Industrial)</label>
+                <label for="inTubeMat" data-i18n="lbl_tube_mat">Base Tube Material (5-Alloy SSOT)</label>
                 <select id="inTubeMat">
                   <option value="304">SUS304 Stainless Steel (304)</option>
                   <option value="316L">SUS316L Stainless Steel (316L)</option>
@@ -248,7 +248,7 @@
                 </select>
               </div>
               <div class="field">
-                <label for="inFinMat" data-i18n="lbl_fin_mat">Fin Material (13 Industrial)</label>
+                <label for="inFinMat" data-i18n="lbl_fin_mat">Fin Material (5-Alloy SSOT)</label>
                 <select id="inFinMat">
                   <option value="304">SUS304 Stainless Steel (304)</option>
                   <option value="316L">SUS316L Stainless Steel (316L)</option>
@@ -346,11 +346,11 @@
           </div>
         </div>
 
-        <!-- 13-Material Global Industrial Reference Matrix -->
+        <!-- 5-Alloy SSOT Reference Matrix -->
         <div class="output-panel" style="margin-top:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
             <div>
-              <h3 style="margin:0;" data-i18n="mat_lib_h3">Industrial Alloy Library (13 Alloys) &middot; Temperature-Dependent k(T), E(T), &alpha;(T), S(T) &amp; Corrosion Limits</h3>
+              <h3 style="margin:0;" data-i18n="mat_lib_h3">5-Alloy SSOT Industrial Library &middot; Temperature-Dependent k(T), E(T), &alpha;(T), S(T) &amp; Corrosion Limits</h3>
               <div class="hint-text" id="matLibSubtitle" data-i18n="mat_lib_sub">Click any alloy row to apply as tube material or probe Strict 5-Alloy Shop Mode compliance.</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
@@ -1149,6 +1149,9 @@ BAFFLE-BRACE,1450,2</textarea>
             <div class="export-bar">
               <a class="btn btn-primary" href="./assets/data/coolprop_sample_500.csv" download>Download 500-Row Sample (.CSV)</a>
               <a class="btn" href="./assets/data/coolprop_100k_summary.json" download>Download Summary (.JSON)</a>
+              <a class="btn" href="./assets/data/leaderboard.json" download>Download 6-Model Leaderboard (.JSON)</a>
+              <a class="btn" href="./assets/data/colab_execution_receipt.json" download>Download A100 Receipt (.JSON)</a>
+              <a class="btn" href="./assets/data/cad_catalog.json" download>Download 124 CAD Catalog (.JSON)</a>
               <a class="btn" href="./assets/data/colab_1800cu_repro.json" download>Download Repro Spec (.JSON)</a>
             </div>
           </div>
@@ -1180,13 +1183,14 @@ BAFFLE-BRACE,1450,2</textarea>
       </div>
     </section>
 
-    <!-- Module 6: Offline Specification Sheet & RFQ Pack -->
+    <!-- Module 6: Engineering Specification Sheet & Official Manufacturing RFQ Handoff -->
     <section id="mod-rfq" class="card module-section">
-      <div class="kicker" data-i18n="m6_kicker">MODULE 06 &middot; OFFLINE BUYER SPECIFICATION SHEET &amp; RFQ EXPORT</div>
-      <h2 data-i18n="m6_title">Generate Offline RFQ Package (.JSON / .TXT) or Copy Bilingual Buyer Specification Sheet</h2>
+      <div class="kicker" data-i18n="m6_kicker">MODULE 06 &middot; BUYER SPECIFICATION SHEET &amp; MANUFACTURING RFQ HANDOFF</div>
+      <h2 data-i18n="m6_title">Submit Custom RFQ, Handoff Payload to MAZELU Heat Exchange, or Export Offline Pack (.JSON / .TXT)</h2>
       <p class="muted" data-i18n="m6_desc">
-        Maintained by <strong>OpenHX-Studio</strong> contributors (MIT License).
-        Equipment Engineering &amp; Sizing Only (atmospheric &lt; 0.1 MPa). 100% offline &amp; privacy-preserving: generates structured <code>.JSON/.TXT</code> specification packs with zero external network posts.
+        Maintained by <strong>OpenHX-Studio</strong> contributors (MIT License) with official manufacturing partner
+        <strong>MAZELU Heat Exchange</strong> (<a href="https://www.wxjnhr.com/" target="_blank" rel="noopener">wxjnhr.com</a> &middot;
+        <a href="mailto:sales@wxjnhr.com">sales@wxjnhr.com</a>). Equipment Engineering &amp; Sizing Only (atmospheric &lt; 0.1 MPa). Supports direct Web3Forms relay, one-click payload handoff, and offline <code>.JSON/.TXT</code> fallback.
       </p>
 
       <div class="split-2" style="margin-top:14px;">
@@ -1227,16 +1231,17 @@ BAFFLE-BRACE,1450,2</textarea>
           </div>
 
           <div class="export-bar">
-            <button type="submit" class="btn btn-primary" id="btnSubmitRfq" data-i18n="btn_rfq_submit">Generate Offline RFQ Pack (.JSON/.TXT)</button>
+            <button type="submit" class="btn btn-primary" id="btnSubmitRfq" data-i18n="btn_rfq_submit">Submit RFQ &amp; Generate Pack (.JSON/.TXT)</button>
+            <a class="btn btn-emerald" id="btnHandoffWxjnhr" href="https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&amp;ref_tool=open-hx-studio" target="_blank" rel="noopener" data-i18n="btn_rfq_handoff">Handoff to MAZELU RFQ Builder</a>
             <button type="button" class="btn" id="btnCopyBuyerRfq" data-i18n="btn_rfq_copy">Copy Bilingual Spec Sheet</button>
             <button type="button" class="btn btn-amber" id="btnCopyGithubIssue" data-i18n="btn_rfq_gh">Copy GitHub Issue Markdown</button>
           </div>
         </form>
 
         <div class="output-panel">
-          <h3 data-i18n="m6_out">Live Calculation Payload &amp; Offline RFQ Receipt</h3>
+          <h3 data-i18n="m6_out">Live Calculation Payload &amp; RFQ Delivery Receipt</h3>
           <div id="rfqReceiptBox" class="alert-list" style="margin-bottom:10px;">
-            <div class="alert-item alert-ok" data-i18n="rfq_ready">Ready: Click Generate Offline RFQ Pack for instant .JSON/.TXT downloads, or copy the bilingual spec sheet.</div>
+            <div class="alert-item alert-ok" data-i18n="rfq_ready">Ready: Submit RFQ (Web3Forms + offline .JSON/.TXT pack) or launch MAZELU Quick RFQ Builder with live geometry payload.</div>
           </div>
           <pre id="rfqPayloadPreview" class="code-preview" style="max-height:210px;"></pre>
         </div>
@@ -1247,6 +1252,7 @@ BAFFLE-BRACE,1450,2</textarea>
   <footer>
     <div class="container">
       <strong>OpenHX-Studio</strong> &middot; MIT License &middot; Maintained by <strong>OpenHX-Studio</strong> contributors &middot;
+      Official Manufacturing Partner: <a href="https://www.wxjnhr.com/" target="_blank" rel="noopener">MAZELU Heat Exchange</a> (<a href="mailto:sales@wxjnhr.com">sales@wxjnhr.com</a>) &middot;
       Local Stdio MCP: <code>open-hx mcp</code> &middot;
       <a href="https://github.com/ltt2003m-hash/open-hx-studio" target="_blank" rel="noopener">GitHub Repository</a> &middot;
       <a href="./telemetry.html">Status &amp; Local Ledger</a>

@@ -279,7 +279,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "select_corrosion_material",
-        "description": "Multi-acid dew point calculation (Verhoff-Banchero, Okkes, ZareNezhad, Kiang HCl) and 13-alloy industrial / Strict 5-Alloy Shop Mode material selection.",
+        "description": "Multi-acid dew point calculation (Verhoff-Banchero, Okkes, ZareNezhad, Kiang HCl) and 5-alloy SSOT material selection.",
         "inputSchema": {
             "type": "object",
             "required": ["h2o_vol_pct", "so3_ppm_vol", "coldest_wall_temp_c"],
@@ -489,7 +489,7 @@ MCP_TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "list_industrial_materials",
-        "description": "Query the 13-alloy industrial standard library (or Strict 5-Alloy Shop Mode whitelist) with temperature-dependent k(T), E(T), alpha(T), S(T) and corrosion limits.",
+        "description": "Query the 5-alloy SSOT industrial library (Copper, 304, 316L, 20#, 09CrCuSb) with temperature-dependent k(T), E(T), alpha(T), S(T) and corrosion limits.",
         "inputSchema": {
             "type": "object",
             "properties": {

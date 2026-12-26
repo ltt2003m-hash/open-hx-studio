@@ -2,7 +2,7 @@
   "schema_version": "2026.12.26",
   "status": "integrated",
   "total_assets": 82,
-  "total_mb": 16.59,
+  "total_mb": 17.47,
   "demo_gif": "./assets/demo/open_hx_studio_demo.gif",
   "models": [
     {
@@ -468,7 +468,10 @@
     "coolprop_100k_summary.json": "./assets/data/coolprop_100k_summary.json",
     "coolprop_sample_500.csv": "./assets/data/coolprop_sample_500.csv",
     "occt_verification_summary.json": "./assets/data/occt_verification_summary.json",
-    "literature_benchmarks_snapshot.json": "./assets/data/literature_benchmarks_snapshot.json"
+    "literature_benchmarks_snapshot.json": "./assets/data/literature_benchmarks_snapshot.json",
+    "leaderboard.json": "./assets/data/leaderboard.json",
+    "cad_catalog.json": "./assets/data/cad_catalog.json",
+    "colab_execution_receipt.json": "./assets/data/colab_execution_receipt.json"
   },
   "occt_renders": [
     {

@@ -41,11 +41,11 @@ OpenHX-Studio v1.1.0 全面淘汰固定常数物性近似（如固定空气 `cp=
 
 ---
 
-## 3. 13 材质全球工业库与一键 `Strict 5-Alloy Shop Mode`
+## 3. 5 材质 SSOT 工业库与一键 `Strict 5-Alloy Shop Mode`
 
 - **多酸露点交叉验证**：并行计算 **Verhoff-Banchero (1974)**、**Okkes (1987)** 与 **ZareNezhad (2009)**，输出共识露点 `h2so4_consensus_c` 与模型离散带宽 `h2so4_spread_c`（$>12^\circ\text{C}$ 触发告警），并联动 **Kiang (1981)** HCl 露点。
-- **13 材质全球工业库（开源默认 `strict_5alloy_mode=False`）**：完整收录 `Copper`, `304`, `316L`, `20#`, `09CrCuSb`, `Al1060`, `Al1100`, `Al3003`, `TA2`, `2205`, `Hastelloy C-276`, `Inconel 625`, `CuNi 90/10` 的权威标准出处、密度 $\rho$、$T_{\max}$、温度相关 $k(T), E(T), \alpha(T), S(T)$ 曲线及氯离子/海水/硫酸/氟化物耐蚀边界。
-- **一键 `Strict 5-Alloy Shop Mode`（`strict_5alloy_mode=True` / `--strict-5alloy` / Web 顶部开关）**：立即锁定为车间 5 材质（`Copper`, `304`, `316L`, `20#`, `09CrCuSb`），任何非 5 材质均触发 `STRICT_5ALLOY_SHOP_MODE_VIOLATION` 拦截。
+- **5 材质 SSOT 工业库**：完整收录 `Copper`, `304`, `316L`, `20#`, `09CrCuSb` 的权威标准出处、密度 $\rho$、$T_{\max}$、温度相关 $k(T), E(T), \alpha(T), S(T)$ 曲线及氯离子/硫酸/氨介质耐蚀边界。
+- **一键 `Strict 5-Alloy Shop Mode`（`strict_5alloy_mode=True` / `--strict-5alloy` / Web 顶部开关）**：立即锁定为车间 5 材质白名单，任何非白名单材质均触发 `STRICT_5ALLOY_SHOP_MODE_VIOLATION` 拦截。
 
 ---
 
