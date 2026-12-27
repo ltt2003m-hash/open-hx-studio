@@ -111,7 +111,7 @@ OpenHX-Studio enforces a verified industrial alloy library with full temperature
 
 - **Live Zero-CDN Web Workbench**: [https://ltt2003m-hash.github.io/open-hx-studio/](https://ltt2003m-hash.github.io/open-hx-studio/)
 - **Repository Telemetry Ledger**: [https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html](https://ltt2003m-hash.github.io/open-hx-studio/telemetry.html)
-- **Official Manufacturing Partner (`MAZELU Heat Exchange`)**: [https://www.wxjnhr.com/](https://www.wxjnhr.com/) · [Quick RFQ Builder Payload Handoff](https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&ref_tool=open-hx-studio) · `sales@wxjnhr.com`
+- **Official Manufacturing Partner (`MAZELU Heat Exchange` · Kunshan Mazelu Machinery Technology Co., Ltd., Unified Domestic & Export)**: [https://www.wxjnhr.com/](https://www.wxjnhr.com/) · [No-Drawing Replacement Coils](https://www.wxjnhr.com/en/custom-coil-replacement.html?utm_source=open-hx-studio&ref_tool=open-hx-studio) · [A4 Survey Sheet PDF (v1.1)](https://www.wxjnhr.com/downloads/mazelu-coil-measurement-sheet-a4-en.pdf?rev=1.1) · [Quick RFQ Builder Payload Handoff](https://www.wxjnhr.com/geo/quick-rfq-builder.html?utm_source=open-hx-studio&ref_tool=open-hx-studio) · `sales@wxjnhr.com`
 
 ---
 
